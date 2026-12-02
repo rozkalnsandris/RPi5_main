@@ -43,7 +43,7 @@ jobs:
         if: matrix.group == 'balcony'
         run: |
           python3 -m venv "$RUNNER_TEMP/balcony-test-venv"
-          "$RUNNER_TEMP/balcony-test-venv/bin/python" -m pip install --disable-pip-version-check Jinja2==3.1.6 MarkupSafe==3.0.3 PyYAML==6.0.3
+          "$RUNNER_TEMP/balcony-test-venv/bin/python" -m pip install --disable-pip-version-check Jinja2==3.1.6 MarkupSafe==3.0.3 PyYAML==6.0.3 websockets==16.0
           echo "$RUNNER_TEMP/balcony-test-venv/bin" >> "$GITHUB_PATH"
 
       - name: Validate regression group
