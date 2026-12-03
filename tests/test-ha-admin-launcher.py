@@ -88,6 +88,39 @@ class Tests(unittest.TestCase):
             with patch.object(Path, 'lstat', bad), self.assertRaises(launch.Refused):
                 launch.checked(path, private=True)
 
+    def test_systemd_canonical_binary(self):
+        path = Path('/usr/lib/systemd/systemd')
+        self.assertEqual(launch.SYSTEMD, str(path))
+
+        def metadata(p):
+            self.assertNotEqual(p, Path('/usr/bin/systemd'))
+            return SimpleNamespace(st_mode=(stat.S_IFREG | 0o755) if p == path else (stat.S_IFDIR | 0o755), st_uid=0, st_nlink=1)
+
+        with patch.object(Path, 'lstat', metadata), patch.object(launch.subprocess, 'run', return_value=SimpleNamespace(stdout=b'systemd 252 (252.1)\n')) as run:
+            launch.require_systemd_252()
+            run.assert_called_once_with([str(path), '--version'], env=launch.ENV, stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=4, check=True)
+
+        for target, changes in ((path, {'st_mode': stat.S_IFLNK | 0o777}), (path, {'st_uid': 1000}),
+                                (path, {'st_nlink': 2}), (path, {'st_mode': stat.S_IFREG | 0o775}),
+                                (path.parent, {'st_mode': stat.S_IFDIR | 0o775}),
+                                (path.parent, {'st_mode': stat.S_IFLNK | 0o777}),
+                                (path.parent, {'st_uid': 1000})):
+            with self.subTest(target=target, changes=changes):
+                def bad(p):
+                    m = metadata(p)
+                    if p == target:
+                        vars(m).update(changes)
+                    return m
+                with patch.object(Path, 'lstat', bad), patch.object(launch.subprocess, 'run') as run:
+                    with self.assertRaises(launch.Refused):
+                        launch.require_systemd_252()
+                    run.assert_not_called()
+
+        with patch.object(Path, 'lstat', metadata), patch.object(launch.subprocess, 'run', return_value=SimpleNamespace(stdout=b'systemd 253\n')):
+            with self.assertRaises(launch.Refused):
+                launch.require_systemd_252()
+
     def test_command_fixed_and_no_secret(self):
         argv = launch.command(RELEASE)
         self.assertEqual(argv[0], '/usr/bin/systemd-run')

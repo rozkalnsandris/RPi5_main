@@ -22,6 +22,7 @@ CREDENTIAL = Path('/etc/credstore.encrypted/ha-admin-api')
 UNIT = 'rpi5-ha-admin-probe.service'
 USER = 'rpi5-ha-admin-probe'
 PYTHON = '/usr/bin/python3.11'
+SYSTEMD = '/usr/lib/systemd/systemd'
 SYSTEMD_RUN = '/usr/bin/systemd-run'
 LAUNCHER = 'ops/lib/ha_admin_launcher.py'
 CLIENT = 'ops/lib/ha_admin_api.py'
@@ -151,10 +152,18 @@ def result(raw):
     return data
 
 
+def require_systemd_252():
+    # Debian merged-/usr: use the fixed real binary, never follow the bin alias.
+    checked(Path(SYSTEMD))
+    version = subprocess.run([SYSTEMD, '--version'], env=ENV, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=4, check=True).stdout
+    require(version.splitlines()[0].split()[:2] == [b'systemd', b'252'])
+
+
 def host_preflight(need_credential=True):
     require(os.geteuid() == 0 and sys.version_info[:2] == (3, 11) and os.uname().machine == 'aarch64' and os.uname().nodename.split('.')[0] == 'rpi5')
     require(Path(__file__).absolute() == ROOT / LAUNCHER and sys.flags.isolated and sys.flags.no_site)
-    checked(Path(PYTHON)); checked(Path(SYSTEMD_RUN)); checked(Path('/usr/bin/systemd'))
+    checked(Path(PYTHON)); checked(Path(SYSTEMD_RUN))
     checked(STATE, directory=True, private=True)
     checked(CREDENTIAL.parent, directory=True)
     if need_credential:
@@ -167,9 +176,7 @@ def host_preflight(need_credential=True):
             pass
         else:
             raise Refused()
-    version = subprocess.run(['/usr/bin/systemd', '--version'], env=ENV, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=4, check=True).stdout
-    require(version.splitlines()[0].split()[:2] == [b'systemd', b'252'])
+    require_systemd_252()
     return manifest()
 
 
