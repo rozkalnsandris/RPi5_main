@@ -34,7 +34,7 @@ for group in EXPECTED_GROUPS:
         assert "-c" not in argv
         commands.append(tuple(argv))
 
-assert len(commands) == 328
+assert len(commands) == 329
 assert len(set(commands)) == len(commands)
 
 for argv in commands:
@@ -60,6 +60,7 @@ for required in (
     "./tests/test-balkons-ha-watering-dry-run.py",
     "./tests/test-balkons-ha-bounded-reference.py",
     "./tests/test-ha-admin-api.py",
+    "./tests/test-ha-admin-launcher.py",
     "./tests/test-dashboard-issue226-trusted-read-bridge.sh",
     "./tests/test-cloudflare-p1d04-prelive-prep.py",
     "./tests/test-browser-lifecycle.py",
