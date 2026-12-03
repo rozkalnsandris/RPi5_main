@@ -1088,6 +1088,10 @@
       ],
       [
         "python3",
+        "./tests/test-ha-admin-launcher.py"
+      ],
+      [
+        "python3",
         "./tests/test-balcony-watering-autumn-notify-only.py"
       ],
       [
