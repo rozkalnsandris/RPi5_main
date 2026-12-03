@@ -27,6 +27,9 @@ not a measured timeout. Require control success before filtered dispatch.
 On any failure/timeout/ambiguity stop, preserve evidence, do not stop,
 retry, clean up or run an alternate unit; intrinsic --collect is expected.
 No test unit is the real probe unit. No test creates persistent files.
+On nonzero exit the supervisor must validate the exact failure schema and
+allowlisted stage before preserving it; missing/malformed output is UNKNOWN.
+Never forward raw stdout/stderr or interpret a failure stage as success.
 
 Require both synthetic results plus independent lifecycle/metadata evidence.
 The private network tests demonstrate filtering on local synthetic UDP,
@@ -36,6 +39,7 @@ Do not treat this plan or offline tests as sandbox PASS or token authority.
 Systemd 252 references: Debian bookworm systemd.exec(5),
 systemd.resource-control(5), systemd-run(1).
 """
+from contextlib import contextmanager
 import errno
 import json
 import os
@@ -63,6 +67,34 @@ PROPERTIES = (
 )
 FILTER = ('IPAddressDeny=any', 'IPAddressAllow=127.0.0.1/32')
 MODES = ('control', 'filtered')
+FAILURE_STAGES = frozenset((
+    'ARGUMENTS', 'IDENTITY', 'PYTHON_FLAGS', 'NETWORK_NAMESPACE',
+    'MOUNT_NAMESPACE', 'LOOPBACK_INTERFACES', 'CAPABILITIES', 'SECCOMP',
+    'CORE_LIMIT', 'READONLY_ROOT', 'HOME_DENIAL', 'UNIX_SOCKET',
+    'IPV6_DENIAL', 'LOOPBACK_ALLOWED', 'LOOPBACK_FILTER',
+    'METADATA_WINDOW', 'UNKNOWN',
+))
+
+
+class StageFailure(ValueError):
+    pass
+
+
+@contextmanager
+def diagnostic_stage(name):
+    if name not in FAILURE_STAGES:
+        raise StageFailure('UNKNOWN')
+    try:
+        yield
+    except (Exception, KeyboardInterrupt):
+        raise StageFailure(name) from None
+
+
+def failure_result(exc):
+    name = exc.args[0] if isinstance(exc, StageFailure) and len(exc.args) == 1 else None
+    if not isinstance(name, str) or name not in FAILURE_STAGES:
+        name = 'UNKNOWN'
+    return {'status': 'BLOCKED_OR_STOP_NO_RETRY', 'stage': name}
 
 
 def require(ok):
@@ -117,41 +149,56 @@ def udp_echo(address):
 
 
 def worker(mode, host_netns, host_mntns):
-    require(mode in MODES and os.geteuid() != 0 and os.getegid() != 0)
-    require(host_netns > 0 and host_mntns > 0)
-    require(pwd.getpwuid(os.geteuid()).pw_name == USER)
-    require(sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode)
+    with diagnostic_stage('IDENTITY'):
+        require(mode in MODES and os.geteuid() != 0 and os.getegid() != 0)
+        require(host_netns > 0 and host_mntns > 0)
+        require(pwd.getpwuid(os.geteuid()).pw_name == USER)
+    with diagnostic_stage('PYTHON_FLAGS'):
+        require(sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode)
     # Prove isolation before creating even a synthetic socket.
-    require(os.stat('/proc/self/ns/net').st_ino != host_netns)
-    require(os.stat('/proc/self/ns/mnt').st_ino != host_mntns)
-    with open('/proc/net/dev', encoding='ascii') as f:
-        interfaces = {line.split(':', 1)[0].strip() for line in f if ':' in line}
-    require(interfaces == {'lo'})
-    with open('/proc/self/status', encoding='ascii') as f:
-        status = dict(line.rstrip().split(':', 1) for line in f if ':' in line)
-    require(all(int(status[k].strip(), 16) == 0 for k in ('CapInh','CapPrm','CapEff','CapBnd','CapAmb')))
-    require(status['NoNewPrivs'].strip() == '1' and status['Seccomp'].strip() == '2')
-    require(resource.getrlimit(resource.RLIMIT_CORE) == (0, 0))
-    require(os.statvfs(ROOT).f_flag & os.ST_RDONLY)
-    require(inaccessible('/home') and inaccessible('/root'))
-    left, right = socket.socketpair(socket.AF_UNIX)
-    with left, right:
-        left.settimeout(1.0)
-        right.settimeout(1.0)
-        left.sendall(b'x')
-        require(right.recv(1) == b'x')
-    try:
-        sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
-    except OSError as exc:
-        require(exc.errno == errno.EAFNOSUPPORT)
-    else:
-        sock.close()
-        require(False)
-    require(udp_echo('127.0.0.1'))
-    other = udp_echo('127.0.0.2')
-    require(other == (mode == 'control'))
+    with diagnostic_stage('NETWORK_NAMESPACE'):
+        require(os.stat('/proc/self/ns/net').st_ino != host_netns)
+    with diagnostic_stage('MOUNT_NAMESPACE'):
+        require(os.stat('/proc/self/ns/mnt').st_ino != host_mntns)
+    with diagnostic_stage('LOOPBACK_INTERFACES'):
+        with open('/proc/net/dev', encoding='ascii') as f:
+            interfaces = {line.split(':', 1)[0].strip() for line in f if ':' in line}
+        require(interfaces == {'lo'})
+    with diagnostic_stage('CAPABILITIES'):
+        with open('/proc/self/status', encoding='ascii') as f:
+            status = dict(line.rstrip().split(':', 1) for line in f if ':' in line)
+        require(all(int(status[k].strip(), 16) == 0 for k in ('CapInh','CapPrm','CapEff','CapBnd','CapAmb')))
+    with diagnostic_stage('SECCOMP'):
+        require(status['NoNewPrivs'].strip() == '1' and status['Seccomp'].strip() == '2')
+    with diagnostic_stage('CORE_LIMIT'):
+        require(resource.getrlimit(resource.RLIMIT_CORE) == (0, 0))
+    with diagnostic_stage('READONLY_ROOT'):
+        require(os.statvfs(ROOT).f_flag & os.ST_RDONLY)
+    with diagnostic_stage('HOME_DENIAL'):
+        require(inaccessible('/home') and inaccessible('/root'))
+    with diagnostic_stage('UNIX_SOCKET'):
+        left, right = socket.socketpair(socket.AF_UNIX)
+        with left, right:
+            left.settimeout(1.0)
+            right.settimeout(1.0)
+            left.sendall(b'x')
+            require(right.recv(1) == b'x')
+    with diagnostic_stage('IPV6_DENIAL'):
+        try:
+            sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        except OSError as exc:
+            require(exc.errno == errno.EAFNOSUPPORT)
+        else:
+            sock.close()
+            require(False)
+    with diagnostic_stage('LOOPBACK_ALLOWED'):
+        require(udp_echo('127.0.0.1'))
+    with diagnostic_stage('LOOPBACK_FILTER'):
+        other = udp_echo('127.0.0.2')
+        require(other == (mode == 'control'))
     # Give the independent supervisor a bounded live metadata readback window.
-    time.sleep(5)
+    with diagnostic_stage('METADATA_WINDOW'):
+        time.sleep(5)
     return {'status': 'SYNTHETIC_PASS', 'mode': mode, 'loopback_allowed': True,
             'other_loopback_allowed': other, 'isolated': True}
 
@@ -176,11 +223,30 @@ def self_test():
     with patch.object(os, 'geteuid', return_value=12345), patch.object(os, 'getegid', return_value=12345), patch.object(pwd, 'getpwuid', return_value=SimpleNamespace(pw_name=USER)), patch.object(sys, 'flags', SimpleNamespace(isolated=1,no_site=1,dont_write_bytecode=1)), patch.object(os, 'stat', return_value=SimpleNamespace(st_ino=1)), patch.object(socket, 'socket') as sock:
         try:
             worker('filtered', 1, 2)
-        except ValueError:
-            pass
+        except StageFailure as exc:
+            require(failure_result(exc)['stage'] == 'NETWORK_NAMESPACE')
         else:
             require(False)
         sock.assert_not_called()
+    # Synthetic failure projection; no real sockets, host inspection or services.
+    from contextlib import redirect_stdout
+    from io import StringIO
+    for name in sorted(FAILURE_STAGES):
+        for error in (ValueError('synthetic private detail'), OSError('synthetic private detail'), KeyboardInterrupt()):
+            try:
+                with diagnostic_stage(name):
+                    raise error
+            except StageFailure as exc:
+                require(failure_result(exc) == {'status': 'BLOCKED_OR_STOP_NO_RETRY', 'stage': name})
+            else:
+                require(False)
+    for error in (StageFailure('unapproved detail'), StageFailure([]), RuntimeError('private detail')):
+        require(failure_result(error) == {'status': 'BLOCKED_OR_STOP_NO_RETRY', 'stage': 'UNKNOWN'})
+    for args in ([], ['--worker','control','bad','2'], ['--worker','control','1']):
+        out = StringIO()
+        with redirect_stdout(out):
+            require(main(args) == 1)
+        require(json.loads(out.getvalue()) == {'status': 'BLOCKED_OR_STOP_NO_RETRY', 'stage': 'ARGUMENTS'})
     print('OFFLINE_SELF_TEST_PASS')
 
 
@@ -194,12 +260,14 @@ def main(args):
             print(json.dumps({'source': SOURCE, 'manifest_sha256': MANIFEST,
                 'probe_plan_sha256': PLAN, 'commands': [argv(m, int(args[1]), int(args[2]), source) for m in MODES]}, sort_keys=True))
         elif len(args) == 4 and args[0] == '--worker':
-            print(json.dumps(worker(args[1], int(args[2]), int(args[3])), sort_keys=True))
+            with diagnostic_stage('ARGUMENTS'):
+                mode, netns, mntns = args[1], int(args[2]), int(args[3])
+            print(json.dumps(worker(mode, netns, mntns), sort_keys=True))
         else:
-            require(False)
+            raise StageFailure('ARGUMENTS')
         return 0
-    except (Exception, KeyboardInterrupt):
-        print(json.dumps({'status':'BLOCKED_OR_STOP_NO_RETRY'}))
+    except (Exception, KeyboardInterrupt) as exc:
+        print(json.dumps(failure_result(exc), sort_keys=True))
         return 1
 
 
