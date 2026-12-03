@@ -121,6 +121,13 @@ class Tests(unittest.TestCase):
             with self.assertRaises(launch.Refused):
                 launch.require_systemd_252()
 
+    def test_sandbox_diagnostic_self_test(self):
+        path = ROOT / 'ops/lib/ha_admin_sandbox_preflight.py'
+        proc = subprocess.run([sys.executable, '-ISB', str(path), '--self-test'],
+                              capture_output=True, text=True, timeout=15, check=True)
+        self.assertEqual(proc.stdout.strip(), 'OFFLINE_SELF_TEST_PASS')
+        self.assertEqual(proc.stderr, '')
+
     def test_command_fixed_and_no_secret(self):
         argv = launch.command(RELEASE)
         self.assertEqual(argv[0], '/usr/bin/systemd-run')
