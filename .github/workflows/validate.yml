@@ -44,6 +44,8 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/balcony-test-venv"
           "$RUNNER_TEMP/balcony-test-venv/bin/python" -m pip install --disable-pip-version-check Jinja2==3.1.6 MarkupSafe==3.0.3 PyYAML==6.0.3 websockets==16.0
+          "$RUNNER_TEMP/balcony-test-venv/bin/python" -m pip download --disable-pip-version-check --require-hashes --no-deps --only-binary=:all: --platform manylinux2014_aarch64 --python-version 3.11 --implementation cp --abi cp311 --dest "$RUNNER_TEMP/ha-admin-wheels" -r ops/requirements/ha-admin-wheels.txt
+          echo "HA_ADMIN_WHEEL_DIR=$RUNNER_TEMP/ha-admin-wheels" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/balcony-test-venv/bin" >> "$GITHUB_PATH"
 
       - name: Validate regression group
