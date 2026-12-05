@@ -65,3 +65,39 @@ Official SQLite references:
 - https://www.sqlite.org/uri.html
 - https://www.sqlite.org/wal.html
 - https://www.sqlite.org/c3ref/open.html
+
+
+## Collect and retention readback (#1590)
+
+The separate importable `read_settings_once(path)` entrypoint extends the existing
+source-only reader without changing `read_once(path)`, the trusted operator,
+or its disabled runtime gates. In the same bounded SQLite WAL snapshot it checks
+the exact expected active root site, an object-shaped settings JSON, and one
+integer occurrence each of `collect` and `data_retention`. An ambiguous match,
+malformed or duplicate key, unexpected mask or invalid retention fails closed.
+
+Only fixed status strings leave the helper. The Collect portion is one of:
+
+- `COLLECT_DISABLED_1`: CollectNothing.
+- `COLLECT_AGGREGATE_18`: Referrer (2) + Location/Country (16), with sessions,
+  individual pageviews and device/UA collection bits absent.
+- `COLLECT_CANDIDATE_130`: historical candidate, not approved.
+
+The retention portion is `RETENTION_365`, `RETENTION_DISABLED` (0), or
+`RETENTION_OTHER` (another valid 31–1825 day setting). Example:
+`COLLECT_AGGREGATE_18_RETENTION_365`. Missing, noninteger, duplicate or
+out-of-range retention yields `STOP_RETENTION`; invalid shape yields
+`STOP_SETTINGS`. No raw value, settings JSON, credentials, visitor data or
+provider error is returned. The legacy Collect-only statuses remain unchanged.
+
+This is persisted settings evidence only, not a proof of running-process
+settings, cleanup execution, historical data absence, or a separate V2 site.
+The existing source-only WAL permissions/SHM limitation and independent
+OS-enforced read-only runtime gate remain unchanged. No CLI, host read,
+installation, service restart, schema or data mutation, or analytics activation
+is introduced.
+
+The existing test file now covers the fixed status combinations, malformed
+and duplicate fields, active root identity, committed versus uncommitted WAL
+snapshots, read failures and legacy API compatibility. Upstream mask definitions:
+https://pkg.go.dev/zgo.at/goatcounter/v2@v2.7.0 (Settings.Collect).
