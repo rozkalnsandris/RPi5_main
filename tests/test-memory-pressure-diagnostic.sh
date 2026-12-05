@@ -78,6 +78,9 @@ printf '/dev/zram0 3221225472 2411724800 612345678 700000000 4\n'
 EOF
 cat > "${stub}/journalctl" <<'EOF'
 #!/usr/bin/env bash
+if [[ -n "${MEMORY_DIAG_TEST_JOURNAL_MARKER:-}" ]]; then
+  : > "${MEMORY_DIAG_TEST_JOURNAL_MARKER}"
+fi
 printf '2026-08-05 kernel: normal line\n'
 printf '2026-08-05 kernel: memory cgroup event for abcdef1234567890 at 192.168.1.2\n'
 EOF
@@ -86,6 +89,8 @@ chmod +x "${stub}"/*
 collect(){
   local out="$1" missing="${2:-}"
   local log="${root}/${out}.log"
+  local flags=()
+  if [[ "${3:-}" == "skip" ]]; then flags+=(--skip-kernel-events); fi
   PATH="${stub}:/usr/bin:/bin" \
   MEMORY_DIAG_TEST_MODE=1 \
   MEMORY_DIAG_TEST_UID=1000 \
@@ -94,7 +99,8 @@ collect(){
   MEMORY_DIAG_SAMPLE_SECONDS=0 \
   MEMORY_DIAG_PROC_ROOT="${proc}" \
   MEMORY_DIAG_TEST_MISSING_COMMANDS="${missing}" \
-  python3 "${collector}" --output "${root}/${out}" >"${log}"
+  MEMORY_DIAG_TEST_JOURNAL_MARKER="${root}/${out}.journal-saw" \
+  python3 "${collector}" --output "${root}/${out}" "${flags[@]}" >"${log}"
   awk -F ': ' '/^Memory diagnostic result:/ {print $2}' "${log}"
 }
 
@@ -110,9 +116,53 @@ assert o['swap_used_kib']==2300000
 assert d['pswpout_pages']==2 and d['pgmajfault']==3 and d['psi_some_total_usec']==300
 assert len(r['top_processes'])==2 and r['top_processes'][0]=={'name':'python3','rss_kib':200000}
 assert [x['name'] for x in r['containers']]==['adguard','homeassistant']
+assert r['metadata']['collector_version']=='v08.2.0'
+assert r['metadata']['clock_source']=='synthetic_test'
+assert set(r['metadata']['counter_intervals'])=={'psi','vmstat'}
 PY
+python3 - "${one}/metadata.json" "${repo}/scripts" <<'PY'
+import copy, json, pathlib, sys
+sys.path.insert(0, sys.argv[2])
+from memory_pressure_core import BundleError, validate_counter_intervals
+meta = json.loads(pathlib.Path(sys.argv[1]).read_text())
+assert validate_counter_intervals(meta) == meta["counter_intervals"]
+for mutation in ("elapsed", "utc", "extra", "missing", "source"):
+    bad = copy.deepcopy(meta)
+    if mutation == "elapsed":
+        bad["counter_intervals"]["vmstat"]["end"]["before"]["elapsed_us"] = 1
+    elif mutation == "utc":
+        bad["counter_intervals"]["vmstat"]["start"]["after"]["utc"] = "invalid"
+    elif mutation == "extra":
+        bad["counter_intervals"]["psi"]["start"]["before"]["pid"] = 123
+    elif mutation == "missing":
+        del bad["counter_intervals"]["vmstat"]["end"]
+    else:
+        bad["clock_source"] = "unknown"
+    try:
+        validate_counter_intervals(bad)
+    except BundleError:
+        pass
+    else:
+        raise AssertionError("accepted malformed timing: " + mutation)
+PY
+
 grep -q '\[REDACTED_HEX_ID\]' "${one}/sections/kernel_memory_events.txt" || fail 'kernel ID not redacted'
 grep -q '\[REDACTED_IP\]' "${one}/sections/kernel_memory_events.txt" || fail 'kernel IP not redacted'
+
+[[ -e "${root}/out1.journal-saw" ]] || fail "kernel journal baseline was not invoked"
+
+# The explicit opt-out must never invoke journalctl and cannot imply zero events.
+no_journal="$(collect no-journal "" skip)"
+python3 "${verifier}" "${no_journal}" >/dev/null
+[[ ! -e "${root}/no-journal.journal-saw" ]] || fail "journalctl invoked despite opt-out"
+python3 - "${no_journal}/report.json" "${no_journal}/section-status.tsv" <<'PY'
+import json, pathlib, sys
+r = json.loads(pathlib.Path(sys.argv[1]).read_text())
+assert r["observation"]["kernel_event_lines"] == 0
+assert any("intentionally not inspected" in x for x in r["limitations"])
+rows = pathlib.Path(sys.argv[2]).read_text().splitlines()
+assert "kernel_memory_events\tkernel-memory\tfalse\t127\t0" in rows
+PY
 
 second="$(collect out2)"
 cmp "${one}/report.json" "${second}/report.json" || fail 'report JSON not deterministic'
@@ -125,6 +175,22 @@ import json,sys
 r=json.load(open(sys.argv[1])); assert r['observation']['container_rows']==0
 assert any('Per-container current memory was unavailable' in x for x in r['limitations'])
 PY
+
+
+mv "${proc}/pressure/memory.start" "${proc}/pressure/memory.start.off"
+mv "${proc}/pressure/memory.end" "${proc}/pressure/memory.end.off"
+unknown="$(collect no-psi)"
+python3 "${verifier}" "${unknown}" >/dev/null
+python3 - "${unknown}/report.json" "${unknown}/report.md" <<'PY'
+import json, pathlib, sys
+r = json.loads(pathlib.Path(sys.argv[1]).read_text())
+assert r["observation"]["psi_available"] is False
+assert r["observation"]["sample_delta"]["psi_some_total_usec"] is None
+assert r["observation"]["sample_delta"]["psi_full_total_usec"] is None
+assert "unavailable (not measured)" in pathlib.Path(sys.argv[2]).read_text()
+PY
+mv "${proc}/pressure/memory.start.off" "${proc}/pressure/memory.start"
+mv "${proc}/pressure/memory.end.off" "${proc}/pressure/memory.end"
 
 if PATH="${stub}:/usr/bin:/bin" MEMORY_DIAG_TEST_MODE=1 MEMORY_DIAG_TEST_UID=0 MEMORY_DIAG_PROC_ROOT="${proc}" python3 "${collector}" --output "${root}/root" >/dev/null 2>&1; then
   fail 'collector accepted root identity'

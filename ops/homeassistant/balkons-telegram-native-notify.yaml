@@ -1,0 +1,43 @@
+# SOURCE ONLY (#1490): not installed into Home Assistant.
+# Deliberately disabled. No MQTT publishes, Telegram polling, credentials,
+# pump/relay control, or service lifecycle calls are present in this file.
+#
+# Do NOT enable until a distinct owner-approved HA cutover preflight confirms:
+# - the MQTT integration and expected exact notification topic;
+# - the installed Telegram bot integration, one allowlisted recipient chat;
+# - the approved notify.andris entity still maps to the tested chat;
+# - a single active notification consumer (avoid duplicate deliveries).
+# This outgoing-only automation is also compatible with HA Telegram Polling.
+# Polling command reference (merged #1526) is staged separately and disabled.
+# Before retiring the old RPi5 bot, verify an independent physical/HA STOP path.
+# Only one Telegram Polling receiver per bot token; verify exact bot/notify mapping.
+# Keep this disabled until the old MQTT forwarding consumer is inactive.
+# On first HA UI save, initial_state: false does not guarantee entity OFF.
+# Inert by default: disable both the MQTT trigger and Telegram send action.
+# NEW HA UI: omit the source-only id; Home Assistant generates its own ID.
+# Convert remaining list content to one UI mapping; see the current runbook.
+- id: balkons_telegram_native_notification_staged
+  alias: "balkons_telegram_native_notification_staged"
+  description: "Source-only inert staging; trigger and send action disabled."
+  initial_state: false
+  triggers:
+    - trigger: mqtt
+      enabled: false
+      topic: "balkons/telegram_out"
+      qos: 0
+  conditions:
+    - condition: template
+      value_template: >-
+        {{ trigger.topic == 'balkons/telegram_out'
+           and trigger.payload is string
+           and 0 < (trigger.payload | length) <= 1024 }}
+  actions:
+    - action: telegram_bot.send_message
+      enabled: false
+      data:
+        # Owner-tested HA notify entity; reconfirm it before LIVE cutover.
+        entity_id: notify.andris
+        message: "{{ trigger.payload }}"
+        parse_mode: plain_text
+  mode: queued
+  max: 5

@@ -86,12 +86,12 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "5d1d37c32573aa8ac0d91f45b73938638fd183e9")
+                         "b9042eddb3beaab5f04c015e328d789b600ab5ca")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
         self.assertEqual(result["result"], "CHECK_PASS")
-        self.assertEqual(result["urls"], 10)
+        self.assertEqual(result["urls"], 13)
         self.assertEqual(result["previous_sha256"], "absent")
         self.assertFalse(result["mutation_started"])
         self.assertFalse(self.paths.sitemap.exists())
@@ -102,16 +102,60 @@ class PublisherTests(unittest.TestCase):
         result = self.run_apply(expected_catalog=self.catalog_sha,
                                 expected_prior="absent", verify_http=called.append)
         self.assertEqual(result["result"], "PUBLISH_PASS")
-        self.assertEqual(result["urls"], 10)
+        self.assertEqual(result["urls"], 13)
         self.assertTrue(result["mutation_started"])
         self.assertEqual(called, [self.paths.sitemap.read_bytes()])
         self.assertEqual(stat.S_IMODE(self.paths.sitemap.stat().st_mode), 0o644)
         self.assertFalse(self.paths.stage.exists())
         self.assertIn(b"<urlset", self.paths.sitemap.read_bytes())
         self.assertIn(b"https://ausmalwiese.de/detail.html?id=1234567", self.paths.sitemap.read_bytes())
-        for route in (b"tiere", b"fahrzeuge", b"alphabet", b"lernen", b"figuren", b"jahreszeiten"):
+        for route in (b"tiere", b"fahrzeuge", b"alphabet", b"lernen", b"figuren", b"jahreszeiten", b"essen-natur"):
             self.assertIn(b"https://ausmalwiese.de/" + route, self.paths.sitemap.read_bytes())
+        self.assertIn(b"https://ausmalwiese.de/herbst", self.paths.sitemap.read_bytes())
+        self.assertIn(b"https://ausmalwiese.de/kalender.html", self.paths.sitemap.read_bytes())
         self.assertNotIn(b"coloring.rozkalns.net", self.paths.sitemap.read_bytes())
+
+    def test_ordered_canonical_static_and_detail_urls(self):
+        self.write_catalogue([record("7654321"), record("abc-legacy"), record("1234567")])
+        xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
+        origin = "https://ausmalwiese.de"
+        expected = [origin + path for path in (
+            "/", "/kita", "/tiere", "/fahrzeuge", "/alphabet", "/lernen",
+            "/figuren", "/jahreszeiten", "/essen-natur", "/herbst", "/kalender.html",
+            "/detail.html?id=1234567", "/detail.html?id=7654321", "/detail.html?id=abc-legacy",
+        )]
+        locs = [url[0].text for url in mod.ET.fromstring(xml)]
+        self.assertEqual(locs, expected)
+        self.assertEqual(mod.validate_xml(xml, ["7654321", "abc-legacy", "1234567"]), 14)
+
+    def test_herbst_missing_duplicate_query_variant_wrong_order_and_detail_drift_reject(self):
+        xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
+        herbst = b"  <url><loc>https://ausmalwiese.de/herbst</loc></url>\n"
+        kalender = b"  <url><loc>https://ausmalwiese.de/kalender.html</loc></url>\n"
+        self.assertIn(herbst + kalender, xml)
+        cases = (
+            xml.replace(herbst, b""),
+            xml.replace(herbst, herbst + herbst),
+            xml.replace(b"/herbst</loc>", b"/?topic=herbst</loc>"),
+            xml.replace(herbst + kalender, kalender + herbst),
+            xml.replace(b"/herbst</loc>", b"/ostern</loc>"),
+            xml.replace(b"id=1234567</loc>", b"id=9999999</loc>"),
+        )
+        for candidate in cases:
+            with self.subTest(candidate=candidate):
+                with self.assertRaisesRegex(mod.Block, "URL set invalid"):
+                    mod.validate_xml(candidate, ["1234567", "7654321"])
+        with mock.patch.object(mod, "MAX_SITEMAP", len(xml) - 1):
+            with self.assertRaisesRegex(mod.Block, "size invalid"):
+                mod.validate_xml(xml, ["1234567", "7654321"])
+
+    def test_vendor_url_limit_includes_eleven_static_urls(self):
+        vendor = importlib.machinery.SourceFileLoader(
+            "sitemap_vendor_bounds_under_test", str(VENDOR_PATH)).load_module()
+        with mock.patch.object(vendor, "MAX_URLS", 12):
+            self.assertIn("/herbst</loc>", vendor.generate_sitemap([record("1234567")]))
+            with self.assertRaisesRegex(ValueError, "URL limit"):
+                vendor.generate_sitemap(self.records)
 
     def test_exact_current_is_noop_without_staging(self):
         first = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
@@ -126,7 +170,7 @@ class PublisherTests(unittest.TestCase):
         self.write_catalogue([record("7777777")])
         second = self.run_apply(expected_catalog=self.catalog_sha,
                                 expected_prior=first["sitemap_sha256"])
-        self.assertEqual(second["urls"], 9)
+        self.assertEqual(second["urls"], 12)
         self.assertNotEqual(second["sitemap_sha256"], first["sitemap_sha256"])
         self.assertIn(b"7777777", self.paths.sitemap.read_bytes())
 

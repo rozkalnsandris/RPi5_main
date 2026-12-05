@@ -25,11 +25,12 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
     def test_new_origin_and_exact_release_blobs(self):
         c = POLICY["candidate_release"]
         self.assertEqual(POLICY["origin"], "https://ausmalwiese.de")
-        self.assertEqual(git_blob(INGEST.read_bytes()), c["drive_ingest_git_blob"])
+        self.assertEqual(c["drive_ingest_git_blob"], "b10dc43bceb8ac3b77d8af47661b11a4ca50ea90")
+        self.assertEqual(git_blob(INGEST.read_bytes()), "9799119143bd961a340cac44c761bed124d9b58d")
         self.assertEqual(c["generator_git_blob"], "49c8ba34cf0a4c4ab100463df9adacc4c6e90c2c")
         self.assertEqual(c["publisher_git_blob"], "7b0330f30e27d6fe9c5f3e4fbf81fc6473ade660")
-        self.assertEqual(git_blob(GENERATOR.read_bytes()), "5d1d37c32573aa8ac0d91f45b73938638fd183e9")
-        self.assertEqual(git_blob(OPERATOR.read_bytes()), "4ade38f1225f4c1bc102fda8d5538f9262695d43")
+        self.assertEqual(git_blob(GENERATOR.read_bytes()), "b9042eddb3beaab5f04c015e328d789b600ab5ca")
+        self.assertEqual(git_blob(OPERATOR.read_bytes()), "ff8d9e9b65ee2eb067c0206410da0af74062a58b")
         self.assertNotEqual(c["publisher_git_blob"], POLICY["old_release"]["publisher_git_blob"])
 
     def test_generator_and_publisher_are_new_origin_only(self):
@@ -39,8 +40,10 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
         self.assertIn('ORIGIN = "https://ausmalwiese.de"', operator)
         self.assertNotIn('https://coloring.rozkalns.net', generator)
         self.assertNotIn('https://coloring.rozkalns.net', operator)
-        self.assertIn('GENERATOR_GIT_BLOB = "5d1d37c32573aa8ac0d91f45b73938638fd183e9"', operator)
-        self.assertIn('CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten")', operator)
+        self.assertIn('GENERATOR_GIT_BLOB = "b9042eddb3beaab5f04c015e328d789b600ab5ca"', operator)
+        self.assertIn('CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")', operator)
+        self.assertIn('ORIGIN + "/herbst"', operator)
+        self.assertIn('ORIGIN + "/kalender.html"', operator)
         self.assertIn('LOCAL_SITEMAP = "http://127.0.0.1:9191/sitemap.xml"', operator)
 
     def test_first_install_only_guard_remains_and_is_pinned(self):
@@ -55,8 +58,10 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
     def test_post_ingest_source_pin_is_aligned_but_activation_remains_gated(self):
         txt = INGEST.read_text()
         pins = POLICY["candidate_release"]
-        self.assertIn(f'SITEMAP_OPERATOR_BLOB = "{pins["publisher_git_blob"]}"', txt)
-        self.assertIn(f'SITEMAP_GENERATOR_BLOB = "{pins["generator_git_blob"]}"', txt)
+        self.assertIn('SITEMAP_OPERATOR_BLOB = "ff8d9e9b65ee2eb067c0206410da0af74062a58b"', txt)
+        self.assertIn('SITEMAP_GENERATOR_BLOB = "b9042eddb3beaab5f04c015e328d789b600ab5ca"', txt)
+        self.assertNotIn(f'SITEMAP_OPERATOR_BLOB = "{pins["publisher_git_blob"]}"', txt)
+        self.assertNotIn(f'SITEMAP_GENERATOR_BLOB = "{pins["generator_git_blob"]}"', txt)
         self.assertIn('SITEMAP_ENABLE_MARKER', txt)
         self.assertIn('post-publish-v1.enabled', txt)
 

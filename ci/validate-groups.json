@@ -316,6 +316,10 @@
       ],
       [
         "python3",
+        "./tests/test-coloring-pages-sitemap-suite-upgrade-v1.py"
+      ],
+      [
+        "python3",
         "./tests/test-ausmalwiese-coordinated-upgrade-v1.py"
       ],
       [
@@ -505,6 +509,14 @@
       [
         "python3",
         "./tests/test-ausmalwiese-taxonomy-manifest-materialize-v1.py"
+      ],
+      [
+        "python3",
+        "./tests/test-ausmalwiese-topic-coverage-1437.py"
+      ],
+      [
+        "python3",
+        "./tests/test-ausmalwiese-taxonomy-manifest-materialize-1437-v1.py"
       ]
     ],
     "hermes-cv": [
@@ -757,6 +769,10 @@
       [
         "python3",
         "./tests/test-simple-deploy-v1.py"
+      ],
+      [
+        "python3",
+        "./tests/test-hermes-image-retention-v1.py"
       ],
       [
         "python3",
@@ -1059,6 +1075,34 @@
         "./tests/test-balcony-watering-autumn.sh"
       ],
       [
+        "python3",
+        "./tests/test-balkons-ha-watering-dry-run.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-ha-bounded-reference.py"
+      ],
+      [
+        "python3",
+        "./tests/test-ha-admin-api.py"
+      ],
+      [
+        "python3",
+        "./tests/test-ha-admin-launcher.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balcony-watering-autumn-notify-only.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balcony-watering-autumn-notify-only-preflight.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balcony-watering-autumn-notify-only-operator.py"
+      ],
+      [
         "bash",
         "./tests/test-balkons-log-mqtt-credential.sh"
       ],
@@ -1076,11 +1120,47 @@
       ],
       [
         "python3",
+        "./tests/test-balkons-bot-mqtt-notification-smoke-plan.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balcony-autumn-final-route-proof-plan.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-ha-native-telegram.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-telegram-identity-compare.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-telegram-identity-claim.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-ha-polling-commands.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-ha-polling-sender-binding.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-ha-polling-private-collector.py"
+      ],
+      [
+        "python3",
         "./tests/test-balkons-bot-latency-rollout.py"
       ],
       [
         "python3",
         "./tests/test-balkons-bot-latency-operator.py"
+      ],
+      [
+        "python3",
+        "./tests/test-balkons-bot-installed-update-operator.py"
       ],
       [
         "bash",
@@ -1151,6 +1231,10 @@
         "./tests/test-backup-ownership.sh"
       ],
       [
+        "python3",
+        "./tests/test-jobscanner-nightly-backup.py"
+      ],
+      [
         "bash",
         "./tests/test-tmp-headroom-monitor.sh"
       ],
@@ -1161,6 +1245,10 @@
       [
         "bash",
         "./tests/test-adguard-memory-attribution.sh"
+      ],
+      [
+        "bash",
+        "./tests/test-grafana-memory-attribution.sh"
       ],
       [
         "bash",

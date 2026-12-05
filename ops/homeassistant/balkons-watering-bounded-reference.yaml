@@ -1,0 +1,141 @@
+# SOURCE ONLY. Do not install or enable. All five hard inhibits remain.
+# ESP32 #81 merged source: 98538aef63b2da14e3f0e90efb75f5c64c2d1f7e
+input_boolean:
+  balkons_watering_arm_reference:
+    name: Balkons watering arm reference
+    initial: false
+
+script:
+  balkons_watering_bounded_reference:
+    alias: Balkons single request reference (INHIBITED)
+    mode: single
+    sequence:
+      - alias: Source release prohibited
+        condition: template
+        value_template: "{{ false }}"
+      - condition: state
+        entity_id: input_boolean.balkons_watering_arm_reference
+        state: "on"
+      - variables:
+          arm: input_boolean.balkons_watering_arm_reference
+          weather: weather.forecast_home
+          pump: switch.balkona_laistisana_suknis
+          started_at: "{{ as_timestamp(now()) }}"
+          day: "{{ now().date().isoformat() }}"
+      - variables:
+          arm_generation: >-
+            {{ 'arm:' ~ states[arm].context.id ~ ':' ~ states[arm].last_changed.isoformat()
+               if is_state(arm, 'on') else '' }}
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.forecast_home
+        data:
+          type: daily
+        response_variable: forecast_response
+      - alias: Current temperature and daily lows must exceed 2 C
+        condition: template
+        value_template: >-
+          {% set clock = now() %}
+          {% set today = clock.date() %}
+          {% set end_day = as_local(as_datetime(as_timestamp(clock) + 86400)).date() %}
+          {% set required = namespace(days=[]) %}
+          {% for offset in range((end_day - today).days + 1) %}
+            {% set required.days = required.days + [(today + timedelta(days=offset)).isoformat()] %}
+          {% endfor %}
+          {% set current = state_attr(weather, 'temperature') %}
+          {% set response = forecast_response | default(none) %}
+          {% set entry = response.get(weather) if response is mapping else none %}
+          {% set rows = entry.get('forecast') if entry is mapping else none %}
+          {% set result = namespace(seen=[], valid=true) %}
+          {% if rows is sequence and rows is not string and rows is not mapping %}
+            {% for row in rows %}
+              {% set stamp = as_datetime(row.get('datetime'), none) if row is mapping and row.get('datetime') is string else none %}
+              {% if stamp is none or stamp.tzinfo is none %}
+                {% set result.valid = false %}
+              {% else %}
+                {% set forecast_day = as_local(stamp).date().isoformat() %}
+                {% if forecast_day in required.days %}
+                  {% set low = row.get('templow') %}
+                  {% if forecast_day in result.seen or low is boolean or not is_number(low) or low | float <= 2 %}
+                    {% set result.valid = false %}
+                  {% else %}
+                    {% set result.seen = result.seen + [forecast_day] %}
+                  {% endif %}
+                {% endif %}
+              {% endif %}
+            {% endfor %}
+          {% else %}
+            {% set result.valid = false %}
+          {% endif %}
+          {{ clock.tzinfo | string == 'Europe/Berlin' and has_value(weather)
+             and state_attr(weather, 'temperature_unit') == '°C'
+             and current is not boolean and is_number(current) and current | float > 2
+             and result.valid and (result.seen | sort) == (required.days | sort) }}
+      - alias: Runtime identity and exclusive publisher not proven
+        condition: template
+        value_template: "{{ false }}"
+      - variables:
+          request_payload: "{{ 'water45:%010d' | format(as_timestamp(now()) | int) }}"
+      - alias: Separate source release required
+        condition: template
+        value_template: "{{ false }}"
+      - alias: Final local admission check
+        condition: template
+        value_template: >-
+          {% set clock = now() %}
+          {% set current = state_attr(weather, 'temperature') %}
+          {{ clock.tzinfo | string == 'Europe/Berlin' and clock.date().isoformat() == day
+             and clock.hour == 11 and clock.minute == 0
+             and 0 <= as_timestamp(clock) - started_at < 30
+             and is_state(arm, 'on') and arm_generation != ''
+             and ('arm:' ~ states[arm].context.id ~ ':' ~ states[arm].last_changed.isoformat()) == arm_generation
+             and is_state(pump, 'off') and has_value(weather)
+             and state_attr(weather, 'temperature_unit') == '°C'
+             and current is not boolean and is_number(current) and current | float > 2
+             and request_payload | length == 18
+             and request_payload | regex_match('^water45:[0-9]{10}$')
+             and request_payload[8:] | int >= 1700000000
+             and 0 <= as_timestamp(clock) - request_payload[8:] | int < 2 }}
+      - action: mqtt.publish
+        data:
+          topic: balkons/sukna/komanda
+          payload: "{{ request_payload }}"
+          qos: 0
+          retain: false
+
+  balkons_watering_stop_reference:
+    alias: Balkons independent STOP reference (INHIBITED)
+    mode: parallel
+    max: 2
+    sequence:
+      - alias: Source release prohibited
+        condition: template
+        value_template: "{{ false }}"
+      - action: input_boolean.turn_off
+        continue_on_error: true
+        target:
+          entity_id: input_boolean.balkons_watering_arm_reference
+      - action: script.turn_off
+        continue_on_error: true
+        target:
+          entity_id: script.balkons_watering_bounded_reference
+      - action: mqtt.publish
+        data:
+          topic: balkons/sukna/komanda
+          payload: "OFF"
+          qos: 1
+          retain: false
+
+automation:
+  - id: balkons_bounded_watering_schedule_reference
+    alias: Balkons 11:00 watering reference (INHIBITED)
+    initial_state: false
+    mode: single
+    triggers:
+      - trigger: time
+        at: "11:00:00"
+    conditions:
+      - condition: template
+        value_template: "{{ false }}"
+    actions:
+      - action: script.balkons_watering_bounded_reference
