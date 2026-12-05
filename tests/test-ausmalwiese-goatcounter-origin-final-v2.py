@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import struct
 import sys
 import tempfile
 import threading
@@ -154,6 +155,79 @@ class UnixTests(unittest.TestCase):
         self.catalog_path.write_text("[]")
         self.assertFalse(self.request())
         self.sent.assert_not_called()
+
+
+class DatagramTests(unittest.TestCase):
+    PREFIX = b"<182>Dec  5 21:00:00 aw_origin: "
+
+    def setUp(self):
+        if os.getuid() == 0 or os.getgid() == 0:
+            self.skipTest("Datagram peer must be non-root")
+        self.rx, self.tx = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.addCleanup(self.rx.close)
+        self.addCleanup(self.tx.close)
+        self.rx.settimeout(1)
+        self.sender = mock.Mock()
+        self.catalog = mock.Mock()
+        self.catalog.get.return_value = IDS
+        self.collector = origin.FinalDatagramCollector(
+            self.rx, (os.getuid(), os.getgid()), self.catalog, self.sender)
+
+    def frame(self, event=EVENT):
+        return self.PREFIX + json.dumps(event).encode("ascii")
+
+    def receive(self, data=None):
+        self.tx.send(self.frame() if data is None else data)
+        return self.collector.receive_once()
+
+    def test_disabled_and_partial_gates(self):
+        self.assertEqual(self.receive(), "DROPPED")
+        for release, site in ((True, False), (False, True), (1, True)):
+            self.collector = origin.FinalDatagramCollector(
+                self.rx, (os.getuid(), os.getgid()), self.catalog, self.sender,
+                legal_release=release, aggregate_site_verified=site)
+            self.assertEqual(self.receive(), "DROPPED")
+        self.sender.assert_not_called()
+        self.catalog.get.assert_not_called()
+
+    def test_actual_kernel_peer_and_exact_payload(self):
+        self.collector.enabled = True
+        self.assertEqual(self.receive(), "ACCEPTED")
+        self.sender.assert_called_once_with(origin.final_payload(EVENT, IDS))
+        self.assertEqual(json.loads(self.sender.call_args.args[0]), EXPECTED)
+
+    def test_wrong_uid_or_gid_drops_before_catalog(self):
+        self.collector.enabled = True
+        for peer in ((os.getuid() + 1, os.getgid()), (os.getuid(), os.getgid() + 1)):
+            self.collector.peer = peer
+            self.assertEqual(self.receive(), "DROPPED")
+        self.sender.assert_not_called()
+        self.catalog.get.assert_not_called()
+
+    def test_frames_and_current_catalog(self):
+        self.collector.enabled = True
+        for frame in (self.frame() + b"x" * 512, b"raw logs", wire(),
+                      self.PREFIX + b'{"host":"a","host":"b"}',
+                      self.frame(dict(EVENT, status=304)), self.frame(dict(EVENT, completed=False)),
+                      self.frame(dict(EVENT, ip="synthetic")), self.frame(dict(EVENT, page_id="9999999"))):
+            self.assertEqual(self.receive(frame), "DROPPED")
+        self.catalog.get.return_value = frozenset()
+        self.assertEqual(self.receive(), "DROPPED")
+        self.sender.assert_not_called()
+
+    def test_uncertain_delivery_no_retry(self):
+        self.collector.enabled = True
+        self.sender.side_effect = OSError("synthetic")
+        self.assertEqual(self.receive(), "DELIVERY_UNKNOWN")
+        self.sender.assert_called_once()
+
+    def test_unexpected_descriptor_is_rejected(self):
+        self.collector.enabled = True
+        with open(os.devnull, "rb") as handle:
+            self.tx.sendmsg([self.frame()], [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
+                                             struct.pack("i", handle.fileno()))])
+            self.assertEqual(self.collector.receive_once(), "DROPPED")
+        self.sender.assert_not_called()
 
 
 if __name__ == "__main__":
