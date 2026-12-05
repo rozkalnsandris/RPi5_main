@@ -463,6 +463,8 @@ html{overflow-y:scroll}
         <div class="panel-heading">
           <div class="panel-title"><span class="step-number">2</span><div><span class="panel-kicker">Review</span><h2>Image previews</h2></div></div>
         </div>
+        <p id="uploadSuggestionStatus" class="category-help" role="status" aria-live="polite">Upload a ZIP to get title-based suggestions.</p>
+        <button id="uploadSuggestionRecalc" class="secondary" type="button" disabled>Recalculate suggestions</button>
         <div id="previews" class="previews"><p class="empty">No images uploaded yet.</p></div>
       </article>
     </div>
@@ -474,7 +476,7 @@ html{overflow-y:scroll}
         <div class="panel-heading">
           <div class="panel-title"><span class="step-number">3</span><div><span class="panel-kicker">Catalog</span><h2>Choose categories</h2></div></div>
         </div>
-        <span class="category-help">Categories (first selected is primary)</span><details id="categoryPicker" class="topic-picker"><summary><span id="categorySummary">Choose categories…</span><span class="topic-arrow" aria-hidden="true">▾</span></summary><div id="categoryChoices" class="topic-options"></div></details><div id="chosenCategories" class="category-chips" aria-live="polite"></div><p class="category-help">Choose at least one category; the first selected is primary.</p><span class="category-help">Topics (optional)</span><details id="topicPicker" class="topic-picker"><summary><span id="topicSummary">Choose topics…</span><span class="topic-arrow" aria-hidden="true">▾</span></summary><div id="topicChoices" class="topic-options"></div></details><div id="chosenTopic" class="category-chips" aria-live="polite"></div><p id="topicSelectionStatus" class="category-help" role="status" aria-live="polite"></p>
+        <span class="category-help">Categories (first selected is primary)</span><details id="categoryPicker" class="topic-picker"><summary><span id="categorySummary">Choose categories…</span><span class="topic-arrow" aria-hidden="true">▾</span></summary><div id="categoryChoices" class="topic-options"></div></details><div id="chosenCategories" class="category-chips" aria-live="polite"></div><p class="category-help">Choose at least one category; the first selected is primary. Categories and topics apply to every image in this ZIP. Review the image previews and adjust the suggestions before publishing.</p><span class="category-help">Topics (optional)</span><details id="topicPicker" class="topic-picker"><summary><span id="topicSummary">Choose topics…</span><span class="topic-arrow" aria-hidden="true">▾</span></summary><div id="topicChoices" class="topic-options"></div></details><div id="chosenTopic" class="category-chips" aria-live="polite"></div><p id="topicSelectionStatus" class="category-help" role="status" aria-live="polite"></p>
       </article>
 
       <article class="admin-panel">
@@ -993,14 +995,18 @@ function refreshEditChips(){
  var invalid=refreshTopicSelection(editSelectedTopics,editChosenTopics,editTopicInputs,editSelectedCategories,document.getElementById("editTopicSummary"),editTopicPicker,refreshEditChips,true);
  editSave.disabled=!editSelectedCategories.length||editStale||!topicLinksEnabled||invalid;
 }
+function manualUploadTopic(){uploadManual=true;uploadAuto=false;refreshUploadTopics()}
+function manualUploadCategory(){uploadManual=true;uploadAuto=false;refreshUploadChips()}
 function refreshUploadTopics(){
- refreshTopicSelection(selectedTopics,chosenTopic,topicInputs,selectedCategories,document.getElementById("topicSummary"),topicPicker,refreshUploadTopics,false);
+ refreshTopicSelection(selectedTopics,chosenTopic,topicInputs,selectedCategories,document.getElementById("topicSummary"),topicPicker,manualUploadTopic,false);
  updateButton();
 }
-function refreshUploadChips(){refreshCategorySelection(selectedCategories,chosenCategories,categoryInputs,document.getElementById("categorySummary"),categoryPicker,refreshUploadChips);refreshUploadTopics()}
+function refreshUploadChips(){refreshCategorySelection(selectedCategories,chosenCategories,categoryInputs,document.getElementById("categorySummary"),categoryPicker,manualUploadCategory);refreshUploadTopics()}
 async function loadCategories(){
+  var generation=++uploadCategoryLoad;topicReady=false;invalidateUploadSuggestions("Taxonomy refreshed. Recalculate and review suggestions.");updateButton();
   try{
-    var d=await adminFetch("/api/categories");
+    var d=await adminFetch("/api/categories",{cache:"no-store"});
+    if(generation!==uploadCategoryLoad)return;
     if(!Array.isArray(d.categories)||!d.categories.length||!Array.isArray(d.topics)||!d.topics.length||!/^[0-9a-f]{64}$/.test(d.version||""))throw Error("Invalid taxonomy");
     var cs=Object.create(null),ts=Object.create(null),kinds=Object.create(null);
     d.categories.forEach(function(x){if(!x||typeof x.id!=="string"||typeof x.label!=="string"||Object.prototype.hasOwnProperty.call(cs,x.id))throw Error("Invalid category");cs[x.id]=x.label});
@@ -1008,25 +1014,154 @@ async function loadCategories(){
     var option=function(id,label){var n=document.createElement("option");n.value=id;n.textContent=label;return n};
     while(catalogFilter.options.length>1)catalogFilter.remove(1);
     d.categories.forEach(function(c){catalogFilter.appendChild(option(c.id,c.label))});
-    categoryLabels=cs;topicLabels=ts;topicKinds=kinds;taxonomyVersion=d.version;topicReady=true;
+    categoryLabels=cs;topicLabels=ts;topicKinds=kinds;taxonomyVersion=d.version;
     selectedCategories.splice(0,selectedCategories.length,...selectedCategories.filter(function(x){return Object.prototype.hasOwnProperty.call(cs,x)}));
     editSelectedCategories.splice(0,editSelectedCategories.length,...editSelectedCategories.filter(function(x){return Object.prototype.hasOwnProperty.call(cs,x)}));
     categoryInputs=Object.create(null);editCategoryInputs=Object.create(null);
-    makeCategoryOptions(categoryChoices,categoryInputs,selectedCategories,refreshUploadChips);
+    makeCategoryOptions(categoryChoices,categoryInputs,selectedCategories,manualUploadCategory);
     makeCategoryOptions(editCategoryChoices,editCategoryInputs,editSelectedCategories,refreshEditChips);
     topicInputs=Object.create(null);editTopicInputs=Object.create(null);
     await loadCategoryTopicLinks();
+    if(generation!==uploadCategoryLoad)return;topicReady=true;
     updateCatalogTopicFilter();
     refreshUploadChips();refreshEditChips();
     if(managerPreviewPending)renderTaxonomyPreview();
-  }catch(e){taxonomyVersion="";topicReady=false;publicationErr("Public categories and topics could not be loaded.");throw e}
+    if(upload&&uploadInitialPending&&topicLinksEnabled)await recalculateUploadSuggestions();
+  }catch(e){if(generation!==uploadCategoryLoad)return;taxonomyVersion="";topicReady=false;updateButton();publicationErr("Public categories and topics could not be loaded.");throw e}
 }
 drop.onclick=function(){file.click()};drop.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();file.click()}};drop.ondragover=function(e){e.preventDefault();drop.classList.add("drag")};drop.ondragleave=function(){drop.classList.remove("drag")};drop.ondrop=function(e){e.preventDefault();drop.classList.remove("drag");if(e.dataTransfer.files[0])sendZip(e.dataTransfer.files[0])};file.onchange=function(){if(file.files[0])sendZip(file.files[0])};
-async function sendZip(f){if(job&&!isTerminal(job)){publicationErr("Wait for the current publishing job to finish.");return}clearPublicationErr();publish.disabled=true;success.style.display="none";process.style.display="none";try{upload=await adminFetch("/api/uploads",{method:"POST",headers:{"Content-Type":"application/zip"},body:f});filebar.style.display="block";filebar.textContent="✓ "+f.name+" — found "+upload.count+" PNG";renderPreviews();updateButton()}catch(e){publicationErr(e.message)}}
-function renderPreviews(){previews.innerHTML="";upload.files.forEach(function(item,i){var c=document.createElement("div");c.className="preview";var img=document.createElement("img");img.src="/api/uploads/"+upload.upload_id+"/preview/"+(i+1);img.alt="Preview "+(i+1);var input=document.createElement("input");input.value=item.title;input.maxLength=128;input.setAttribute("aria-label","Image "+(i+1)+" title");input.oninput=updateButton;c.append(img,input);previews.appendChild(c)})}
+// #1576: title-based, editable suggestions. Leave the existing Catalog audit unchanged.
+var uploadSequence=0,uploadCategoryLoad=0,uploadLinkLoad=0,uploadSuggestionRun=0,uploadPending=false;
+var uploadManual=false,uploadAuto=false,uploadJobStarting=false,uploadInitialPending=false,uploadReasonNodes=[];
+var uploadSuggestionStatus=document.getElementById("uploadSuggestionStatus"),uploadSuggestionRecalc=document.getElementById("uploadSuggestionRecalc");
+function uploadPhrase(v){
+ return String(v||"").normalize("NFC").toLocaleLowerCase("de-DE")
+  .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+  .normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+}
+function uploadSha(v){return typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)}
+function uploadSuggestionIndex(cats,topics,links,localLinks){
+ if(!cats||!topics||!links||!localLinks||!cats.enabled||!topics.enabled||!links.enabled
+    ||!uploadSha(cats.registry_sha256)||!uploadSha(topics.registry_sha256)||!uploadSha(links.registry_sha256)
+    ||cats.registry_sha256!==links.category_sha256||topics.registry_sha256!==links.topic_sha256
+    ||links.registry_sha256!==localLinks.registry_sha256||links.category_sha256!==localLinks.category_sha256
+    ||links.topic_sha256!==localLinks.topic_sha256||!Array.isArray(cats.categories)||!Array.isArray(topics.topics)
+    ||!Array.isArray(links.links)||!Array.isArray(localLinks.links)
+    ||cats.categories.length!==Object.keys(categoryLabels).length||topics.topics.length!==Object.keys(topicLabels).length)
+   throw Error("Taxonomy changed or could not be verified.");
+ var knownCats=new Set(),knownTopics=new Map(),assignments=new Map(),pairs=new Set();
+ cats.categories.forEach(function(c){
+  if(!c||typeof c.id!=="string"||knownCats.has(c.id)||categoryLabels[c.id]!==c.label)throw Error("Category mismatch.");
+  knownCats.add(c.id);
+ });
+ topics.topics.forEach(function(t){
+  if(!t||typeof t.id!=="string"||knownTopics.has(t.id)||topicLabels[t.id]!==t.label||topicKinds[t.id]!==t.kind
+    ||!Array.isArray(t.legacy_terms)||t.legacy_terms.some(function(v){return typeof v!=="string"}))throw Error("Topic mismatch.");
+  knownTopics.set(t.id,t);assignments.set(t.id,[]);
+ });
+ links.links.forEach(function(p){
+  if(!p||!knownCats.has(p.category)||!knownTopics.has(p.topic)||!compatibleTopic(knownTopics.get(p.topic).kind,[p.category]))
+    throw Error("Invalid Category/Topic link.");
+  var key=p.category+"/"+p.topic;if(pairs.has(key))throw Error("Duplicate Category/Topic link.");
+  pairs.add(key);assignments.get(p.topic).push(p.category);
+ });
+ if(localLinks.links.length!==pairs.size||localLinks.links.some(function(p){return !p||!pairs.has(p.category+"/"+p.topic)}))
+   throw Error("Assignments changed.");
+ return {topics:knownTopics,assignments:assignments};
+}
+function uploadTitleSuggestion(title,index){
+ var phrase=" "+uploadPhrase(title)+" ",matches=[];
+ index.topics.forEach(function(t){
+  var term=[t.label,t.id].concat(t.legacy_terms).map(uploadPhrase).filter(function(v){return v.length>=4})
+   .find(function(v){return phrase.includes(" "+v+" ")});
+  if(term)matches.push({topic:t.id,term:term});
+ });
+ if(!matches.length)return {reason:"No matching Topic. Review image and choose manually."};
+ if(matches.length!==1)return {reason:"Several possible Topics: "+matches.map(function(m){return topicLabels[m.topic]}).join(", ")+". Review image."};
+ var match=matches[0],linked=index.assignments.get(match.topic);
+ if(linked.length!==1)return {reason:"Topic "+topicLabels[match.topic]+" has "+(linked.length?"multiple linked Categories":"no linked Category")+". Choose manually."};
+ return {category:linked[0],topic:match.topic,reason:"Suggested: "+categoryLabels[linked[0]]+" / "+topicLabels[match.topic]+" (title match: "+match.term+"). Verify image."};
+}
+function invalidateUploadSuggestions(message){
+ ++uploadSuggestionRun;
+ if(uploadAuto&&!uploadManual){selectedCategories.length=0;selectedTopics.length=0;uploadAuto=false;refreshUploadChips()}
+ if(upload){
+  uploadReasonNodes.forEach(function(n){n.textContent="Suggestion not current. Recalculate or choose manually."});
+  uploadSuggestionStatus.textContent=message+(uploadManual?" Manual selection retained.":"");
+ }
+ uploadSuggestionRecalc.disabled=!upload||uploadPending;
+}
+async function recalculateUploadSuggestions(){
+ if(!upload||uploadPending||uploadJobStarting||(job&&!isTerminal(job)))return;
+ invalidateUploadSuggestions("Checking current taxonomy…");
+ var run=uploadSuggestionRun,sequence=uploadSequence,version=taxonomyVersion,localLinks=topicLinks,values=titles();
+ function current(){return run===uploadSuggestionRun&&sequence===uploadSequence&&upload&&version===taxonomyVersion
+  &&localLinks===topicLinks&&JSON.stringify(values)===JSON.stringify(titles())}
+ if(!version||!topicReady||!topicLinksEnabled||!localLinks){
+  uploadSuggestionStatus.textContent="Taxonomy unavailable. Refresh and review manually.";return;
+ }
+ uploadInitialPending=false;uploadSuggestionRecalc.disabled=true;
+ try{
+  var snapshots=await Promise.all([adminFetch("/api/categories/manage",{cache:"no-store"}),
+   adminFetch("/api/topics/manage",{cache:"no-store"}),adminFetch("/api/category-topics/manage",{cache:"no-store"})]);
+  if(!current())return;
+  var index=uploadSuggestionIndex(snapshots[0],snapshots[1],snapshots[2],localLinks);
+  var rows=values.map(function(title){return uploadTitleSuggestion(title,index)});
+  rows.forEach(function(row,i){uploadReasonNodes[i].textContent=row.reason});
+  var first=rows[0],common=first&&first.category&&rows.every(function(r){return r.category===first.category&&r.topic===first.topic});
+  if(common&&!uploadManual){
+   selectedCategories.splice(0,selectedCategories.length,first.category);
+   selectedTopics.splice(0,selectedTopics.length,first.topic);uploadAuto=true;
+   refreshUploadChips();
+   uploadSuggestionStatus.textContent="Common Category and Topic suggested for all images. Verify the images and edit the selection if needed.";
+  }else if(common){
+   uploadSuggestionStatus.textContent="Title-based suggestions ready. Your manual selection is retained; review before publishing.";
+  }else{
+   uploadSuggestionStatus.textContent="No common unambiguous suggestion. Review each image, choose shared metadata manually or split this ZIP."+(uploadManual?" Manual selection retained.":"");
+  }
+ }catch(e){
+  if(!current())return;
+  uploadReasonNodes.forEach(function(n){n.textContent="Suggestion unavailable. Review image manually."});
+  uploadSuggestionStatus.textContent="Could not verify current taxonomy. Refresh and choose manually."+(uploadManual?" Manual selection retained.":"");
+ }finally{if(current()){uploadSuggestionRecalc.disabled=false;updateButton()}}
+}
+uploadSuggestionRecalc.onclick=recalculateUploadSuggestions;
+async function sendZip(f){
+ if(uploadJobStarting||(job&&!isTerminal(job))){publicationErr("Wait for the current publishing job to finish.");return}
+ var sequence=++uploadSequence;
+ ++uploadSuggestionRun;uploadAuto=false;
+ if(sequence>1){selectedCategories.length=0;selectedTopics.length=0;uploadManual=false}
+ upload=null;uploadPending=true;uploadInitialPending=false;uploadReasonNodes=[];previews.replaceChildren();
+ uploadSuggestionRecalc.disabled=true;uploadSuggestionStatus.textContent="Uploading ZIP…";
+ clearPublicationErr();filebar.style.display="none";success.style.display="none";process.style.display="none";refreshUploadChips();
+ try{
+  var incoming=await adminFetch("/api/uploads",{method:"POST",headers:{"Content-Type":"application/zip"},body:f});
+  if(sequence!==uploadSequence)return;
+  upload=incoming;uploadPending=false;uploadInitialPending=true;filebar.style.display="block";filebar.textContent="✓ "+f.name+" — found "+upload.count+" PNG";
+  renderPreviews();updateButton();await recalculateUploadSuggestions();
+ }catch(e){
+  if(sequence!==uploadSequence)return;
+  uploadPending=false;upload=null;uploadInitialPending=false;uploadSuggestionStatus.textContent="No current upload.";uploadSuggestionRecalc.disabled=true;
+  publicationErr(e.message);updateButton();
+ }
+}
+function renderPreviews(){
+ previews.innerHTML="";uploadReasonNodes=[];
+ upload.files.forEach(function(item,i){
+  var c=document.createElement("div");c.className="preview";var img=document.createElement("img");
+  img.src="/api/uploads/"+upload.upload_id+"/preview/"+(i+1);img.alt="Preview "+(i+1);
+  var input=document.createElement("input");input.value=item.title;input.maxLength=128;
+  input.setAttribute("aria-label","Image "+(i+1)+" title");
+  var reason=document.createElement("p");reason.className="category-help";reason.id="uploadSuggestionReason"+(i+1);
+  reason.textContent="Waiting for title-based suggestion.";input.setAttribute("aria-describedby",reason.id);
+  uploadReasonNodes.push(reason);
+  input.oninput=function(){uploadInitialPending=false;invalidateUploadSuggestions("Title changed. Recalculate and review suggestions.");updateButton()};
+  c.append(img,input,reason);previews.appendChild(c);
+ });
+}
 function titles(){return Array.from(previews.querySelectorAll("input")).map(function(x){return x.value.trim()})}
-function updateButton(){document.getElementById("activeJobLink").hidden=!(job&&!isTerminal(job));publish.disabled=!!(job&&!isTerminal(job))||!(upload&&taxonomyVersion&&selectedCategories.length&&topicReady&&topicLinksEnabled&&!invalidTopics(selectedTopics,selectedCategories,false)&&titles().length===upload.count&&titles().every(Boolean))}
-publish.onclick=async function(){if(!selectedCategories.length||publish.disabled)return;clearPublicationErr();publish.disabled=true;success.style.display="none";try{var created=await adminFetch("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({upload_id:upload.upload_id,category:selectedCategories[0],categories:selectedCategories.slice(),topic:selectedTopics[0]||"",topics:selectedTopics.slice(),taxonomy_sha256:taxonomyVersion,titles:titles()})});startTracking(created,created.restored===true)}catch(e){publicationErr(e.message);updateButton()}}
+function updateButton(){document.getElementById("activeJobLink").hidden=!(job&&!isTerminal(job));publish.disabled=uploadPending||uploadJobStarting||!!(job&&!isTerminal(job))||!(upload&&taxonomyVersion&&selectedCategories.length&&topicReady&&topicLinksEnabled&&!invalidTopics(selectedTopics,selectedCategories,false)&&titles().length===upload.count&&titles().every(Boolean))}
+publish.onclick=async function(){if(!selectedCategories.length||publish.disabled)return;clearPublicationErr();uploadJobStarting=true;publish.disabled=true;success.style.display="none";try{var created=await adminFetch("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({upload_id:upload.upload_id,category:selectedCategories[0],categories:selectedCategories.slice(),topic:selectedTopics[0]||"",topics:selectedTopics.slice(),taxonomy_sha256:taxonomyVersion,titles:titles()})});startTracking(created,created.restored===true)}catch(e){publicationErr(e.message)}finally{uploadJobStarting=false;updateButton()}}
 async function refresh(){if(!job||pollBusy||isTerminal(job))return;pollBusy=true;try{var latest=await adminFetch("/api/jobs/"+job.job_id);job=latest;pollFailures=0;clearPublicationErr();renderJob(job);if(isTerminal(job)){finishJob(job)}else{scheduleRefresh(1500)}}catch(e){pollFailures=Math.min(pollFailures+1,4);publicationErr("The connection to publishing status was interrupted. Retrying…");scheduleRefresh(Math.min(10000,1500*Math.pow(2,pollFailures)))}finally{pollBusy=false}}
 function renderJob(j){steps.innerHTML="";j.steps.forEach(function(s,i){var row=document.createElement("div");row.className="row "+s.status;var dur="";if(s.started_at){var end=s.finished_at||Math.floor(Date.now()/1000);dur=(end-s.started_at)+" s"}var label=(stepLabels[s.label]||s.label)+(s.detail?" — "+s.detail:"");row.innerHTML="<span class=dot>"+(s.status==="done"?"✓":(i+1))+"</span><span>"+escapeHtml(label)+"</span><span class=status>"+escapeHtml(statusLabels[s.status]||s.status)+"</span><span class=duration>"+dur+"</span>";steps.appendChild(row)})}
 function renderResults(items,partial){if(!items||!items.length)return;success.style.display="block";resultTitle.textContent=partial?"Partially complete — processed pages":"✓ Published successfully!";results.innerHTML="";items.forEach(function(x){var d=document.createElement("div");d.className="result";var status=x.status==="published"?"Published":"Imported";var link=x.url?"<br><a target=_blank rel=noopener href='"+x.url+"'>Open published page ↗</a>":"";d.innerHTML="<strong>"+escapeHtml(x.title)+"</strong><br><small>ID: "+escapeHtml(x.id)+" · "+status+"</small>"+link;results.appendChild(d)})}
@@ -1112,13 +1247,16 @@ async function loadActivity(){activityCount.textContent="Loading activity…";tr
 var managedCategoryEtag="",managedCategoryEnabled=false,managedCategorySnapshot=null,managedTopicsSnapshot=null,categoryTopicUsage=null,categoryTopicUsageError="",expandedCategories=new Set(),linkedTopicUsageNodes=[],managerRefreshGeneration=0,managerRefreshBarrier=Promise.resolve(),categoryTopicUsagePending=Promise.resolve(),managerPreviewPending=false;
 var topicLinks=null,topicLinksEnabled=false,topicLinksReason="Not loaded",linksWriting=false;
 async function loadCategoryTopicLinks(){
+  var generation=++uploadLinkLoad;topicLinksEnabled=false;
+  invalidateUploadSuggestions("Assignments refreshed. Recalculate and review suggestions.");updateButton();
   try{
-    var x=await adminFetch("/api/category-topics/manage");
+    var x=await adminFetch("/api/category-topics/manage",{cache:"no-store"});
+    if(generation!==uploadLinkLoad)return;
     if(!x.enabled||!/^[0-9a-f]{64}$/.test(x.registry_sha256||"")||!Array.isArray(x.links)){
       topicLinks=null;topicLinksEnabled=false;topicLinksReason=x.reason||"Assignments require an authorized seed.";return;
     }
     topicLinks=x;topicLinksEnabled=true;topicLinksReason="";
-  }catch(e){topicLinks=null;topicLinksEnabled=false;topicLinksReason="Assignments unavailable: "+e.message}
+  }catch(e){if(generation!==uploadLinkLoad)return;topicLinks=null;topicLinksEnabled=false;topicLinksReason="Assignments unavailable: "+e.message}
 }
 var topicGroupsStatus=document.getElementById("topicGroupsStatus"),topicsUnusedEmpty=document.getElementById("topicsUnusedEmpty"),
  topicsOtherDetails=document.getElementById("topicsOtherDetails"),topicsOtherSummary=document.getElementById("topicsOtherSummary");
