@@ -397,6 +397,81 @@ def send_final_once(body, separate_site_credential):
     _send_body_once(body, separate_site_credential, FINAL_BACKEND_HOST)
 
 
+# Source-only adapter for the Nginx post-response syslog datagram. The timestamp
+# is transport framing only and never forwarded. No hostname or raw log fields.
+FINAL_DATAGRAM_MAX = 512
+FINAL_DATAGRAM_PREFIX = re.compile(
+    rb"<182>(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) "
+    rb"[ 0-3][0-9] [0-2][0-9]:[0-5][0-9]:[0-5][0-9] aw_origin: ")
+
+
+def datagram_payload(data, published_ids):
+    match = FINAL_DATAGRAM_PREFIX.match(data)
+    if len(data) > FINAL_DATAGRAM_MAX or not match:
+        raise Stop("DATAGRAM_FRAME")
+    try:
+        event = json.loads(data[match.end():].decode("ascii"), object_pairs_hook=unique_object)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise Stop("DATAGRAM_JSON") from None
+    return final_payload(event, published_ids)
+
+
+class FinalDatagramCollector:
+    """Existing collector alternative, not selected by the installed CLI/units.
+
+    One packet/attempt at a time; kernel queue only, no reply, spool or retry.
+    Caller must supply a verified private socket and independent site credential.
+    """
+    def __init__(self, listener, peer, catalog, sender, *, legal_release=False,
+                 aggregate_site_verified=False):
+        if (listener.family != socket.AF_UNIX or listener.type != socket.SOCK_DGRAM
+                or not isinstance(peer, tuple) or len(peer) != 2
+                or any(type(x) is not int or not 1 <= x < 2**32 - 1 for x in peer)):
+            raise Stop("DATAGRAM_SOCKET_OR_PEER")
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+        self.listener, self.peer, self.catalog, self.sender = listener, peer, catalog, sender
+        self.enabled = legal_release is True and aggregate_site_verified is True
+        self.stop = threading.Event()
+
+    def receive_once(self):
+        size = struct.calcsize("iII")
+        data, control, flags, _ = self.listener.recvmsg(
+            FINAL_DATAGRAM_MAX, socket.CMSG_SPACE(size), socket.MSG_CMSG_CLOEXEC)
+        credentials = []
+        invalid = bool(flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC))
+        for level, kind, value in control:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_CREDENTIALS and len(value) == size:
+                credentials.append(struct.unpack("iII", value))
+            else:
+                invalid = True
+                # Reject unexpected descriptor passing without leaking descriptors.
+                if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS:
+                    width = struct.calcsize("i")
+                    for fd in struct.iter_unpack("i", value[:len(value) // width * width]):
+                        os.close(fd[0])
+        if (invalid or len(credentials) != 1 or credentials[0][0] <= 0
+                or credentials[0][1:] != self.peer or not self.enabled):
+            return "DROPPED"
+        try:
+            body = datagram_payload(data, self.catalog.get())
+        except Exception:
+            return "DROPPED"
+        try:
+            self.sender(body)
+        except Exception:
+            return "DELIVERY_UNKNOWN"
+        return "ACCEPTED"
+
+    def serve(self):
+        self.listener.settimeout(0.1)
+        while not self.stop.is_set():
+            try:
+                self.receive_once()
+            except socket.timeout:
+                continue
+        # Socket lifecycle remains with the separately approved operator.
+
+
 def activated_socket():
     if (os.environ.get("LISTEN_PID") != str(os.getpid())
             or os.environ.get("LISTEN_FDS") != "1"
