@@ -1,0 +1,5 @@
+# ADMIN upload suggestions (#1576)
+
+Upload a ZIP in Add pages. Each image preview shows a title-based Category/Topic suggestion or a reason for manual review. Only if every image has the same unambiguous linked membership does ADMIN preselect the shared Category and Topic. Check the actual images; the algorithm does not recognize pixels. Categories and Topics are still shared across the ZIP, so choose them manually or split mixed files. Editing a title invalidates automatic selections; Recalculate suggestions uses current titles and never overwrites your manual selection. New ZIPs discard earlier ZIP selections. Unavailable or inconsistent registries produce no automatic selection; refresh ADMIN and review manually. Existing Publish, print-master, job payload, auth and taxonomy validation are unchanged.
+
+Source: `ops/admin/coloring-pages/index.html`; offline regression: `node tests/test-coloring-pages-admin-navigation.cjs`. No external AI or model; existing protected taxonomy reads only. LIVE rollout requires separate owner authority.
