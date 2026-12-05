@@ -7,6 +7,28 @@ const path = require("node:path");
 require("node:child_process").execFileSync("python3", [path.join(__dirname, "test-ausmalwiese-category-topic-links-bulk-v1.py")], {timeout:30000, stdio:"pipe"});
 const html = fs.readFileSync(path.join(__dirname, "../ops/admin/coloring-pages/index.html"), "utf8");
 const script = html.split("<script>")[1].split("</script>")[0];
+// #1584: keep compact controls scoped, touchable, wrapping and semantically unchanged.
+assert.match(html,/\.upload-suggestion-actions\{[^}]*flex-wrap:wrap[^}]*gap:8px/);
+assert.match(html,/\.upload-suggestion-actions \.secondary\{[^}]*min-width:0[^}]*max-width:100%[^}]*min-height:36px[^}]*font-size:13px[^}]*white-space:normal[^}]*overflow-wrap:anywhere/);
+assert.match(html,/<div class="upload-suggestion-actions">\s*<button id="uploadSuggestionRecalc" class="secondary" type="button" disabled>[^<]+<\/button>\s*<button id="uploadSuggestionApply" class="secondary" type="button" hidden>[^<]+<\/button>\s*<\/div>/);
+assert.match(html,/\[hidden\]\{display:none!important\}/,"hidden suggestion action must stay hidden in flex layout");
+assert.match(html,/\.category-chips\{[^}]*flex-wrap:wrap[^}]*gap:6px/);
+assert.match(html,/\.category-chip\{[^}]*min-width:0[^}]*max-width:100%[^}]*font-size:13px/);
+assert.match(html,/\.category-chip>span\{min-width:0;overflow-wrap:anywhere\}/);
+assert.match(html,/\.category-chip button\{[^}]*flex:0 0 32px[^}]*width:32px;height:32px;min-width:32px;min-height:32px[^}]*font-size:17px/);
+assert.match(html,/\.category-chip button:hover,\.category-chip button:focus-visible\{[^}]*outline:/);
+assert.match(html,/\.topic-picker>summary\{[^}]*min-height:40px/);
+assert.match(html,/\.topic-picker>summary>span:first-child\{min-width:0;overflow-wrap:anywhere\}/);
+assert.match(html,/\.topic-picker>summary:focus-visible\{[^}]*outline:/);
+assert.match(html,/\.topic-option\{[^}]*min-height:44px/,"checkbox row target remains unchanged");
+assert.match(html,/\.primary,\.secondary,\.danger\{min-height:44px\}/,"global primary and destructive action sizing unchanged");
+for (const id of ["chosenCategories","chosenTopic","editChosenCategories","editChosenTopics"]) {
+  assert.ok(html.includes('id="'+id+'" class="category-chips" aria-live="polite"'),id+" shared chip styling and live region");
+}
+for (const id of ["categoryPicker","topicPicker","editCategoryPicker","editTopicPicker"]) {
+  assert.ok(html.includes('<details id="'+id+'" class="topic-picker"><summary>'),id+" native disclosure retained");
+}
+
 const categoryPage = html.slice(html.indexOf('data-page="categories"'), html.indexOf('data-page="activity"'));
 assert.equal((categoryPage.match(/class="admin-panel categories-panel"/g)||[]).length,1,"Categories and Topics use exactly one management card");
 assert.equal((categoryPage.match(/class="container categories-shell"/g)||[]).length,1,"no second Topics container");

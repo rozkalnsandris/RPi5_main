@@ -1,5 +1,13 @@
 # Ausmalwiese admin ZIP publisher v1
 
+## Compact Upload and Catalog/Edit controls (#1584) — source-only
+
+Upload suggestion actions wrap in a compact flex row with 8px spacing, 13px labels and 36px minimum button height. The shared Category/Topic selectors in Upload and Catalog/Edit have 40px minimum summary height, 36px typical chip height and 32×32px remove buttons with a 17px icon. Long labels can wrap without clipping; native controls, focus styling, hidden/disabled states and 44px checkbox rows remain intact. Global primary/destructive action sizing, all suggestion JavaScript, registry checks, payloads and publication confirmations are unchanged.
+
+Design references: [W3C WCAG 2.2 Target Size (Minimum), AA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum) (24×24 CSS px minimum with stated exceptions); [Target Size (Enhanced), AAA](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced) (44×44 CSS px, with exceptions); [MDN flex-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/flex-wrap). The compact secondary targets are above the AA size minimum, not a claim of AAA or full WCAG conformance.
+
+Offline verification: focused source assertions in `tests/test-coloring-pages-admin-navigation.cjs`; synthetic isolated Chromium component fixture at 320×892, 412×892 and 1440×900 passed size, hidden action, long-label wrapping, horizontal overflow and keyboard disclosure checks. This fixture uses the relevant CSS and synthetic content, not a full app render or deployed ADMIN proof. Merge and guarded UI-only installation are separate owner gates; no backend or service restart required by this UI change.
+
 
 ## Catalog Category → Topic discovery (#1313) — source-only
 
