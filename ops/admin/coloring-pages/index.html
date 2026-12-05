@@ -465,6 +465,7 @@ html{overflow-y:scroll}
         </div>
         <p id="uploadSuggestionStatus" class="category-help" role="status" aria-live="polite">Upload a ZIP to get title-based suggestions.</p>
         <button id="uploadSuggestionRecalc" class="secondary" type="button" disabled>Recalculate suggestions</button>
+         <button id="uploadSuggestionApply" class="secondary" type="button" hidden>Use suggested metadata</button>
         <div id="previews" class="previews"><p class="empty">No images uploaded yet.</p></div>
       </article>
     </div>
@@ -995,8 +996,8 @@ function refreshEditChips(){
  var invalid=refreshTopicSelection(editSelectedTopics,editChosenTopics,editTopicInputs,editSelectedCategories,document.getElementById("editTopicSummary"),editTopicPicker,refreshEditChips,true);
  editSave.disabled=!editSelectedCategories.length||editStale||!topicLinksEnabled||invalid;
 }
-function manualUploadTopic(){uploadManual=true;uploadAuto=false;refreshUploadTopics()}
-function manualUploadCategory(){uploadManual=true;uploadAuto=false;refreshUploadChips()}
+function manualUploadTopic(){uploadManual=true;uploadAuto=false;clearUploadHint();refreshUploadTopics()}
+function manualUploadCategory(){uploadManual=true;uploadAuto=false;clearUploadHint();refreshUploadChips()}
 function refreshUploadTopics(){
  refreshTopicSelection(selectedTopics,chosenTopic,topicInputs,selectedCategories,document.getElementById("topicSummary"),topicPicker,manualUploadTopic,false);
  updateButton();
@@ -1034,6 +1035,8 @@ drop.onclick=function(){file.click()};drop.onkeydown=function(e){if(e.key==="Ent
 var uploadSequence=0,uploadCategoryLoad=0,uploadLinkLoad=0,uploadSuggestionRun=0,uploadPending=false;
 var uploadManual=false,uploadAuto=false,uploadJobStarting=false,uploadInitialPending=false,uploadReasonNodes=[];
 var uploadSuggestionStatus=document.getElementById("uploadSuggestionStatus"),uploadSuggestionRecalc=document.getElementById("uploadSuggestionRecalc");
+var uploadZipName="",uploadSuggestionApply=document.getElementById("uploadSuggestionApply");
+function clearUploadHint(){uploadSuggestionApply.hidden=true;uploadSuggestionApply.onclick=null}
 function uploadPhrase(v){
  return String(v||"").normalize("NFC").toLocaleLowerCase("de-DE")
   .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
@@ -1110,32 +1113,32 @@ function uploadWeakAlias(t,term){
  if(canonical.includes("nikolaus")&&["stiefel","schuh","schuhe","socke","socken"].includes(term))return true;
  return !canonical.includes("winter")&&!!uploadTermMatch(" "+term+" ","winter");
 }
-function uploadTitleSuggestion(title,index){
+function uploadTitleSuggestion(title,index,filename){
  var phrase=" "+uploadPhrase(title)+" ",matches=[];
  var winter=uploadTermMatch(phrase,"winter");
  index.topics.forEach(function(t){
   var direct=[t.label,t.id].map(uploadPhrase).map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
-  var alias=direct?"":t.legacy_terms.map(uploadPhrase).filter(function(v){return !uploadWeakAlias(t,v)})
+  var alias=direct||filename?"":t.legacy_terms.map(uploadPhrase).filter(function(v){return !uploadWeakAlias(t,v)})
    .map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
   if(direct||alias)matches.push({topic:t.id,term:direct||alias});
  });
  if(!matches.length){
-  if(winter&&index.seasonalCategory)return {category:index.seasonalCategory,reason:"Suggested Category: "+categoryLabels[index.seasonalCategory]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
+  if(!filename&&winter&&index.seasonalCategory)return {category:index.seasonalCategory,reason:"Suggested Category: "+categoryLabels[index.seasonalCategory]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
   return {reason:"No matching Topic. Review image and choose manually."};
  }
  var labels=matches.map(function(m){return topicLabels[m.topic]}).join(", ");
  var linked=matches.map(function(m){return index.assignments.get(m.topic)});
- if(matches.length===1&&linked[0].length!==1)return {reason:"Topic "+labels+" has "+(linked[0].length?"multiple linked Categories":"no linked Category")+". Choose manually."};
+ if(matches.length===1&&linked[0].length!==1)return {blocked:true,reason:"Topic "+labels+" has "+(linked[0].length?"multiple linked Categories":"no linked Category")+". Choose manually."};
  var category=linked[0].length===1?linked[0][0]:null;
  if(!category||!linked.every(function(cs){return cs.length===1&&cs[0]===category})||
     (winter&&category!==index.seasonalCategory)){
-  return {reason:(matches.length>1?"Several possible Topics: "+labels+". ":"Topic "+labels+". ")+"Conflicting or unresolved Categories. Review image and choose manually."};
+  return {blocked:true,reason:(matches.length>1?"Several possible Topics: "+labels+". ":"Topic "+labels+". ")+"Conflicting or unresolved Categories. Review image and choose manually."};
  }
  if(matches.length>1)return {category:category,reason:"Suggested Category: "+categoryLabels[category]+". Several possible Topics: "+labels+". Choose a Topic only if appropriate."};
  return {category:category,topic:matches[0].topic,reason:"Suggested: "+categoryLabels[category]+" / "+labels+" (title match: "+matches[0].term+"). Verify image."};
 }
 function invalidateUploadSuggestions(message){
- ++uploadSuggestionRun;
+ ++uploadSuggestionRun;clearUploadHint();
  if(uploadAuto&&!uploadManual){selectedCategories.length=0;selectedTopics.length=0;uploadAuto=false;refreshUploadChips()}
  if(upload){
   uploadReasonNodes.forEach(function(n){n.textContent="Suggestion not current. Recalculate or choose manually."});
@@ -1146,9 +1149,9 @@ function invalidateUploadSuggestions(message){
 async function recalculateUploadSuggestions(){
  if(!upload||uploadPending||uploadJobStarting||(job&&!isTerminal(job)))return;
  invalidateUploadSuggestions("Checking current taxonomy…");
- var run=uploadSuggestionRun,sequence=uploadSequence,version=taxonomyVersion,localLinks=topicLinks,values=titles();
+ var run=uploadSuggestionRun,sequence=uploadSequence,version=taxonomyVersion,localLinks=topicLinks,values=titles(),zipName=uploadZipName;
  function current(){return run===uploadSuggestionRun&&sequence===uploadSequence&&upload&&version===taxonomyVersion
-  &&localLinks===topicLinks&&JSON.stringify(values)===JSON.stringify(titles())}
+  &&localLinks===topicLinks&&zipName===uploadZipName&&JSON.stringify(values)===JSON.stringify(titles())}
  if(!version||!topicReady||!topicLinksEnabled||!localLinks){
   uploadSuggestionStatus.textContent="Taxonomy unavailable. Refresh and review manually.";return;
  }
@@ -1160,19 +1163,42 @@ async function recalculateUploadSuggestions(){
   var index=uploadSuggestionIndex(snapshots[0],snapshots[1],snapshots[2],localLinks);
   var rows=values.map(function(title){return uploadTitleSuggestion(title,index)});
   rows.forEach(function(row,i){uploadReasonNodes[i].textContent=row.reason});
-  var first=rows[0],commonCategory=first&&first.category&&rows.every(function(r){return r.category===first.category});
-  var commonTopic=commonCategory&&first.topic&&rows.every(function(r){return r.topic===first.topic});
-  if(commonCategory&&!uploadManual){
-   selectedCategories.splice(0,selectedCategories.length,first.category);
-   selectedTopics.splice(0,selectedTopics.length,...(commonTopic?[first.topic]:[]));uploadAuto=true;
-   refreshUploadChips();
-   uploadSuggestionStatus.textContent=commonTopic?
-    "Common Category and Topic suggested for all images. Verify the images and edit the selection if needed.":
-    "Common Category suggested for all images. Topics differ or are unresolved; no Topic was selected. Review the images and choose a shared Topic only if appropriate, or split this ZIP.";
-  }else if(commonCategory){
+  // ZIP basename is context, never proof about an individual image.
+  var hint=uploadTitleSuggestion(zipName.replace(/\.zip$/i,""),index,true);
+  var known=rows.filter(function(r){return !!r.category}),unknown=rows.length-known.length;
+  var category=known.length?known[0].category:null;
+  var conflict=hint.blocked||rows.some(function(r){return r.blocked})||
+   known.some(function(r){return r.category!==category})||!!(category&&hint.category&&hint.category!==category);
+  var topic=category&&known.length===rows.length&&rows[0].topic&&rows.every(function(r){return r.topic===rows[0].topic})?rows[0].topic:null;
+  if(hint.category&&hint.topic!==topic)topic=null;
+  if(uploadManual){
    uploadSuggestionStatus.textContent="Title-based suggestions ready. Your manual selection is retained; review before publishing.";
+  }else if(!conflict&&(category||hint.topic)){
+   var review=unknown?" "+unknown+" of "+rows.length+" image titles unresolved; verify every image.":" Verify every image.";
+   if(category){
+    selectedCategories.splice(0,selectedCategories.length,category);
+    selectedTopics.splice(0,selectedTopics.length,...(topic?[topic]:[]));uploadAuto=true;
+    refreshUploadChips();
+    uploadSuggestionStatus.textContent=(topic?
+     "Common Category and Topic suggested for all images.":
+     "Common Category suggested from "+known.length+" of "+rows.length+" titles; no Topic was selected.")+review;
+   }else{
+    uploadSuggestionStatus.textContent="ZIP filename suggests "+categoryLabels[hint.category]+" / "+topicLabels[hint.topic]+". No image title confirms the Category. Confirm only after reviewing every image.";
+   }
+   if(!topic&&hint.topic){
+    uploadSuggestionApply.textContent=(category?"Use suggested Topic: ":"Use suggested Category and Topic: ")+topicLabels[hint.topic];
+    uploadSuggestionStatus.textContent+=" The suggested Topic applies to the whole ZIP.";
+    uploadSuggestionApply.hidden=false;
+    uploadSuggestionApply.onclick=function(){
+     if(!current()||uploadManual||uploadPending||uploadJobStarting||(job&&!isTerminal(job))||uploadSuggestionApply.hidden)return;
+     selectedCategories.splice(0,selectedCategories.length,category||hint.category);
+     selectedTopics.splice(0,selectedTopics.length,hint.topic);
+     uploadManual=true;uploadAuto=false;clearUploadHint();refreshUploadChips();
+     uploadSuggestionStatus.textContent="ZIP suggestion confirmed. Review the shared metadata before publishing.";
+    };
+   }
   }else{
-   uploadSuggestionStatus.textContent="No common unambiguous suggestion. Review each image, choose shared metadata manually or split this ZIP."+(uploadManual?" Manual selection retained.":"");
+   uploadSuggestionStatus.textContent="No common unambiguous suggestion. Review each image, choose shared metadata manually or split this ZIP.";
   }
  }catch(e){
   if(!current())return;
@@ -1184,7 +1210,7 @@ uploadSuggestionRecalc.onclick=recalculateUploadSuggestions;
 async function sendZip(f){
  if(uploadJobStarting||(job&&!isTerminal(job))){publicationErr("Wait for the current publishing job to finish.");return}
  var sequence=++uploadSequence;
- ++uploadSuggestionRun;uploadAuto=false;
+ ++uploadSuggestionRun;uploadAuto=false;uploadZipName="";clearUploadHint();
  if(sequence>1){selectedCategories.length=0;selectedTopics.length=0;uploadManual=false}
  upload=null;uploadPending=true;uploadInitialPending=false;uploadReasonNodes=[];previews.replaceChildren();
  uploadSuggestionRecalc.disabled=true;uploadSuggestionStatus.textContent="Uploading ZIP…";
@@ -1192,7 +1218,7 @@ async function sendZip(f){
  try{
   var incoming=await adminFetch("/api/uploads",{method:"POST",headers:{"Content-Type":"application/zip"},body:f});
   if(sequence!==uploadSequence)return;
-  upload=incoming;uploadPending=false;uploadInitialPending=true;filebar.style.display="block";filebar.textContent="✓ "+f.name+" — found "+upload.count+" PNG";
+  upload=incoming;uploadZipName=String(f.name||"").split(/[\\/]/).pop();uploadPending=false;uploadInitialPending=true;filebar.style.display="block";filebar.textContent="✓ "+f.name+" — found "+upload.count+" PNG";
   renderPreviews();updateButton();await recalculateUploadSuggestions();
  }catch(e){
   if(sequence!==uploadSequence)return;
