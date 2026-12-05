@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/ausmalwiese_goatcounter_origin*.py'
       - 'tests/test-ausmalwiese-goatcounter-origin-v1.py'
+      - 'tests/test-ausmalwiese-goatcounter-origin-final-v2.py'
       - 'ops/contracts/ausmalwiese-goatcounter-origin-v1.json'
       - 'ops/systemd/ausmalwiese-goatcounter-origin.*'
       - '.github/workflows/ausmalwiese-goatcounter-origin-source.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'scripts/ausmalwiese_goatcounter_origin*.py'
       - 'tests/test-ausmalwiese-goatcounter-origin-v1.py'
+      - 'tests/test-ausmalwiese-goatcounter-origin-final-v2.py'
       - 'ops/contracts/ausmalwiese-goatcounter-origin-v1.json'
       - 'ops/systemd/ausmalwiese-goatcounter-origin.*'
       - '.github/workflows/ausmalwiese-goatcounter-origin-source.yml'
@@ -43,6 +45,22 @@ jobs:
             /tools/goatcounter_origin_contract.py
             /tools/goatcounter_pageview_contract.py
             /deploy/nginx.conf
+      - name: Checkout pinned final-response application contract
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rozkalnsandris/coloring-pages
+          ref: 238db8bff0f21b9bc02f3e644572b7bcbc9e2b6d
+          path: .final-response-fixture
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/goatcounter_server_count.py
+            /tools/goatcounter_origin_contract.py
+            /tools/goatcounter_pageview_contract.py
+      - name: Final-response collector and exact application payload parity
+        env:
+          FINAL_RESPONSE_FIXTURE: .final-response-fixture
+        run: python3 tests/test-ausmalwiese-goatcounter-origin-final-v2.py -v
       - name: Synthetic Unix and backend tests
         run: python3 tests/test-ausmalwiese-goatcounter-origin-v1.py -v
       - name: Real Nginx to actual bounded collector with synthetic backend

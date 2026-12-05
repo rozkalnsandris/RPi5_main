@@ -194,9 +194,12 @@ def validate_token(raw):
 
 
 def send_once(page_id, token):
+    _send_body_once(payload(page_id), token, b"goatcounter.ausmalwiese.invalid")
+
+
+def _send_body_once(body, token, host):
     token = validate_token(token)
-    body = payload(page_id)
-    headers = ((b"Host", b"goatcounter.ausmalwiese.invalid"),
+    headers = ((b"Host", host),
                (b"Authorization", b"Bearer " + token),
                (b"Content-Type", b"application/json"),
                (b"Connection", b"close"),
@@ -224,12 +227,15 @@ class Collector:
         self.slots = threading.BoundedSemaphore(MAX_ACTIVE)
         self.stop = threading.Event()
 
+    def process(self, conn):
+        page_id = read_message(conn)
+        if page_id not in self.catalog.get():
+            raise Stop("UNPUBLISHED")
+        self.sender(page_id)
+
     def handle(self, conn):
         try:
-            page_id = read_message(conn)
-            if page_id not in self.catalog.get():
-                raise Stop("UNPUBLISHED")
-            self.sender(page_id)
+            self.process(conn)
             conn.settimeout(0.05)
             conn.sendall(b"HTTP/1.0 202 Accepted\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         except Exception:
@@ -260,6 +266,135 @@ class Collector:
             except Exception:
                 conn.close()
         # Do not shutdown()/unlink the socket owned by systemd.
+
+
+# Dormant final-response protocol for coloring-pages #636. The current CLI and
+# systemd units deliberately do not instantiate this variant. The peer must
+# already be trusted to observe completed delivery, validate the original query,
+# exclude bots/prefetch/owner requests and classify source/country without raw logs.
+FINAL_ROUTE = b"/internal/origin-final-count"
+FINAL_MAX_BODY = 512
+# Reserved candidate vhost, NOT a provisioned site. Never target consent V1.
+FINAL_BACKEND_HOST = b"goatcounter-origin.ausmalwiese.invalid"
+FINAL_HOSTS = frozenset({"ausmalwiese.de", "www.ausmalwiese.de"})
+FINAL_ROUTES = {
+    "/": "/home", "/index.html": "/home", "/kita": "/kita",
+    "/kita/herbst": "/kita/herbst",
+    **{"/" + name: "/" + name for name in (
+        "tiere", "fahrzeuge", "alphabet", "lernen", "figuren",
+        "jahreszeiten", "essen-natur", "herbst")},
+}
+FINAL_SOURCES = {
+    "google": "Google", "bing": "Bing", "duckduckgo": "DuckDuckGo",
+    "instagram": "Instagram", "instagram-profile": "Instagram profile",
+    "instagram-story": "Instagram story", "instagram-reel": "Instagram reel",
+    "pinterest": "Pinterest", "internal": "Internal", "other": "Other",
+}
+FINAL_COUNTRIES = frozenset((
+    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ "
+    "BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ "
+    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ "
+    "DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR "
+    "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY "
+    "HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP "
+    "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY "
+    "MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ "
+    "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY "
+    "QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ "
+    "TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ "
+    "VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split())
+FINAL_STRINGS = frozenset({"host", "method", "path", "page_id", "source", "country"})
+FINAL_FIELDS = FINAL_STRINGS | {"status", "html", "completed", "eligible"}
+
+
+def read_final_message(conn):
+    deadline = time.monotonic() + REQUEST_SECONDS
+    head, body = read_headers(conn, deadline, MAX_HEADER)
+    lines = head.split(b"\r\n")
+    if lines[0] != b"POST " + FINAL_ROUTE + b" HTTP/1.0" or len(lines) != 5:
+        raise Stop("FINAL_REQUEST")
+    headers = {}
+    for line in lines[1:]:
+        key, sep, value = line.partition(b":")
+        key = key.lower()
+        if not sep or key in headers or key not in EXPECTED_HEADERS:
+            raise Stop("FINAL_HEADERS")
+        headers[key] = value.strip(b" \t")
+    length = headers.pop(b"content-length", b"")
+    if (headers != {k: v for k, v in EXPECTED_HEADERS.items() if k != b"content-length"}
+            or not re.fullmatch(rb"[1-9][0-9]{0,2}", length)):
+        raise Stop("FINAL_HEADERS")
+    size = int(length)
+    if size > FINAL_MAX_BODY:
+        raise Stop("FINAL_SIZE")
+    while len(body) < size:
+        conn.settimeout(remaining(deadline))
+        chunk = conn.recv(size + 1 - len(body))
+        if not chunk:
+            raise Stop("FINAL_BODY")
+        body += chunk
+    if len(body) != size:
+        raise Stop("FINAL_BODY")
+    try:
+        return json.loads(body.decode("ascii"), object_pairs_hook=unique_object)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise Stop("FINAL_JSON") from None
+
+
+def final_payload(event, published_ids):
+    if (not isinstance(event, dict) or set(event) != FINAL_FIELDS
+            or any(type(event[k]) is not str for k in FINAL_STRINGS)
+            or event["host"] not in FINAL_HOSTS or event["method"] != "GET"
+            or type(event["status"]) is not int or event["status"] != 200
+            or any(event[k] is not True for k in ("html", "completed", "eligible"))):
+        raise Stop("FINAL_INELIGIBLE")
+    path, page_id = event["path"], event["page_id"]
+    if path == "/detail.html":
+        if not ID_RE.fullmatch(page_id) or page_id not in published_ids:
+            raise Stop("UNPUBLISHED")
+        target = "/ausmalbild/" + page_id
+    elif path in FINAL_ROUTES and not page_id:
+        target = FINAL_ROUTES[path]
+    else:
+        raise Stop("FINAL_PATH")
+    hit = {"path": "/origin-request" + target}
+    if event["source"]:
+        if event["source"] not in FINAL_SOURCES:
+            raise Stop("FINAL_SOURCE")
+        hit["ref"] = FINAL_SOURCES[event["source"]]
+    if event["country"]:
+        if event["country"] not in FINAL_COUNTRIES:
+            raise Stop("FINAL_COUNTRY")
+        hit["location"] = event["country"]
+    return json.dumps({"no_sessions": True, "hits": [hit]},
+                      separators=(",", ":")).encode("ascii")
+
+
+class FinalResponseCollector(Collector):
+    """Reuse the bounded Unix peer and worker contract, never the consent site.
+
+    This is an isolated source seam, not an activation flag or runtime entrypoint.
+    Only the future reviewed operator can supply verified release prerequisites.
+    """
+    def __init__(self, listener, peer, catalog, sender, *, legal_release=False,
+                 aggregate_site_verified=False):
+        super().__init__(listener, peer, catalog, sender)
+        self.enabled = legal_release is True and aggregate_site_verified is True
+
+    def process(self, conn):
+        if not self.enabled:
+            raise Stop("FINAL_DISABLED")
+        event = read_final_message(conn)
+        self.sender(final_payload(event, self.catalog.get()))
+
+
+def send_final_once(body, separate_site_credential):
+    """Use only after validation/gating by FinalResponseCollector.
+
+    Future private setup must verify the separate site's identity and Collect=18
+    and bind its distinct count-only credential. Never load the V1 credential here.
+    """
+    _send_body_once(body, separate_site_credential, FINAL_BACKEND_HOST)
 
 
 def activated_socket():

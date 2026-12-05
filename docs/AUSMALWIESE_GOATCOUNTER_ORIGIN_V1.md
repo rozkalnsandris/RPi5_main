@@ -1,5 +1,7 @@
 # Private origin collector: source and rollout contract (#1274)
 
+> Current direction (#1586, 2026-12-05): the legacy ID-only pre-response mirror and rollout below are historical and must not be activated for the new final-response contract. Consent-based Traffic remains the only approved production series. See the dormant final-response implementation at the end of this document.
+
 Status: source implementation; **not installed or activated** by this PR.
 The owner selected ordinary origin detail-request counting. coloring-pages #419
 records that decision; #424 implemented the tested Nginx candidate at immutable
@@ -168,3 +170,15 @@ Official references:
 [descriptor activation](https://www.freedesktop.org/software/systemd/man/latest/sd_listen_fds.html),
 [Linux Unix sockets/SO_PEERCRED](https://man7.org/linux/man-pages/man7/unix.7.html),
 [GoatCounter backend counting](https://www.goatcounter.com/help/backend).
+
+## Final-response aggregate contract — #1586
+
+Application source is pinned to [coloring-pages #636](https://github.com/rozkalnsandris/coloring-pages/pull/636), merge `238db8bff0f21b9bc02f3e644572b7bcbc9e2b6d`. Reuse the existing `Collector` socket peer authentication, worker bounds, catalog validation and one-attempt loopback sender, not a second service. The new `FinalResponseCollector` variant has no CLI, systemd, Nginx or production caller wiring. Both verified release prerequisites default to false; neither is controlled by a request. Existing v1 CLI, legacy protocol, service/socket contract and consent transport remain unchanged. No host files, settings, credentials or data are provisioned.
+
+The candidate private stream protocol uses exact POST `/internal/origin-final-count` HTTP/1.0, the existing four fixed headers except bounded canonical Content-Length, and at most 512 bytes of ASCII JSON. Exactly ten fields: host, method, path, page_id, status, html, completed, eligible, source, country. The last three eligibility booleans must be true, status must be integer 200, method GET and host an exact public host. Duplicate keys, extra/missing fields, raw query, IP, User-Agent, cookie, malformed framing, unknown routes, hidden/unknown IDs, unapproved source or country drop without a count. Non-detail routes use an empty page_id. The catalog is revalidated by the existing cache; unknown dimensions use empty strings. The old mirror protocol is rejected by this variant.
+
+**Trust boundary:** a reviewed authenticated post-response producer must observe final delivery/completion and actual content type/status, validate the original request query before emitting the normalized ID, exclude bots/prefetch/owner requests and provide only trusted coarse classifications. Boolean fields are peer assertions, not proof by themselves. A pre-response Nginx mirror cannot meet this requirement. Do not copy client-controlled classification headers into the envelope or use raw access logs. The caller must drop measurement without affecting page delivery. No such producer or trusted mapping is wired or proven by this PR.
+
+The regenerated payload uses `no_sessions: true`, the distinct `/origin-request/` namespace and optional fixed ref/location labels exactly matching #636. It passes through the existing 150 ms bounded numeric loopback Count API transport at most once; no redirect, retry, raw request logging or spool. The reserved **candidate** vhost `goatcounter-origin.ausmalwiese.invalid` is not provisioned. Any future rollout must verify the separate aggregate-only GoatCounter site and its Collect=18 configuration, distinct site-bound count-only credential and protected stats reader. Never reuse the consent site's credential or mix series. HTTP 202 is acceptance, not proof of persistence. Counts represent eligible delivered origin HTML requests, not unique visitors or all pageviews; edge/browser cache hits remain unmeasured.
+
+Dedicated CI pins the exact #636 contract files and checks every route, allowlist equality and generated payload parity. Synthetic Unix tests cover the default-disabled gate, peer filtering, malformed/oversized frames, status/completion, catalog, no retry and separate candidate target. Existing v1 interop remains in CI. Local focused tests passed on the exact new source/test blobs except the pinned cross-repository parity test, which is reserved for hosted CI. This is source-only; no real visitor events, live readiness, legal clearance, installed site identity or runtime authority established. Before any activation: review and implement the actual trusted post-response producer, bind site/credential and reporting, assess TDDDG/GDPR including existing denials/objections and update notice. No public activation or consent removal on merge.
