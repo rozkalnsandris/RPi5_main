@@ -94,7 +94,11 @@ function harness() {
         }
         return {ok:true,status:200,json:async()=>state.links};
       }
-      if(url==="/api/uploads")return {ok:true,json:async()=>({upload_id:"c".repeat(32),count:1,files:[{title:"Weihnachtsstern"}]})};
+      if(url==="/api/uploads"){
+        const incoming=state.uploadResponses&&state.uploadResponses.shift()||{upload_id:"c".repeat(32),count:1,files:[{title:"Weihnachtsstern"}]};
+        if(incoming.wait)await new Promise(resolve=>{incoming.resolve=resolve});
+        return {ok:true,json:async()=>incoming};
+      }
       if(url==="/api/jobs")return {ok:true,json:async()=>({job_id:"d".repeat(32),status:"queued",steps:[],results:[]})};
       if(url==="/api/session")return {ok:true,json:async()=>({csrf_token:"fixture"})};
       if(url==="/api/jobs/active")return {ok:true,json:async()=>({active:false})};
@@ -108,6 +112,81 @@ function harness() {
 async function ready(h){for(let i=0;i<40;i++)await Promise.resolve();h.s.categoriesReady=true;}
 async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.categoryTopicUsagePending;}
 (async()=>{
+
+  // #1576: exercise actual Upload UI against current managed registry fixtures.
+  const suggest=harness();await ready(suggest);
+  const sx=suggest.s,si=suggest.ids,ss=suggest.state;
+  ss.taxonomy.categories.push({id:"natur",label:"Natur & Essen"});
+  ss.taxonomy.topics.push({id:"baeren",label:"Bären",kind:"evergreen"},{id:"unlinked",label:"Unlinked",kind:"evergreen"});
+  ss.links.links.push({category:"tiere",topic:"baeren"});
+  ss.managed={enabled:true,registry_sha256:ss.links.category_sha256,categories:ss.taxonomy.categories};
+  ss.managedTopics={enabled:true,registry_sha256:ss.links.topic_sha256,topics:ss.taxonomy.topics.map(t=>({...t,legacy_terms:t.id==="weihnachten"?["Schneemann","Weihnachtsstern"]:t.id==="baeren"?["Bär","Bärchen","großer Bär"]:[]}))};
+  await sx.loadCategories();
+  const uploadFixture=(id,...titles)=>({upload_id:id.repeat(32),count:titles.length,files:titles.map(title=>({title}))});
+  const queue=(...items)=>{ss.uploadResponses=items};
+  queue(uploadFixture("a","Schneemann mit Schal","Weihnachtsstern"));
+  await sx.sendZip({name:"winter.zip"});
+  assert.deepEqual(Array.from(sx.selectedCategories),["jahreszeiten"]);
+  assert.deepEqual(Array.from(sx.selectedTopics),["weihnachten"]);
+  assert.match(si.uploadSuggestionStatus.textContent,/Common/);
+  assert.match(sx.uploadReasonNodes[0].textContent,/Schneemann/i);
+  assert.equal(si.publish.disabled,false);
+  assert.equal(suggest.calls.filter(x=>x.url==="/api/jobs").length,0,"suggestion never publishes");
+  const input=si.previews.children[0].children[1];
+  input.value="Unknown motif";input.oninput();
+  assert.equal(sx.selectedCategories.length,0,"title edit clears outdated automatic category");
+  assert.equal(si.publish.disabled,true);
+  await si.uploadSuggestionRecalc.onclick();
+  assert.match(si.uploadSuggestionStatus.textContent,/No common/);
+  input.value="Schneemann";input.oninput();
+  await si.uploadSuggestionRecalc.onclick();
+  assert.deepEqual(Array.from(sx.selectedCategories),["jahreszeiten"]);
+  sx.categoryInputs.tiere.checked=true;sx.categoryInputs.tiere.onchange();
+  await si.uploadSuggestionRecalc.onclick();
+  assert.deepEqual(Array.from(sx.selectedCategories),["jahreszeiten","tiere"],"manual override wins");
+  assert.match(si.uploadSuggestionStatus.textContent,/manual selection/i);
+  queue(uploadFixture("b","Grosser Baer","Bärchen"));
+  await sx.sendZip({name:"baeren.zip"});
+  assert.deepEqual(Array.from(sx.selectedCategories),["tiere"],"new ZIP resets old manual selection");
+  assert.deepEqual(Array.from(sx.selectedTopics),["baeren"],"German spelling variants");
+  queue(uploadFixture("c","Schneemann","Bär"));
+  await sx.sendZip({name:"mixed.zip"});
+  assert.equal(sx.selectedCategories.length,0,"mixed ZIP never silently unions");
+  assert.match(si.uploadSuggestionStatus.textContent,/split this ZIP/);
+  assert.equal(si.publish.disabled,true);
+  queue(uploadFixture("d","Bärchen Weihnachten","Obst","Unlinked","Barkeeper","Bärchenbude"));
+  await sx.sendZip({name:"ambiguous.zip"});
+  assert.equal(sx.selectedCategories.length,0);
+  assert.match(sx.uploadReasonNodes[0].textContent,/Several/);
+  assert.match(sx.uploadReasonNodes[1].textContent,/multiple linked/);
+  assert.match(sx.uploadReasonNodes[2].textContent,/no linked/);
+  assert.match(sx.uploadReasonNodes[3].textContent,/No matching/);
+  assert.match(sx.uploadReasonNodes[4].textContent,/No matching/);
+  queue(uploadFixture("e","Schneemann"));
+  ss.managedTopics.registry_sha256="9".repeat(64);
+  await sx.sendZip({name:"stale.zip"});
+  assert.equal(sx.selectedCategories.length,0);
+  assert.match(si.uploadSuggestionStatus.textContent,/Could not verify/);
+  ss.managedTopics.registry_sha256=ss.links.topic_sha256;
+  await si.uploadSuggestionRecalc.onclick();
+  assert.deepEqual(Array.from(sx.selectedCategories),["jahreszeiten"]);
+  await sx.loadCategories();
+  assert.equal(sx.selectedCategories.length,0,"taxonomy refresh invalidates automatic selection");
+  assert.equal(si.publish.disabled,true);
+  const slow=Object.assign(uploadFixture("f","Schneemann"),{wait:true});
+  const fast=uploadFixture("a","Bär");
+  queue(slow,fast);
+  const older=sx.sendZip({name:"slow.zip"});
+  for(let i=0;i<20&&!slow.resolve;i++)await Promise.resolve();
+  assert.ok(slow.resolve,"older upload is held");
+  await sx.sendZip({name:"fast.zip"});
+  slow.resolve();await older;
+  assert.equal(sx.upload.upload_id,fast.upload_id,"out-of-order response cannot replace current ZIP");
+  assert.deepEqual(Array.from(sx.selectedCategories),["tiere"]);
+  await si.publish.onclick();
+  const suggestedJob=JSON.parse(suggest.calls.find(x=>x.url==="/api/jobs").options.body);
+  assert.deepEqual(suggestedJob,{upload_id:fast.upload_id,category:"tiere",categories:["tiere"],topic:"baeren",topics:["baeren"],taxonomy_sha256:ss.taxonomy.version,titles:["Bär"]});
+
   const h=harness();await ready(h);
   assert.equal(h.s.taxonomyVersion,"b".repeat(64));
   assert.equal(h.s.topicReady,true);
