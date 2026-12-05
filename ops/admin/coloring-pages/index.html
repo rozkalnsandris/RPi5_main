@@ -1067,20 +1067,72 @@ function uploadSuggestionIndex(cats,topics,links,localLinks){
  });
  if(localLinks.links.length!==pairs.size||localLinks.links.some(function(p){return !p||!pairs.has(p.category+"/"+p.topic)}))
    throw Error("Assignments changed.");
- return {topics:knownTopics,assignments:assignments};
+ // The existing compatibility contract identifies the seasonal Category.
+ // Require that it exists in the validated snapshot and has a real seasonal link.
+ var seasonalCategory=knownCats.has("jahreszeiten")&&Array.from(knownTopics.values()).some(function(t){
+  return t.kind==="seasonal"&&assignments.get(t.id).includes("jahreszeiten");
+ })?"jahreszeiten":null;
+ return {topics:knownTopics,assignments:assignments,seasonalCategory:seasonalCategory};
+}
+// #1580: match only complete normalized words or explicitly bounded compounds.
+// Lexical forms do not create taxonomy entries: all memberships still come from
+// the current validated Topic/Category/link snapshots. No arbitrary substrings.
+var uploadNeutralHeads=["motiv","motive","motiven","bild","bilder","bildern","ausmalbild","ausmalbilder","ausmalbildern","familie","familien","baby","babys"];
+var uploadCompoundRules=new Map([
+ ["weihnachten",{roots:["weihnachts"],heads:["anhaenger","anhaengern","kugel","kugeln","baum","baeume","baeumen","stern","sterne","sternen","geschenk","geschenke","geschenken","deko","dekoration","dekorationen","schmuck","markt","maerkte","kranz","kraenze","stiefel","zeit"]}],
+ ["ostern",{roots:["oster"],heads:["ei","eier","eiern","hase","hasen","nest","nester","korb","koerbe","schmuck","deko"]}],
+ ["advent",{roots:["advents"],heads:["kranz","kraenze","kalender","kerze","kerzen","stern","sterne","zeit"]}],
+ ["nikolaus",{roots:["nikolaus"],heads:["stiefel","muetze","muetzen","sack","saecke","geschenk","geschenke"]}],
+ ["winter",{roots:["winter"],heads:["anhaenger","anhaengern","tier","tiere","tieren","landschaft","landschaften","wald","waelder","sport","schuh","schuhe","stiefel","muetze","muetzen","kleidung","zeit","deko","schmuck"]}],
+ ["herbst",{roots:["herbst"],heads:["blatt","blaetter","blaettern","laub","wald","waelder","landschaft","landschaften","tier","tiere","zeit","deko"]}],
+ ["fruehling",{roots:["fruehlings"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","deko"]}],
+ ["sommer",{roots:["sommer"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","ferien","sport"]}]
+]);
+function uploadTermMatch(phrase,term){
+ if(term.length<4)return "";
+ if(phrase.includes(" "+term+" "))return term;
+ if(term.includes(" "))return "";
+ var rule=uploadCompoundRules.get(term),roots=rule?[term].concat(rule.roots):[term];
+ var heads=rule?uploadNeutralHeads.concat(rule.heads):uploadNeutralHeads;
+ for(var root of new Set(roots)){
+  for(var head of heads){
+   var joined=root+head,split=root+" "+head;
+   if(phrase.includes(" "+joined+" "))return joined;
+   if(phrase.includes(" "+split+" "))return split;
+  }
+ }
+ return "";
+}
+function uploadWeakAlias(t,term){
+ var canonical=[uploadPhrase(t.label),uploadPhrase(t.id)];
+ // Generic footwear does not establish a holiday. Winter is a seasonal
+ // context, not proof of Christmas or another specific holiday Topic.
+ if(canonical.includes("nikolaus")&&["stiefel","schuh","schuhe","socke","socken"].includes(term))return true;
+ return !canonical.includes("winter")&&!!uploadTermMatch(" "+term+" ","winter");
 }
 function uploadTitleSuggestion(title,index){
  var phrase=" "+uploadPhrase(title)+" ",matches=[];
+ var winter=uploadTermMatch(phrase,"winter");
  index.topics.forEach(function(t){
-  var term=[t.label,t.id].concat(t.legacy_terms).map(uploadPhrase).filter(function(v){return v.length>=4})
-   .find(function(v){return phrase.includes(" "+v+" ")});
-  if(term)matches.push({topic:t.id,term:term});
+  var direct=[t.label,t.id].map(uploadPhrase).map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
+  var alias=direct?"":t.legacy_terms.map(uploadPhrase).filter(function(v){return !uploadWeakAlias(t,v)})
+   .map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
+  if(direct||alias)matches.push({topic:t.id,term:direct||alias});
  });
- if(!matches.length)return {reason:"No matching Topic. Review image and choose manually."};
- if(matches.length!==1)return {reason:"Several possible Topics: "+matches.map(function(m){return topicLabels[m.topic]}).join(", ")+". Review image."};
- var match=matches[0],linked=index.assignments.get(match.topic);
- if(linked.length!==1)return {reason:"Topic "+topicLabels[match.topic]+" has "+(linked.length?"multiple linked Categories":"no linked Category")+". Choose manually."};
- return {category:linked[0],topic:match.topic,reason:"Suggested: "+categoryLabels[linked[0]]+" / "+topicLabels[match.topic]+" (title match: "+match.term+"). Verify image."};
+ if(!matches.length){
+  if(winter&&index.seasonalCategory)return {category:index.seasonalCategory,reason:"Suggested Category: "+categoryLabels[index.seasonalCategory]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
+  return {reason:"No matching Topic. Review image and choose manually."};
+ }
+ var labels=matches.map(function(m){return topicLabels[m.topic]}).join(", ");
+ var linked=matches.map(function(m){return index.assignments.get(m.topic)});
+ if(matches.length===1&&linked[0].length!==1)return {reason:"Topic "+labels+" has "+(linked[0].length?"multiple linked Categories":"no linked Category")+". Choose manually."};
+ var category=linked[0].length===1?linked[0][0]:null;
+ if(!category||!linked.every(function(cs){return cs.length===1&&cs[0]===category})||
+    (winter&&category!==index.seasonalCategory)){
+  return {reason:(matches.length>1?"Several possible Topics: "+labels+". ":"Topic "+labels+". ")+"Conflicting or unresolved Categories. Review image and choose manually."};
+ }
+ if(matches.length>1)return {category:category,reason:"Suggested Category: "+categoryLabels[category]+". Several possible Topics: "+labels+". Choose a Topic only if appropriate."};
+ return {category:category,topic:matches[0].topic,reason:"Suggested: "+categoryLabels[category]+" / "+labels+" (title match: "+matches[0].term+"). Verify image."};
 }
 function invalidateUploadSuggestions(message){
  ++uploadSuggestionRun;
@@ -1108,13 +1160,16 @@ async function recalculateUploadSuggestions(){
   var index=uploadSuggestionIndex(snapshots[0],snapshots[1],snapshots[2],localLinks);
   var rows=values.map(function(title){return uploadTitleSuggestion(title,index)});
   rows.forEach(function(row,i){uploadReasonNodes[i].textContent=row.reason});
-  var first=rows[0],common=first&&first.category&&rows.every(function(r){return r.category===first.category&&r.topic===first.topic});
-  if(common&&!uploadManual){
+  var first=rows[0],commonCategory=first&&first.category&&rows.every(function(r){return r.category===first.category});
+  var commonTopic=commonCategory&&first.topic&&rows.every(function(r){return r.topic===first.topic});
+  if(commonCategory&&!uploadManual){
    selectedCategories.splice(0,selectedCategories.length,first.category);
-   selectedTopics.splice(0,selectedTopics.length,first.topic);uploadAuto=true;
+   selectedTopics.splice(0,selectedTopics.length,...(commonTopic?[first.topic]:[]));uploadAuto=true;
    refreshUploadChips();
-   uploadSuggestionStatus.textContent="Common Category and Topic suggested for all images. Verify the images and edit the selection if needed.";
-  }else if(common){
+   uploadSuggestionStatus.textContent=commonTopic?
+    "Common Category and Topic suggested for all images. Verify the images and edit the selection if needed.":
+    "Common Category suggested for all images. Topics differ or are unresolved; no Topic was selected. Review the images and choose a shared Topic only if appropriate, or split this ZIP.";
+  }else if(commonCategory){
    uploadSuggestionStatus.textContent="Title-based suggestions ready. Your manual selection is retained; review before publishing.";
   }else{
    uploadSuggestionStatus.textContent="No common unambiguous suggestion. Review each image, choose shared metadata manually or split this ZIP."+(uploadManual?" Manual selection retained.":"");
