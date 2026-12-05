@@ -69,10 +69,10 @@ class PostPublishTests(unittest.TestCase):
         import hashlib
         return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
-    def test_reviewed_source_pins_are_the_exact_ten_url_release(self):
+    def test_reviewed_source_pins_are_the_exact_eleven_url_release(self):
         source = OPERATOR.read_text(encoding="utf-8")
-        expected_publisher = "3263845045f6d38f31ff359158be90ab59006240"
-        expected_generator = "f4ffaa4293f9c46f475f96d4409f05ff347a7590"
+        expected_publisher = "ff8d9e9b65ee2eb067c0206410da0af74062a58b"
+        expected_generator = "b9042eddb3beaab5f04c015e328d789b600ab5ca"
         self.assertEqual(
             self.blob((ROOT / "ops/bin/coloring-pages-sitemap-publish").read_bytes()),
             expected_publisher,
@@ -83,6 +83,8 @@ class PostPublishTests(unittest.TestCase):
         )
         self.assertIn(f'SITEMAP_OPERATOR_BLOB = "{expected_publisher}"', source)
         self.assertIn(f'SITEMAP_GENERATOR_BLOB = "{expected_generator}"', source)
+        self.assertNotIn('SITEMAP_OPERATOR_BLOB = "3263845045f6d38f31ff359158be90ab59006240"', source)
+        self.assertNotIn('SITEMAP_GENERATOR_BLOB = "f4ffaa4293f9c46f475f96d4409f05ff347a7590"', source)
         self.assertNotIn(
             'SITEMAP_OPERATOR_BLOB = "7b0330f30e27d6fe9c5f3e4fbf81fc6473ade660"',
             source,

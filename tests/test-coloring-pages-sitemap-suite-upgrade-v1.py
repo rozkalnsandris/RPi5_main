@@ -84,26 +84,44 @@ class ExactSitemapSuiteTests(unittest.TestCase):
     def test_current_release_pins_and_github_source_blobs(self):
         src = SCRIPT.read_text()
         for digest in (
-            "4ade38f1225f4c1bc102fda8d5538f9262695d43",
-            "5d1d37c32573aa8ac0d91f45b73938638fd183e9",
-            "b10dc43bceb8ac3b77d8af47661b11a4ca50ea90",
             "3263845045f6d38f31ff359158be90ab59006240",
             "f4ffaa4293f9c46f475f96d4409f05ff347a7590",
             "c4e2f67e0154f705e2d46db9dcc87e6a69b108fd",
+            "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
+            "b9042eddb3beaab5f04c015e328d789b600ab5ca",
+            "9799119143bd961a340cac44c761bed124d9b58d",
         ):
             self.assertIn(digest, src)
         self.assertEqual(
             blob((ROOT / mod.OPERATOR).read_bytes()),
-            "3263845045f6d38f31ff359158be90ab59006240",
+            "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
         )
         self.assertEqual(
             blob((ROOT / mod.GENERATOR).read_bytes()),
-            "f4ffaa4293f9c46f475f96d4409f05ff347a7590",
+            "b9042eddb3beaab5f04c015e328d789b600ab5ca",
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "c4e2f67e0154f705e2d46db9dcc87e6a69b108fd",
+            "9799119143bd961a340cac44c761bed124d9b58d",
         )
+
+    def test_real_release_predecessor_and_successor_are_exact(self):
+        # setUp patches OLD/NEW for fixture-only mutation tests; reload unpatched source.
+        real = importlib.machinery.SourceFileLoader(
+            "coloring_sitemap_suite_release_pins", str(SCRIPT)).load_module()
+        self.assertEqual(real.OLD, {
+            real.OPERATOR: "3263845045f6d38f31ff359158be90ab59006240",
+            real.GENERATOR: "f4ffaa4293f9c46f475f96d4409f05ff347a7590",
+            real.INGEST: "c4e2f67e0154f705e2d46db9dcc87e6a69b108fd",
+        })
+        self.assertEqual(real.NEW, {
+            real.OPERATOR: "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
+            real.GENERATOR: "b9042eddb3beaab5f04c015e328d789b600ab5ca",
+            real.INGEST: "9799119143bd961a340cac44c761bed124d9b58d",
+        })
+        self.assertEqual(real.NEW, {
+            path: blob((ROOT / path).read_bytes()) for path in real.NEW
+        })
 
     def test_check_is_read_only_and_reports_all_three(self):
         result = self.run_op()

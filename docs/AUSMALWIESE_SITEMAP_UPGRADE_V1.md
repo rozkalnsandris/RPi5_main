@@ -1,5 +1,7 @@
 # Ausmalwiese sitemap: category landing generator upgrade
 
+**Current source release:** #1577, the 11-static-URL successor described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
+
 Issue: #1094. Source-only candidate; no standing LIVE permission.
 
 Consumer source is `coloring-pages@43691b7267d2a8185f3466667f0cdf2b380fbe04`.
@@ -312,3 +314,25 @@ writer/activation drift and STOP on uncertainty.
 Official references:
 - https://www.freedesktop.org/software/systemd/man/258/systemd.path.html
 - https://www.freedesktop.org/software/systemd/man/262/systemctl.html
+
+---
+
+## Eleven canonical URLs — source successor #1577 (2026-12-05)
+
+The current consumer handoff at `coloring-pages/main@67ebd9cfe6a5b293f742132d8233e41e502cdab1` (`deploy/sitemap-publication-handoff-v1.json`) requires eleven static canonical URLs. The new `/herbst` entry is between `/essen-natur` and `/kalender.html`. The vendor is byte-identical to the consumer generator Git blob `b9042eddb3beaab5f04c015e328d789b600ab5ca`. An Opera read of public XML on December 5 showed 530 distinct URLs (520 detail, ten static; missing /herbst). This is a dated observation, not an installed-file baseline or a frozen catalogue count. Google Search Console reported the /herbst URL unknown to Google; sitemap inclusion helps discovery but does not guarantee indexing.
+
+The current source-only fixed-path suite upgrade `scripts/upgrade-coloring-pages-sitemap-suite-v1.py` now accepts **only** the following exact release pair (all three components required):
+
+| Fixed installed target | Exact OLD Git blob | Exact NEW Git blob | Mode |
+| --- | --- | --- | --- |
+| `/usr/local/share/coloring-pages/coloring-pages-sitemap` | `f4ffaa4293f9c46f475f96d4409f05ff347a7590` | `b9042eddb3beaab5f04c015e328d789b600ab5ca` | root:root 0444 |
+| `/usr/local/bin/coloring-pages-sitemap-publish` | `3263845045f6d38f31ff359158be90ab59006240` | `ff8d9e9b65ee2eb067c0206410da0af74062a58b` | root:root 0755 |
+| `/usr/local/bin/coloring-pages-drive-ingest` | `c4e2f67e0154f705e2d46db9dcc87e6a69b108fd` | `9799119143bd961a340cac44c761bed124d9b58d` | root:root 0755 |
+
+The #1460/#1462 ten-URL release is retained historically at `RPi5_main@143c491e8a4228ad55e79e442028063666c38b1d` and its completion receipts. The first-install, old two-file upgrade and historical cutover contracts remain unchanged. The current three-file upgrade is repinned to this successor only; it is not a generic upgrade path and cannot accept a mixed or earlier installed release.
+
+The publisher requires the exact eleven-URL ordered static prefix followed by sorted, unique catalogue detail URLs; missing, duplicate, noncanonical or reordered entries fail closed. Existing snapshot/hash, XML byte verification, size bounds, root-owned fixed paths and single atomic sitemap replacement are unchanged. Ingest trusts only the exact new pair, with the existing marker and no retry semantics. The upgrade retains the three existing systemd quiescence checks and reciprocal bridge trigger edges, same-inode advisory lock, exact checkout/self verification, marker revalidation, exclusive staging and fsync, and generator → publisher → ingest replacement order. No automatic service actions, rollback or cleanup have been added.
+
+**Later owner gates, not granted here:** fresh installed OLD blobs, marker, lock/stages, checkout and all-writer evidence; exact maintenance quiescence; one reviewed root-run of the fixed successor suite; independently authorized writer restoration; separately authorized one-shot sitemap publication bound to fresh catalogue and prior sitemap SHA-256; verify matching loopback/public XML, exact canonical URL set and /herbst presence. Keep no-retry/rollback/cleanup failure semantics. Image sitemap extension, catalogue content changes, detail rendering changes and Search Console submission are excluded. Prior #485 measurement is independent.
+
+Google references: https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap and https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls .
