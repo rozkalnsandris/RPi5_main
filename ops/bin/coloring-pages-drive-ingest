@@ -871,8 +871,8 @@ SITEMAP_ENABLE_MARKER = Path("/usr/local/share/coloring-pages/post-publish-v1.en
 SITEMAP_GATE_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 SITEMAP_PUBLISHER = Path("/usr/local/bin/coloring-pages-sitemap-publish")
 SITEMAP_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
-SITEMAP_OPERATOR_BLOB = "3263845045f6d38f31ff359158be90ab59006240"
-SITEMAP_GENERATOR_BLOB = "f4ffaa4293f9c46f475f96d4409f05ff347a7590"
+SITEMAP_OPERATOR_BLOB = "ff8d9e9b65ee2eb067c0206410da0af74062a58b"
+SITEMAP_GENERATOR_BLOB = "b9042eddb3beaab5f04c015e328d789b600ab5ca"
 SITEMAP_ROOT_DIRS = (
     Path("/usr/local"),
     Path("/usr/local/bin"),
