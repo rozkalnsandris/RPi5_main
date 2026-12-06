@@ -20,6 +20,16 @@ SQL = (
     "FROM sites AS s WHERE s.cname=? AND s.parent IS NULL LIMIT 2"
 )
 
+SETTINGS_SQL = (
+    "SELECT s.state, json_type(s.settings), "
+    "json_type(s.settings,'$.collect'), json_extract(s.settings,'$.collect'), "
+    "(SELECT count(*) FROM json_each(s.settings) WHERE key='collect'), "
+    "json_type(s.settings,'$.data_retention'), "
+    "json_extract(s.settings,'$.data_retention'), "
+    "(SELECT count(*) FROM json_each(s.settings) WHERE key='data_retention') "
+    "FROM sites AS s WHERE s.cname=? AND s.parent IS NULL LIMIT 2"
+)
+
 
 class Stop(Exception):
     def __init__(self, code):
@@ -76,6 +86,29 @@ def _classify(connection):
     return "STOP_OTHER_COLLECT_MASK"
 
 
+def _classify_settings(connection):
+    """One snapshot of two allowlisted settings; fixed statuses only."""
+    connection.execute("PRAGMA query_only=ON")
+    connection.set_progress_handler(_abort_after_budget(), 200)
+    connection.execute("BEGIN")
+    rows = connection.execute(SETTINGS_SQL, (VHOST,)).fetchall()
+    _require(len(rows) == 1 and len(rows[0]) == 8, "STOP_SITE")
+    state, shape, kind, value, count, retention_kind, days, retention_count = rows[0]
+    _require(state == "a", "STOP_SITE")
+    _require(shape == "object", "STOP_SETTINGS")
+    _require(kind == "integer" and type(value) is int and count == 1,
+             "STOP_COLLECT")
+    collect = {1: "COLLECT_DISABLED_1", 18: "COLLECT_AGGREGATE_18",
+               130: "COLLECT_CANDIDATE_130"}.get(value)
+    _require(collect is not None, "STOP_OTHER_COLLECT_MASK")
+    _require(retention_kind == "integer" and type(days) is int
+             and retention_count == 1 and (days == 0 or 31 <= days <= 1825),
+             "STOP_RETENTION")
+    retention = ("RETENTION_365" if days == 365 else
+                 "RETENTION_DISABLED" if days == 0 else "RETENTION_OTHER")
+    return collect + "_" + retention
+
+
 def _abort_after_budget():
     remaining = 500
     def progress():
@@ -85,7 +118,7 @@ def _abort_after_budget():
     return progress
 
 
-def read_once(path):
+def _read_once(path, classifier):
     """Read with ordinary SQLite locking; only fixed, sanitized status escapes.
 
     Even mode=ro may touch SQLite's existing shared-memory index. Future LIVE
@@ -97,7 +130,7 @@ def read_once(path):
         con = sqlite3.connect(path.as_uri() + READ_URI_OPTIONS, uri=True,
                               timeout=0, isolation_level=None)
         try:
-            result = _classify(con)
+            result = classifier(con)
         finally:
             con.close()
         _require((path.lstat().st_dev, path.lstat().st_ino) == identity,
@@ -107,6 +140,16 @@ def read_once(path):
         return exc.code
     except (OSError, sqlite3.Error, ValueError, TypeError, OverflowError):
         return "STOP_DB_READ"
+
+
+def read_once(path):
+    """Preserve the historical Collect-only status contract."""
+    return _read_once(path, _classify)
+
+
+def read_settings_once(path):
+    """Classify Collect and retention without changing the existing operator."""
+    return _read_once(path, _classify_settings)
 
 
 if __name__ == "__main__":
