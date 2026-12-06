@@ -284,25 +284,6 @@ FINAL_ROUTES = {
         "tiere", "fahrzeuge", "alphabet", "lernen", "figuren",
         "jahreszeiten", "essen-natur", "herbst")},
 }
-FINAL_SOURCES = {
-    "google": "Google", "bing": "Bing", "duckduckgo": "DuckDuckGo",
-    "instagram": "Instagram", "instagram-profile": "Instagram profile",
-    "instagram-story": "Instagram story", "instagram-reel": "Instagram reel",
-    "pinterest": "Pinterest", "internal": "Internal", "other": "Other",
-}
-FINAL_COUNTRIES = frozenset((
-    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ "
-    "BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ "
-    "CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ "
-    "DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR "
-    "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY "
-    "HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP "
-    "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY "
-    "MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ "
-    "NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY "
-    "QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ "
-    "TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ "
-    "VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split())
 FINAL_STRINGS = frozenset({"host", "method", "path", "page_id", "source", "country"})
 FINAL_FIELDS = FINAL_STRINGS | {"status", "html", "completed", "eligible"}
 
@@ -357,15 +338,10 @@ def final_payload(event, published_ids):
         target = FINAL_ROUTES[path]
     else:
         raise Stop("FINAL_PATH")
+    # Empty compatibility fields are mandatory; never accept attribution.
+    if event["source"] or event["country"]:
+        raise Stop("FINAL_DIMENSIONS")
     hit = {"path": "/origin-request" + target}
-    if event["source"]:
-        if event["source"] not in FINAL_SOURCES:
-            raise Stop("FINAL_SOURCE")
-        hit["ref"] = FINAL_SOURCES[event["source"]]
-    if event["country"]:
-        if event["country"] not in FINAL_COUNTRIES:
-            raise Stop("FINAL_COUNTRY")
-        hit["location"] = event["country"]
     return json.dumps({"no_sessions": True, "hits": [hit]},
                       separators=(",", ":")).encode("ascii")
 
@@ -391,8 +367,10 @@ class FinalResponseCollector(Collector):
 def send_final_once(body, separate_site_credential):
     """Use only after validation/gating by FinalResponseCollector.
 
-    Future private setup must verify the separate site's identity and Collect=18
+    Future private setup must verify the separate site's identity and CollectNothing=1
     and bind its distinct count-only credential. Never load the V1 credential here.
+    Caller must independently verify all producer release prerequisites; this
+    function neither provisions nor verifies a live site.
     """
     _send_body_once(body, separate_site_credential, FINAL_BACKEND_HOST)
 

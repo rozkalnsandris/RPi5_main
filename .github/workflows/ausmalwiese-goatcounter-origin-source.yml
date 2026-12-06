@@ -49,14 +49,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 238db8bff0f21b9bc02f3e644572b7bcbc9e2b6d
+          ref: ea86f540c8f4fb27a64abb75050a8bca258d4e13
           path: .final-response-fixture
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/goatcounter_server_count.py
+            /tools/goatcounter_final_nginx.py
+            /tools/goatcounter_origin_nginx.py
             /tools/goatcounter_origin_contract.py
             /tools/goatcounter_pageview_contract.py
+            /deploy/nginx.conf
       - name: Final-response collector and exact application payload parity
         env:
           FINAL_RESPONSE_FIXTURE: .final-response-fixture

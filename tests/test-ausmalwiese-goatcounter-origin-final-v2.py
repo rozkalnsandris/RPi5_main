@@ -19,12 +19,12 @@ origin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(origin)
 EVENT = {"host": "ausmalwiese.de", "method": "GET", "path": "/detail.html",
          "page_id": "0123456", "status": 200, "html": True, "completed": True,
-         "eligible": True, "source": "google", "country": "DE"}
+         "eligible": True, "source": "", "country": ""}
 CATALOG = [{"id": "0123456", "preview": "a.webp", "print": "a.png"},
            {"id": "1234567", "hidden": True, "preview": "b", "print": "b"}]
 IDS = origin.visible_ids(CATALOG)
 EXPECTED = {"no_sessions": True, "hits": [
-    {"path": "/origin-request/ausmalbild/0123456", "ref": "Google", "location": "DE"}]}
+    {"path": "/origin-request/ausmalbild/0123456"}]}
 
 
 def wire(event=EVENT, body=None):
@@ -36,10 +36,16 @@ def wire(event=EVENT, body=None):
 
 
 class ContractTests(unittest.TestCase):
-    def test_exact_payload_and_missing_dimensions(self):
+    def test_exact_page_only_payload(self):
         self.assertEqual(json.loads(origin.final_payload(EVENT, IDS)), EXPECTED)
-        self.assertEqual(json.loads(origin.final_payload(dict(EVENT, source="", country=""), IDS)),
-                         {"no_sessions": True, "hits": [{"path": "/origin-request/ausmalbild/0123456"}]})
+
+    def test_reject_all_attribution_even_previously_allowed(self):
+        for change in ({"source": "google"}, {"country": "DE"},
+                       {"source": "instagram-reel", "country": "US"},
+                       {"source": "other"}, {"country": " "},
+                       {"source": None}, {"country": 0}):
+            with self.subTest(change=change), self.assertRaises(origin.Stop):
+                origin.final_payload(dict(EVENT, **change), IDS)
 
     def test_reject_incomplete_non_200_or_untrusted_metadata(self):
         for change in ({"status": 304}, {"status": 403}, {"status": 308}, {"status": 500},
@@ -65,16 +71,22 @@ class ContractTests(unittest.TestCase):
         sys.path.insert(0, str(Path(fixture) / "tools"))
         import goatcounter_server_count as app
         self.assertEqual(origin.FINAL_ROUTES, app.ROUTES)
-        self.assertEqual(origin.FINAL_SOURCES, app.SOURCES)
-        self.assertEqual(origin.FINAL_COUNTRIES, app.COUNTRIES)
         self.assertEqual(origin.FINAL_HOSTS, app.HOSTS)
-        for path in (*app.ROUTES, "/detail.html"):
-            for source, country in (("", ""), ("google", "DE"), ("instagram-reel", "US")):
+        for host in app.HOSTS:
+            for path in (*app.ROUTES, "/detail.html"):
                 page_id = "0123456" if path == "/detail.html" else ""
-                event = dict(EVENT, path=path, page_id=page_id, source=source, country=country)
-                req = app.OriginRequest(EVENT["host"], "GET", path, 200, "text/html", True,
-                                        "id=" + page_id if page_id else "", source, country)
+                event = dict(EVENT, host=host, path=path, page_id=page_id)
+                req = app.OriginRequest(host, "GET", path, 200, "text/html", True,
+                                        "id=" + page_id if page_id else "")
                 self.assertEqual(origin.final_payload(event, IDS), app.count_body(req, CATALOG))
+        from goatcounter_final_nginx import render
+        base = (Path(fixture) / "deploy/nginx.conf").read_text()
+        candidate = render(base, legal_release=True, verified_ingress=True,
+                           aggregate_site_verified=True, prior_choice_transition_verified=True,
+                           owner_networks=("192.0.2.1/32",))
+        self.assertIn('"source":"","country":""', candidate)
+        self.assertNotIn("$http_referer", candidate)
+        self.assertNotIn("$http_cf_ipcountry", candidate)
 
     def test_transport_bound_to_distinct_candidate_site(self):
         body = origin.final_payload(EVENT, IDS)
@@ -149,7 +161,8 @@ class UnixTests(unittest.TestCase):
                         data.replace(b"Content-Type: application/json", b"Transfer-Encoding: chunked"),
                         data[:-1], data + data, wire(body=b"x" * 513),
                         wire(body=b'{"host":"a","host":"b"}'), wire(dict(EVENT, status=304)),
-                        wire(dict(EVENT, completed=False))):
+                        wire(dict(EVENT, completed=False)),
+                        wire(dict(EVENT, source="google")), wire(dict(EVENT, country="DE"))):
             self.assertFalse(self.request(invalid))
         self.sent.assert_not_called()
         self.catalog_path.write_text("[]")
@@ -209,7 +222,8 @@ class DatagramTests(unittest.TestCase):
         for frame in (self.frame() + b"x" * 512, b"raw logs", wire(),
                       self.PREFIX + b'{"host":"a","host":"b"}',
                       self.frame(dict(EVENT, status=304)), self.frame(dict(EVENT, completed=False)),
-                      self.frame(dict(EVENT, ip="synthetic")), self.frame(dict(EVENT, page_id="9999999"))):
+                      self.frame(dict(EVENT, ip="synthetic")), self.frame(dict(EVENT, page_id="9999999")),
+                      self.frame(dict(EVENT, source="google")), self.frame(dict(EVENT, country="DE"))):
             self.assertEqual(self.receive(frame), "DROPPED")
         self.catalog.get.return_value = frozenset()
         self.assertEqual(self.receive(), "DROPPED")
