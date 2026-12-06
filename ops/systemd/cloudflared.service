@@ -18,6 +18,7 @@ RuntimeDirectoryMode=0700
 WorkingDirectory=/run/cloudflared
 Environment=HOME=/run/cloudflared
 ExecStartPre=/usr/bin/test -s ${CREDENTIALS_DIRECTORY}/tunnel-token
+ExecStartPre=/usr/bin/timeout --kill-after=2s 45s /bin/sh -c 'echo "Waiting for Cloudflare Tunnel DNS"; until /usr/bin/dig +time=2 +tries=1 +short _v2-origintunneld._tcp.argotunnel.com SRV | /usr/bin/grep -xEq "[0-9]+[[:space:]]+[0-9]+[[:space:]]+7844[[:space:]]+[^[:space:]]+[.]" && /usr/bin/dig +time=2 +tries=1 +short region1.v2.argotunnel.com A | /usr/bin/grep -xEq "[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+" && /usr/bin/dig +time=2 +tries=1 +short region2.v2.argotunnel.com A | /usr/bin/grep -xEq "[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+"; do /usr/bin/sleep 2; done; echo "Cloudflare Tunnel DNS ready"'
 ExecStart=/usr/local/libexec/cloudflared/2026.7.3/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 run --token-file ${CREDENTIALS_DIRECTORY}/tunnel-token
 Restart=on-failure
 RestartSec=5s

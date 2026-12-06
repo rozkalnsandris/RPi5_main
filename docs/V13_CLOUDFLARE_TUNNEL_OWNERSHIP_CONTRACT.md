@@ -174,6 +174,41 @@ prove a temporary connector/canary is edge-ready before replacing the current
 working session. Token rotation is a separate operation and must not be combined
 casually with application deployment or binary replacement.
 
+
+### DNS readiness at startup (#1592)
+
+Cloudflared's built-in connectivity prechecks (since 2026.5.2) can exit
+early when DNS is not ready. On 2026-12-06 the boot journal recorded two
+failed connector starts before DNS recovered; the connector then registered
+four connections. The live service matched the reviewed source unit at that
+observation. This is a startup-order problem, not evidence of an edge outage.
+
+The source unit now waits for positive answers from the configured resolver:
+the Cloudflare Tunnel discovery SRV record (port 7844) and A records for both
+default edge regions. `dig` is already installed on the observed host.
+The check has a 45-second deadline with a 2-second kill grace, bounded query
+timeouts and a 2-second pause between attempts. No public-resolver override,
+new package, Docker ordering dependency, credential change or extra service
+is introduced. If the deadline expires, the existing service restart policy
+applies; a prolonged DNS outage can still cause retries. DNS success does
+not prove edge connectivity.
+
+Source-only verification: the existing ownership test checks unit syntax
+and runs offline positive, delayed, empty, partial and wrong-port fixtures.
+Before separately authorized deployment, verify exact main and installed
+unit identity, no drop-in drift, existing tooling and positive DNS answers,
+active connector and four current edge connections. Replace only the
+reviewed unit, reload the manager once, and verify loaded identity and
+continued connector health. No service restart or reboot just to test.
+A later naturally scheduled reboot must show the DNS gate passes before
+connector startup, zero DNS-related start failures, and four active edge
+connections. Until then reboot acceptance is pending. No automatic rollback;
+any failure requires read-only evidence and a new owner decision.
+
+References: [Cloudflare startup prechecks](https://developers.cloudflare.com/changelog/post/2026-05-27-cloudflared-connectivity-prechecks/),
+[Cloudflare troubleshooting](https://developers.cloudflare.com/tunnel/troubleshooting/),
+[systemd.service](https://www.freedesktop.org/software/systemd/man/252/systemd.service.html).
+
 ## Application repository contract
 
 Every RPi5 application repository should document this boundary:

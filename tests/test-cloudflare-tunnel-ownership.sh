@@ -32,6 +32,55 @@ sed \
   "$unit" > "$tmp_unit"
 systemd-analyze verify "$tmp_unit" >/dev/null || fail "systemd-analyze verify rejected unit"
 
+# Exercise the exact unit gate with offline DNS fixtures, never the network.
+# A shorter outer timeout is used only in tests to avoid waiting 45 seconds.
+gate="$(sed -n 's|^ExecStartPre=/usr/bin/timeout --kill-after=2s 45s ||p' "$unit")"
+[[ "$gate" == "/bin/sh -c "* ]] || fail "missing bounded DNS gate"
+mock_dir="$(mktemp -d)"
+trap 'rm -f "$tmp_unit"; rm -rf -- "$mock_dir"' EXIT
+cat > "$mock_dir/dig" <<'EOF'
+#!/bin/sh
+set -eu
+[ "$#" -eq 5 ] && [ "$1" = +time=2 ] && [ "$2" = +tries=1 ] && [ "$3" = +short ] || exit 99
+printf '%s %s\n' "$4" "$5" >> "$DNS_TEST_LOG"
+case "$DNS_TEST_MODE" in
+  absent) exit 0 ;;
+  delayed) if [ ! -e "$DNS_TEST_READY" ]; then : > "$DNS_TEST_READY"; exit 0; fi ;;
+esac
+case "$4:$5" in
+  _v2-origintunneld._tcp.argotunnel.com:SRV)
+    if [ "$DNS_TEST_MODE" = wrong-port ]; then printf '%s\n' '1 1 443 example.invalid.'; else printf '%s\n' '1 1 7844 example.invalid.'; fi ;;
+  region1.v2.argotunnel.com:A) printf '%s\n' '192.0.2.1' ;;
+  region2.v2.argotunnel.com:A) if [ "$DNS_TEST_MODE" != partial ]; then printf '%s\n' '192.0.2.2'; fi ;;
+  *) exit 99 ;;
+esac
+EOF
+cat > "$mock_dir/sleep" <<'EOF'
+#!/bin/sh
+exec /usr/bin/sleep 0.02
+EOF
+chmod +x "$mock_dir/dig" "$mock_dir/sleep"
+export DNS_TEST_LOG="$mock_dir/log" DNS_TEST_READY="$mock_dir/ready"
+gate=${gate//\/usr\/bin\/dig/$mock_dir\/dig}
+gate=${gate//\/usr\/bin\/sleep/$mock_dir\/sleep}
+for mode in ready delayed absent partial wrong-port; do
+  : > "$DNS_TEST_LOG"
+  rm -f "$DNS_TEST_READY"
+  export DNS_TEST_MODE="$mode"
+  if [[ "$mode" == ready || "$mode" == delayed ]]; then
+    output="$(eval "/usr/bin/timeout --kill-after=1s 5s $gate")"
+    [[ "$output" == *'Cloudflare Tunnel DNS ready'* ]] || fail "DNS fixture $mode did not pass"
+    grep -Fxq 'region2.v2.argotunnel.com A' "$DNS_TEST_LOG" || fail "second region not checked"
+    if [[ "$mode" == delayed ]]; then
+      [[ "$(grep -c '^_v2-origintunneld' "$DNS_TEST_LOG")" -ge 2 ]] || fail "DNS retry not exercised"
+    fi
+  else
+    rc=0
+    output="$(eval "/usr/bin/timeout --kill-after=1s 1s $gate")" || rc=$?
+    [[ "$rc" == 124 && "$output" != *'Cloudflare Tunnel DNS ready'* ]] || fail "DNS fixture $mode did not fail closed"
+  fi
+done
+
 # The token must never be embedded in the unit or passed with --token.
 if grep -Eq 'eyJ[A-Za-z0-9._-]{20,}' "$unit"; then
   fail "token-like content is tracked in unit"
