@@ -248,6 +248,10 @@
       ],
       [
         "python3",
+        "./tests/test-ausmalwiese-goatcounter-lan-proxy-v1.py"
+      ],
+      [
+        "python3",
         "./tests/test-ausmalwiese-goatcounter-simple-preflight-handoff-v1.py"
       ],
       [
