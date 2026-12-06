@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic config and optional real Nginx TLS proxy fixture; no LIVE access."""
+"""Synthetic config and optional real Nginx HTTP/TLS proxy fixtures; no LIVE access."""
 import contextlib
 import http.client
 import http.cookiejar
@@ -37,14 +37,33 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("access_log off;", config)
         self.assertNotIn("listen 0.0.0.0", config)
 
+    def test_owner_opt_in_http_mode(self):
+        config = m.render(IP, CIDR, lan_http=True)
+        self.assertIn(f"listen {IP}:9195;", config)
+        self.assertEqual(config.count("listen "), 1)
+        self.assertNotIn("ssl_certificate", config)
+        self.assertNotIn("ssl_protocols", config)
+        self.assertIn(f'if ($http_host != "{IP}:9195")', config)
+        self.assertIn(f"allow {CIDR};\n        deny all;", config)
+        self.assertIn("proxy_pass http://127.0.0.1:9194/;", config)
+        self.assertIn(f"proxy_set_header Host {m.UPSTREAM};", config)
+        self.assertIn("proxy_set_header X-Forwarded-Proto http;", config)
+        self.assertIn("proxy_set_header Scheme http;", config)
+        self.assertIn(f"http://{IP}:9195$1;", config)
+        self.assertIn(f"proxy_cookie_domain {m.UPSTREAM} {IP};", config)
+        self.assertIn('proxy_set_header Authorization "";', config)
+        self.assertIn("location ~* ^/(?:api(?:/|$)|count(?:[./]|$)) { return 404; }", config)
+        self.assertNotIn("proxy_cookie_flags", config)
+
     def test_reject_unsafe_scope_and_injection(self):
         for ip, cidr in [("0.0.0.0", "0.0.0.0/0"), ("127.0.0.1", "127.0.0.0/24"),
                          ("8.8.8.8", "8.8.8.0/24"), (IP, "192.168.0.0/16"),
                          (IP, "192.168.43.0/24"), (IP, "192.168.42.5/24"),
                          ("192.168.42.0", CIDR), ("192.168.42.255", CIDR),
                          (IP + "; include /tmp/x", CIDR), ("::1", "::/64")]:
-            with self.subTest(ip=ip, cidr=cidr), self.assertRaises(ValueError):
-                m.render(ip, cidr)
+            for lan_http in (False, True):
+                with self.subTest(ip=ip, cidr=cidr, lan_http=lan_http), self.assertRaises(ValueError):
+                    m.render(ip, cidr, lan_http=lan_http)
 
     def test_tls_and_route_contract(self):
         config = m.render(IP, CIDR)
@@ -70,8 +89,8 @@ class Backend(http.server.BaseHTTPRequestHandler):
     def handle_request(self):
         self.server.calls.append(self.path)
         if (self.headers.get("Host") != m.UPSTREAM
-                or self.headers.get("X-Forwarded-Proto") != "https"
-                or self.headers.get("Scheme") != "https"
+                or self.headers.get("X-Forwarded-Proto") != self.server.scheme
+                or self.headers.get("Scheme") != self.server.scheme
                 or self.headers.get("Authorization") is not None
                 or self.headers.get("X-Forwarded-For") is not None):
             self.send_error(400)
@@ -80,7 +99,8 @@ class Backend(http.server.BaseHTTPRequestHandler):
             self.rfile.read(int(self.headers["Content-Length"]))
             self.send_response(303)
             self.send_header("Location", f"https://{m.UPSTREAM}/settings/main")
-            self.send_header("Set-Cookie", f"fixture=ok; Domain={m.UPSTREAM}; Path=/; Secure; HttpOnly; SameSite=Lax")
+            secure = "; Secure" if self.server.scheme == "https" else ""
+            self.send_header("Set-Cookie", f"fixture=ok; Domain={m.UPSTREAM}; Path=/{secure}; HttpOnly; SameSite=Lax")
         elif self.path == "/settings/main":
             if self.headers.get("Cookie") != "fixture=ok":
                 self.send_response(303)
@@ -108,16 +128,24 @@ def free_port():
                      "optional Nginx/OpenSSL fixture dependencies not installed")
 class ProxyTests(unittest.TestCase):
     def test_tls_login_settings_and_boundary(self):
+        self.exercise_proxy("https")
+
+    def test_http_login_settings_and_boundary(self):
+        self.exercise_proxy("http")
+
+    def exercise_proxy(self, scheme):
         with tempfile.TemporaryDirectory(prefix="gc-lan-fixture-") as temp:
             root = Path(temp)
             cert, key = root / "tls.crt", root / "tls.key"
-            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-                            "-days", "1", "-subj", "/CN=127.0.0.1",
-                            "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", str(key),
-                            "-out", str(cert)], check=True, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, timeout=15)
+            if scheme == "https":
+                subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                                "-days", "1", "-subj", "/CN=127.0.0.1",
+                                "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", str(key),
+                                "-out", str(cert)], check=True, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=15)
             server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Backend)
             server.calls = []
+            server.scheme = scheme
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             self.addCleanup(server.server_close)
@@ -125,7 +153,7 @@ class ProxyTests(unittest.TestCase):
             port = free_port()
             # Replace only synthetic coordinates and temp paths: no production
             # address, cert, credentials or fixed listener used by the fixture.
-            config = (m.render(IP, CIDR).replace(IP, "127.0.0.1")
+            config = (m.render(IP, CIDR, lan_http=scheme == "http").replace(IP, "127.0.0.1")
                       .replace(CIDR, "127.0.0.1/32").replace("9195", str(port))
                       .replace("127.0.0.1:9194/", f"127.0.0.1:{server.server_port}/")
                       .replace("/run/goatcounter-lan/", str(root) + "/")
@@ -149,12 +177,14 @@ class ProxyTests(unittest.TestCase):
                         time.sleep(.05)
                 else:
                     self.fail("synthetic Nginx not ready")
-                context = ssl.create_default_context(cafile=str(cert))
+                context = ssl.create_default_context(cafile=str(cert)) if scheme == "https" else None
 
                 def request(path, method="GET", body=None, headers=None, source="127.0.0.1"):
-                    with contextlib.closing(http.client.HTTPSConnection(
-                            "127.0.0.1", port, timeout=4, context=context,
-                            source_address=(source, 0))) as client:
+                    cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+                    options = {"context": context} if scheme == "https" else {}
+                    with contextlib.closing(cls(
+                            "127.0.0.1", port, timeout=4, source_address=(source, 0),
+                            **options)) as client:
                         client.request(method, path, body=body, headers=headers or {})
                         response = client.getresponse()
                         response.read()
@@ -166,18 +196,19 @@ class ProxyTests(unittest.TestCase):
                 status, headers = request("/user/requestlogin", "POST", "fixture=login", {
                     "Content-Type": "application/x-www-form-urlencoded",
                     "Authorization": "synthetic", "X-Forwarded-For": "synthetic",
-                    "X-Forwarded-Proto": "http", "Scheme": "http"})
+                    "X-Forwarded-Proto": "spoofed", "Scheme": "spoofed"})
                 self.assertEqual(status, 303)
-                self.assertEqual(headers["Location"], f"https://127.0.0.1:{port}/settings/main")
+                self.assertEqual(headers["Location"], f"{scheme}://127.0.0.1:{port}/settings/main")
                 cookie = headers["Set-Cookie"]
                 self.assertIn("Domain=127.0.0.1", cookie)
-                self.assertIn("Secure; HttpOnly; SameSite=Lax", cookie)
-                # Exercise a real cookie jar and redirect-following HTTPS client.
+                self.assertEqual("; Secure;" in cookie, scheme == "https")
+                self.assertIn("HttpOnly; SameSite=Lax", cookie)
+                # Exercise a real cookie jar and redirect-following client.
                 jar = http.cookiejar.CookieJar()
                 opener = urllib.request.build_opener(
                     urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=context),
                     urllib.request.HTTPCookieProcessor(jar))
-                url = f"https://127.0.0.1:{port}"
+                url = f"{scheme}://127.0.0.1:{port}"
                 with opener.open(url + "/user/requestlogin", data=b"fixture=login", timeout=4) as page:
                     self.assertEqual(page.status, 200)
                     self.assertEqual(page.geturl(), url + "/settings/main")
