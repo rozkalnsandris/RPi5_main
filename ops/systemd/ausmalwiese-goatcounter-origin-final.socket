@@ -1,0 +1,19 @@
+# Source only. No installation/activation by merge. No automatic enablement.
+[Unit]
+Description=Private Ausmalwiese final-response datagram socket
+ConditionPathExists=/usr/local/libexec/ausmalwiese-goatcounter-v1/final-v1/release.json
+Before=ausmalwiese-goatcounter-origin-final.service
+
+[Socket]
+ListenDatagram=/run/ausmalwiese-pageview/origin-final.sock
+FileDescriptorName=origin-final
+PassCredentials=yes
+SocketUser=ausmalwiese-pageview
+SocketGroup=ausmalwiese-pageview
+SocketMode=0660
+DirectoryMode=0755
+Accept=no
+Service=ausmalwiese-goatcounter-origin-final.service
+RemoveOnStop=yes
+TriggerLimitIntervalSec=60
+TriggerLimitBurst=1
