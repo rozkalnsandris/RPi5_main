@@ -410,6 +410,54 @@ class ReconcileTests(unittest.TestCase):
         self.assertFalse((self.fx.state_root / "receipts/weather-canary.json").exists())
         self.assertFalse((self.fx.state_root / "overrides/weather-canary.yml").exists())
 
+
+    def test_private_admission_under_existing_lock_and_no_deploy(self):
+        class PrivateRunner(FakeRunner):
+            def run(self, argv, *, timeout_seconds):
+                if argv[-1] == "{{json .Manifest}}":
+                    self.calls.append(tuple(argv))
+                    return sd.CommandResult(0, json.dumps({"digest": DIGEST_A}), "")
+                return super().run(argv, timeout_seconds=timeout_seconds)
+        private = PrivateRunner()
+        public = FakeRunner()
+        deployer = self.fx.deployer(runner=public, payload=self.private_payload())
+        deployer.private_runner_factory = lambda target: private
+
+        def admission(target, metadata, state):
+            with self.assertRaises(sd.LockBusy):
+                with state.lock(target.target_alias):
+                    self.fail("admission ran outside the existing lock")
+            self.assertEqual(metadata.digest, DIGEST_A)
+            return "AUTO_DEPLOY_SAFE"
+
+        deployer.private_admission = mock.Mock(side_effect=admission)
+        result = deployer.reconcile("weather-canary")
+        self.assertEqual(result.result, "PRIVATE_RELEASE_CLASSIFIED_SOURCE_ONLY")
+        self.assertFalse(result.mutation_started)
+        self.assertEqual(public.calls, [])
+        self.assertEqual(len(private.calls), 2)
+        self.assertIsNone(deployer.state.last_success(deployer.registry.get("weather-canary")))
+        self.assertEqual(deployer.state.last_status("weather-canary")["release_classification"], "AUTO_DEPLOY_SAFE")
+        deployer.state.write_status("weather-canary", {"result": "STOP_ERROR", "mutation_started": True})
+        self.assertEqual(deployer.reconcile("weather-canary").result, "BLOCKED_STOP_ERROR")
+        self.assertEqual(deployer.private_admission.call_count, 1)
+        self.assertEqual(len(private.calls), 2)
+
+    def test_private_admission_unknown_class_is_held(self):
+        private = mock.Mock()
+        image = {"os": "linux", "architecture": "arm64", "config": {"Labels": {
+            "org.opencontainers.image.revision": SOURCE_SHA,
+            "io.rozkalns.simple-deploy.target": "weather-canary",
+            "io.rozkalns.simple-deploy.shared-revision": SHARED_SHA}}}
+        private.run.side_effect = [sd.CommandResult(0, json.dumps({"digest": DIGEST_A}), ""),
+                                   sd.CommandResult(0, json.dumps(image), "")]
+        deployer = self.fx.deployer(payload=self.private_payload())
+        deployer.private_runner_factory = lambda target: private
+        deployer.private_admission = lambda *args: "UNKNOWN"
+        self.assertEqual(deployer.reconcile("weather-canary").result, "PRIVATE_RELEASE_HELD_SOURCE_ONLY")
+        self.assertEqual(deployer.state.last_status("weather-canary")["release_classification"], "MANUAL_ROLLOUT_REQUIRED")
+        self.assertEqual(len(deployer.runner.calls), 0)
+
     def test_private_denied_and_wrong_digest_never_fallback(self):
         for result in (sd.CommandResult(1, "", "synthetic denial"),
                        sd.CommandResult(0, json.dumps({"digest": DIGEST_B}), "")):
@@ -884,6 +932,118 @@ class SourceBoundaryTests(unittest.TestCase):
         self.assertNotIn("User=root", unit)
         self.assertNotIn("LoadCredential=", unit)
 
+
+
+# Exercise the exact shared classifier with a local synthetic Git history.
+import subprocess
+from types import SimpleNamespace as NS
+sys.path.insert(0, str(ROOT))
+from ops.lib.deploy_executor import private_release_admission as a
+from ops.lib.deploy_executor import release_classifier as rc
+
+
+class AdmissionTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name)
+        self.git('init', '-q', '-b', 'main')
+        self.git('config', 'user.name', 'Synthetic')
+        self.git('config', 'user.email', 'synthetic@example.com')
+        self.git('config', 'commit.gpgsign', 'false')
+        base = self.commit('app.py', 'old')
+        head = self.commit('app.py', 'new')
+        self.base = rc.Identity('example/service', 'test-target', base, 'sha256:' + 'a'*64)
+        self.candidate = rc.Identity('example/service', 'test-target', head, 'sha256:' + 'b'*64)
+        self.target = NS(consumer_repository=self.base.repository, target_alias=self.base.target,
+                         image='ghcr.io/example/service', registry_pull_profile='private-read-only',
+                         shared_workflow_sha=a.CLASSIFIER_REVISION,
+                         private_candidate=NS(digest=self.candidate.digest, source_sha=head),
+                         compose=NS(project='test', file='test.yml', service='web'),
+                         persistent_volumes=('test_data',), health=NS(readiness_state='required'))
+        self.metadata = NS(digest=self.candidate.digest, source_sha=head,
+                           shared_workflow_sha=a.CLASSIFIER_REVISION)
+        self.prior = dict(result='SUCCESS', mutation_started=True, consumer_repository=self.base.repository,
+                          registry_pull_profile='private-read-only', shared_workflow_sha=a.CLASSIFIER_REVISION,
+                          image_ref=self.target.image+'@'+self.base.digest, consumer_source_sha=base,
+                          deployed_digest=self.base.digest, compose=dict(project='test', file='test.yml', service='web'),
+                          persistent_volumes=['test_data'], health=dict(liveness='PASS', readiness='PASS'))
+        self.state = NS(last_success=mock.Mock(return_value=self.prior))
+        self.policy = rc.ReviewedPolicy(self.base.repository, self.base.target, ('app.py',), ('README.md',))
+        self.checkout = mock.Mock(return_value=self.repo)
+        self.observe = mock.Mock(return_value=self.base)
+
+    def git(self, *args):
+        return subprocess.check_output(['git', '-C', str(self.repo), *args], stderr=subprocess.DEVNULL).decode().strip()
+
+    def commit(self, name, text):
+        (self.repo/name).write_text(text)
+        self.git('add', '--', name)
+        self.git('commit', '-qm', 'synthetic')
+        return self.git('rev-parse', 'HEAD')
+
+    def decision(self, **overrides):
+        args = dict(checkout=self.checkout, observe_running=self.observe, policy=self.policy,
+                    policy_digest=self.policy.digest())
+        args.update(overrides)
+        return a.admit(self.target, self.metadata, self.state, **args)
+
+    def test_real_shared_classifier(self):
+        self.assertEqual(self.decision(), rc.AUTO_DEPLOY_SAFE)
+        self.assertEqual(self.observe.call_count, 2)
+        self.checkout.assert_called_once_with(self.target, self.metadata)
+
+    def test_missing_receipt_or_checkout(self):
+        self.assertEqual(self.decision(checkout=None), rc.MANUAL_ROLLOUT_REQUIRED)
+        self.state.last_success.return_value = None
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+        self.checkout.assert_not_called()
+
+    def test_receipt_mismatch(self):
+        self.prior['consumer_repository'] = 'example/other'
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+        self.checkout.assert_not_called()
+
+    def test_policy_or_candidate_mismatch(self):
+        self.assertEqual(self.decision(policy_digest='sha256:'+'c'*64), rc.MANUAL_ROLLOUT_REQUIRED)
+        self.metadata.digest = self.base.digest
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+        self.checkout.assert_not_called()
+
+    def test_runtime_drift(self):
+        self.observe.side_effect = [self.base, self.candidate]
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+
+    def test_receipt_drift(self):
+        self.state.last_success.side_effect = [self.prior, dict(self.prior, result='FAILED')]
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+
+    def test_replayed_checkout(self):
+        self.git('checkout', '-q', self.base.source_sha)
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+
+    def test_unknown_class_and_pin_mismatch(self):
+        with mock.patch.object(rc, 'classify', return_value=rc.Classification('UNKNOWN', '', self.base, self.candidate, self.policy.digest())):
+            self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+        with mock.patch.object(a, 'CLASSIFIER_SHA256', '0'*64):
+            self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+
+    def test_public_isolation(self):
+        self.target.registry_pull_profile = 'public-anonymous-pull'
+        self.assertEqual(self.decision(), rc.MANUAL_ROLLOUT_REQUIRED)
+        self.checkout.assert_not_called()
+
+    def test_no_deploy_and_sensitive(self):
+        self.metadata.source_sha = self.commit('README.md', 'docs')
+        self.target.private_candidate.source_sha = self.metadata.source_sha
+        self.assertEqual(self.decision(), rc.AUTO_DEPLOY_SAFE)
+        self.metadata.source_sha = self.commit('schema.sql', 'synthetic')
+        self.target.private_candidate.source_sha = self.metadata.source_sha
+        self.assertEqual(self.decision(), rc.DB_HOST_APPLY_REQUIRED)
+        self.git('checkout', '-q', self.base.source_sha)
+        self.metadata.source_sha = self.base.source_sha
+        self.target.private_candidate.source_sha = self.base.source_sha
+        self.assertEqual(self.decision(), rc.NO_DEPLOY)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
