@@ -16,6 +16,8 @@ regexes = [
   '''^130fc36a22bb4ace500b022c3defcccbf0893012$''',
   # Public ops-workflows commit SHA for reviewed private GHCR auth policy; not a credential.
   '''^fc8690324b243f149c2f5b72842058f5de540737$''',
+  # Public successor ops-workflows commit SHA for reviewed GHCR auth policy; not a credential.
+  '''^b847591f64f54a7219eb27facf51d4b599070ffb$''',
   # Public upstream Hermes agent/auxiliary_client.py Git blob SHA-1; not a credential.
   '''^34401444a875280deec8fb4f8e49cb38e3a6cf65$''',
 ]
