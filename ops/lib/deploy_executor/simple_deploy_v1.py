@@ -578,6 +578,23 @@ class SubprocessCommandRunner:
                 return self._execute(argv, timeout_seconds, env)
         return self._execute(argv, timeout_seconds, env)
 
+    def pull_private_candidate(self, target: TargetSpec) -> CommandResult:
+        """Only the fixed reviewed digest, using the existing protected profile."""
+        candidate = target.private_candidate
+        if (candidate is None or self.private_config is None
+                or target.registry_pull_profile != "private-read-only"
+                or target.image != _expected_image(target.consumer_repository)
+                or DIGEST_RE.fullmatch(candidate.digest) is None):
+            _fail("PRIVATE_COMMAND_INVALID", "private pull requires the reviewed exact target")
+        if self.private_config != _private_profile_config(PRIVATE_REGISTRY_AUTH_ROOT, target):
+            _fail("PRIVATE_AUTH_INVALID", "private pull profile identity mismatch")
+        with tempfile.TemporaryDirectory(prefix="private-pull-", dir=self.state_root) as isolated:
+            env = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                   "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "HOME": isolated,
+                   "DOCKER_CONFIG": str(self.private_config), "BUILDX_CONFIG": isolated}
+            return self._execute(["docker", "pull", "--platform", ARCHITECTURE,
+                                  f"{target.image}@{candidate.digest}"], PULL_TIMEOUT_SECONDS, env)
+
     @staticmethod
     def _execute(argv: Sequence[str], timeout_seconds: int, env: Mapping[str, str]) -> CommandResult:
         try:
@@ -854,6 +871,7 @@ class ReconcileResult:
     desired_digest: str | None
     mutation_started: bool
     pointer_changed_during_attempt: bool | None
+    release_classification: str | None = None
 
 
 def _classify_pointer_stderr(stderr: str) -> str:
@@ -981,6 +999,7 @@ class SimpleDeployer:
         require_root_owned_compose: bool = False,
         private_runner_factory: Any = None,
         private_admission: Any = None,
+        private_rollout_enabled: bool = False,
     ):
         self.registry = registry
         self.identity = identity
@@ -992,6 +1011,8 @@ class SimpleDeployer:
         self.private_runner_factory = private_runner_factory
         # Source-only injection; production construction leaves it disabled.
         self.private_admission = private_admission
+        # Source-only exercise seam; production factory never enables this.
+        self.private_rollout_enabled = private_rollout_enabled
 
     def _status_base(self, target: TargetSpec) -> dict[str, Any]:
         return {
@@ -1046,6 +1067,7 @@ class SimpleDeployer:
             _fail("PRIVATE_CANDIDATE_MISMATCH", "remote source differs from reviewed candidate")
         result = "PRIVATE_CANDIDATE_VERIFIED"
         classification = {}
+        kind = None
         if self.private_admission is not None:
             try:
                 kind = self.private_admission(target, metadata, self.state)
@@ -1068,7 +1090,7 @@ class SimpleDeployer:
             "consumer_source_sha": candidate.source_sha,
         })
         return ReconcileResult(result, target.target_alias,
-                               candidate.digest, False, None)
+                               candidate.digest, False, None, kind)
 
     def _resolve_pointer(self, target: TargetSpec) -> str:
         stdout = _run_required(
@@ -1126,7 +1148,10 @@ class SimpleDeployer:
         last_status = self.state.last_status(target.target_alias)
         if last_status is None:
             return False
-        return last_status.get("result") == "STOP_ERROR" and last_status.get("mutation_started") is True
+        return (last_status.get("mutation_started") is True and
+                (last_status.get("result") == "STOP_ERROR" or
+                 (target.registry_pull_profile == "private-read-only"
+                  and last_status.get("result") == "MUTATION_STARTING")))
 
     def _write_failure(
         self,
@@ -1168,77 +1193,121 @@ class SimpleDeployer:
         desired_digest: str | None = None
         source_sha: str | None = None
         try:
-            if target.registry_pull_profile == "private-read-only":
-                # Canary only. No private production pointer, Compose lifecycle or
-                # standing deployment until full-range release eligibility is integrated.
-                return self._verify_private_candidate(target)
-
-            compose_file = self._verify_compose_file(target)
-            pointer_before = self._resolve_pointer(target)
-            profile = target.origin_counting
-            if profile is not None and pointer_before != profile["base_digest"]:
-                self.state.write_status(target.target_alias, {
-                    **self._status_base(target), "result": "HOLD_ORIGIN_PAIR_REQUIRED",
-                    "error_code": "REVIEWED_DERIVATIVE_REQUIRED", "mutation_started": False,
-                    "blocked": False, "desired_digest": pointer_before,
-                })
-                return ReconcileResult("HOLD_ORIGIN_PAIR_REQUIRED", target.target_alias, pointer_before, False, None)
-            base_metadata_digest = profile["base_platform_digest"] if profile is not None else pointer_before
-            image_metadata = self._inspect_image(target, base_metadata_digest)
-            desired_digest = pointer_before
-            if profile is not None:
-                desired_digest = profile["derivative_digest"]
-                image_metadata = self._inspect_image(target, desired_digest, origin=True)
-            source_sha = image_metadata.source_sha
-            prior = self.state.last_success(target)
-            if profile is None and prior is not None and prior.get("origin_profile_sha256"):
-                _fail("ORIGIN_PROFILE_REMOVAL_FORBIDDEN", "an opted-in receipt requires an explicit reviewed recovery")
-            profile_sha = origin_profile_sha256(profile) if profile is not None else None
-            if (prior is not None and prior["deployed_digest"] == desired_digest
-                    and (profile is None or prior.get("origin_profile_sha256") == profile_sha)):
-                self.state.write_status(
-                    target.target_alias,
-                    {
-                        **self._status_base(target),
-                        "result": "NO_OP_CURRENT",
-                        "mutation_started": False,
-                        "blocked": False,
-                        "desired_digest": desired_digest,
-                        "consumer_source_sha": source_sha,
-                    },
-                )
-                return ReconcileResult("NO_OP_CURRENT", target.target_alias, desired_digest, False, False)
+            private = target.registry_pull_profile == "private-read-only"
+            private_runner = None
+            http = self.http
+            if private:
+                verified = self._verify_private_candidate(target)
+                if (not self.private_rollout_enabled
+                        or verified.release_classification != "AUTO_DEPLOY_SAFE"):
+                    return verified
+                candidate = target.private_candidate
+                assert candidate is not None
+                desired_digest, source_sha = candidate.digest, candidate.source_sha
+                image_metadata = ImageMetadata(desired_digest, source_sha, target.shared_workflow_sha)
+                prior = self.state.last_success(target)
+                if (prior is None or prior.get("result") != "SUCCESS"
+                        or prior.get("registry_pull_profile") != "private-read-only"
+                        or prior.get("deployed_digest") == desired_digest
+                        or prior.get("consumer_source_sha") == source_sha
+                        or target.health.unix_socket is None):
+                    _fail("PRIVATE_ADMISSION_REQUIRED", "verified private baseline and socket required")
+                compose_file = self._verify_compose_file(target)
+                private_runner = self.private_runner_factory(target)
+                http = UnixSocketHttpChecker(target.health.unix_socket)
+                pointer_before = None
+                profile = None
+                profile_sha = None
+            else:
+                compose_file = self._verify_compose_file(target)
+                pointer_before = self._resolve_pointer(target)
+                profile = target.origin_counting
+                if profile is not None and pointer_before != profile["base_digest"]:
+                    self.state.write_status(target.target_alias, {
+                        **self._status_base(target), "result": "HOLD_ORIGIN_PAIR_REQUIRED",
+                        "error_code": "REVIEWED_DERIVATIVE_REQUIRED", "mutation_started": False,
+                        "blocked": False, "desired_digest": pointer_before,
+                    })
+                    return ReconcileResult("HOLD_ORIGIN_PAIR_REQUIRED", target.target_alias, pointer_before, False, None)
+                base_metadata_digest = profile["base_platform_digest"] if profile is not None else pointer_before
+                image_metadata = self._inspect_image(target, base_metadata_digest)
+                desired_digest = pointer_before
+                if profile is not None:
+                    desired_digest = profile["derivative_digest"]
+                    image_metadata = self._inspect_image(target, desired_digest, origin=True)
+                source_sha = image_metadata.source_sha
+                prior = self.state.last_success(target)
+                if profile is None and prior is not None and prior.get("origin_profile_sha256"):
+                    _fail("ORIGIN_PROFILE_REMOVAL_FORBIDDEN", "an opted-in receipt requires an explicit reviewed recovery")
+                profile_sha = origin_profile_sha256(profile) if profile is not None else None
+                if (prior is not None and prior["deployed_digest"] == desired_digest
+                        and (profile is None or prior.get("origin_profile_sha256") == profile_sha)):
+                    self.state.write_status(
+                        target.target_alias,
+                        {
+                            **self._status_base(target),
+                            "result": "NO_OP_CURRENT",
+                            "mutation_started": False,
+                            "blocked": False,
+                            "desired_digest": desired_digest,
+                            "consumer_source_sha": source_sha,
+                        },
+                    )
+                    return ReconcileResult("NO_OP_CURRENT", target.target_alias, desired_digest, False, False)
 
             image_ref = f"{ORIGIN_IMAGE if profile is not None else target.image}@{desired_digest}"
             override_file = self.state.write_override(target, image_ref)
             prefix = self._compose_prefix(target, compose_file, override_file)
+
+            if private:
+                # The candidate is immutable; refresh the trusted admission and
+                # receipt immediately before the first potentially mutating call.
+                if (self.state.last_success(target) != prior
+                        or self.private_admission(target, image_metadata, self.state) != "AUTO_DEPLOY_SAFE"
+                        or self.state.last_success(target) != prior
+                        or _private_expiry(candidate.credential_expires_at) <= datetime.now(timezone.utc)):
+                    _fail("PRIVATE_ADMISSION_REQUIRED", "private admission drifted")
+                self._verify_compose_file(target)
 
             self.state.write_status(
                 target.target_alias,
                 {
                     **self._status_base(target),
                     "result": "MUTATION_STARTING",
-                    "mutation_started": False,
-                    "blocked": False,
+                    "mutation_started": private,
+                    "blocked": private,
                     "desired_digest": desired_digest,
                     "consumer_source_sha": source_sha,
                 },
             )
 
             mutation_started = True
-            _run_required(
-                self.runner,
-                [*prefix, "pull", target.compose.service],
-                timeout_seconds=PULL_TIMEOUT_SECONDS,
-                code="COMPOSE_PULL_FAILED",
-                mutation_started=True,
-            )
+            pulled_id = None
+            if private:
+                result = private_runner.pull_private_candidate(target)
+                if result.returncode != 0:
+                    _fail("PRIVATE_PULL_FAILED", "fixed private pull failed", mutation_started=True)
+                pulled_id = _run_required(
+                    self.runner, ["docker", "image", "inspect", "--format", "{{.Id}}", image_ref],
+                    timeout_seconds=30, code="CONTAINER_IDENTITY_FAILED", mutation_started=True,
+                ).strip()
+                if DIGEST_RE.fullmatch(pulled_id) is None:
+                    _fail("CONTAINER_IDENTITY_FAILED", "private pulled image identity invalid", mutation_started=True)
+            else:
+                _run_required(
+                    self.runner,
+                    [*prefix, "pull", target.compose.service],
+                    timeout_seconds=PULL_TIMEOUT_SECONDS,
+                    code="COMPOSE_PULL_FAILED",
+                    mutation_started=True,
+                )
             _run_required(
                 self.runner,
                 [
                     *prefix,
                     "up",
                     "-d",
+                    *(["--no-deps", "--no-build", "--pull", "never"] if private else []),
                     "--wait",
                     "--wait-timeout",
                     str(target.wait_timeout_seconds),
@@ -1273,19 +1342,29 @@ class SimpleDeployer:
                     mutation_started=True,
                 )
 
-            liveness_status = self.http.get(target.health.liveness_url, timeout_seconds=HEALTH_TIMEOUT_SECONDS)
+            if private:
+                running_identity = _run_required(
+                    self.runner,
+                    ["docker", "inspect", "--format",
+                     '{{.Image}} {{index .Config.Labels "org.opencontainers.image.revision"}}', container_id],
+                    timeout_seconds=30, code="CONTAINER_IDENTITY_FAILED", mutation_started=True,
+                ).strip()
+                if running_identity != f"{pulled_id} {source_sha}":
+                    _fail("CONTAINER_IDENTITY_FAILED", "running private image/source mismatch", mutation_started=True)
+
+            liveness_status = http.get(target.health.liveness_url, timeout_seconds=HEALTH_TIMEOUT_SECONDS)
             if liveness_status != 200:
                 _fail("LIVENESS_FAILED", "liveness endpoint did not return 200", mutation_started=True)
 
             readiness_status: int | None = None
             if target.health.readiness_state == "required":
                 assert target.health.readiness_url is not None
-                readiness_status = self.http.get(target.health.readiness_url, timeout_seconds=HEALTH_TIMEOUT_SECONDS)
+                readiness_status = http.get(target.health.readiness_url, timeout_seconds=HEALTH_TIMEOUT_SECONDS)
                 if readiness_status != 200:
                     _fail("READINESS_FAILED", "readiness endpoint did not return 200", mutation_started=True)
 
-            pointer_after = self._resolve_pointer(target)
-            pointer_changed = pointer_after != pointer_before
+            pointer_after = None if private else self._resolve_pointer(target)
+            pointer_changed = None if private else pointer_after != pointer_before
 
             success = {
                 **self._status_base(target),
@@ -1308,12 +1387,15 @@ class SimpleDeployer:
                     "readiness": "PASS" if readiness_status == 200 else "NOT_APPLICABLE",
                 },
                 "persistent_volumes": list(target.persistent_volumes),
-                "production_pointer": f"{target.image}:{PRODUCTION_TAG}",
+                "production_pointer": None if private else f"{target.image}:{PRODUCTION_TAG}",
                 "pointer_digest_before": pointer_before,
                 "pointer_digest_after": pointer_after,
                 "pointer_changed_during_attempt": pointer_changed,
                 "mutation_started": True,
             }
+            if private:
+                success["pulled_image_id"] = pulled_id
+                success["release_classification"] = "AUTO_DEPLOY_SAFE"
             if profile is not None:
                 success["origin_profile_sha256"] = profile_sha
                 success["origin_base_digest"] = profile["base_digest"]
@@ -1336,6 +1418,14 @@ class SimpleDeployer:
                 mutation_started=effective_mutation,
             )
             raise
+        except Exception:
+            if target.registry_pull_profile != "private-read-only":
+                raise
+            error = SimpleDeployError("PRIVATE_RECONCILE_FAILED", "private reconciliation failed",
+                                      mutation_started=mutation_started)
+            self._write_failure(target, error, desired_digest=desired_digest,
+                                source_sha=source_sha, mutation_started=mutation_started)
+            raise error from None
 
 
 def _safe_result_line(result: ReconcileResult) -> str:
