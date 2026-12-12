@@ -458,6 +458,135 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual(deployer.state.last_status("weather-canary")["release_classification"], "MANUAL_ROLLOUT_REQUIRED")
         self.assertEqual(len(deployer.runner.calls), 0)
 
+
+    def private_rollout_fixture(self, *, kind="AUTO_DEPLOY_SAFE", receipt=True, pull_code=0, running_ok=True):
+        payload = self.private_payload()
+        health = payload["targets"][0]["health"]
+        health.update(unix_socket="/var/lib/example-service/origin/service.sock",
+                      liveness_url="http://localhost/health", readiness_url="http://localhost/ready")
+        class PrivateRunner(FakeRunner):
+            def run(self, argv, *, timeout_seconds):
+                if argv[-1] == "{{json .Manifest}}":
+                    self.calls.append(tuple(argv))
+                    return sd.CommandResult(0, json.dumps({"digest": DIGEST_A}), "")
+                return super().run(argv, timeout_seconds=timeout_seconds)
+            def pull_private_candidate(self, target):
+                self.calls.append(("fixed-private-pull", target.image, target.private_candidate.digest))
+                return sd.CommandResult(pull_code, "", "synthetic")
+        class LocalRunner(FakeRunner):
+            def run(self, argv, *, timeout_seconds):
+                if argv[:3] == ["docker", "image", "inspect"]:
+                    self.calls.append(tuple(argv))
+                    return sd.CommandResult(0, DIGEST_B, "")
+                if argv[:2] == ["docker", "inspect"] and argv[3].startswith("{{.Image}}"):
+                    self.calls.append(tuple(argv))
+                    return sd.CommandResult(0, DIGEST_B + " " + (SOURCE_SHA if running_ok else "0"*40), "")
+                return super().run(argv, timeout_seconds=timeout_seconds)
+        private, local = PrivateRunner(), LocalRunner()
+        deployer = self.fx.deployer(runner=local, payload=payload)
+        deployer.private_runner_factory = lambda target: private
+        deployer.private_rollout_enabled = True
+        deployer.private_admission = mock.Mock(return_value=kind)
+        target = deployer.registry.get("weather-canary")
+        if receipt:
+            deployer.state.write_success(target, {"image": target.image, "result": "SUCCESS",
+                "registry_pull_profile": "private-read-only", "deployed_digest": DIGEST_B,
+                "consumer_source_sha": "b"*40})
+        return deployer, target, private, local
+
+    def test_private_rollout_uses_fixed_existing_compose_and_socket(self):
+        deployer, target, private, local = self.private_rollout_fixture()
+        health = FakeHttp()
+        with mock.patch.object(sd, "UnixSocketHttpChecker", return_value=health) as checker:
+            result = deployer.reconcile(target.target_alias)
+        self.assertEqual(result.result, "SUCCESS")
+        self.assertEqual(private.calls[-1], ("fixed-private-pull", target.image, DIGEST_A))
+        checker.assert_called_once_with(target.health.unix_socket)
+        self.assertEqual(health.calls, [target.health.liveness_url, target.health.readiness_url])
+        self.assertEqual(deployer.http.calls, [])
+        self.assertEqual(deployer.private_admission.call_count, 2)
+        self.assertEqual(local.pointer_calls, 0)
+        self.assertTrue(any(" up -d --no-deps --no-build --pull never --wait --wait-timeout 60 weather" in " ".join(call) for call in local.calls))
+        self.assertFalse(any(" pull weather" in " ".join(call) for call in local.calls))
+        receipt = deployer.state.last_success(target)
+        self.assertEqual(receipt["deployed_digest"], DIGEST_A)
+        self.assertEqual(receipt["consumer_source_sha"], SOURCE_SHA)
+        self.assertEqual(receipt["pulled_image_id"], DIGEST_B)
+        self.assertIsNone(receipt["production_pointer"])
+        self.assertEqual(receipt["health"], {"liveness": "PASS", "readiness": "PASS"})
+
+    def test_private_rollout_denied_classification_never_pulls(self):
+        for kind in ("NO_DEPLOY", "MANUAL_ROLLOUT_REQUIRED", "DB_HOST_APPLY_REQUIRED", "UNKNOWN"):
+            with self.subTest(kind=kind):
+                deployer, target, private, local = self.private_rollout_fixture(kind=kind)
+                result = deployer.reconcile(target.target_alias)
+                self.assertFalse(result.mutation_started)
+                self.assertEqual(len(private.calls), 2)
+                self.assertEqual(local.calls, [])
+
+    def test_private_rollout_missing_baseline_never_pulls(self):
+        deployer, target, private, local = self.private_rollout_fixture(receipt=False)
+        with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_ADMISSION_REQUIRED"):
+            deployer.reconcile(target.target_alias)
+        self.assertEqual(len(private.calls), 2)
+        self.assertEqual(local.calls, [])
+
+    def test_private_rollout_revalidation_failure_never_pulls(self):
+        deployer, target, private, local = self.private_rollout_fixture()
+        deployer.private_admission.side_effect = ["AUTO_DEPLOY_SAFE", "MANUAL_ROLLOUT_REQUIRED"]
+        with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_ADMISSION_REQUIRED"):
+            deployer.reconcile(target.target_alias)
+        self.assertEqual(len(private.calls), 2)
+        self.assertEqual(local.calls, [])
+
+    def test_private_pull_failure_latches_stop_without_fallback(self):
+        deployer, target, private, local = self.private_rollout_fixture(pull_code=1)
+        with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_PULL_FAILED"):
+            deployer.reconcile(target.target_alias)
+        self.assertEqual(deployer.state.last_success(target)["deployed_digest"], DIGEST_B)
+        self.assertEqual(deployer.reconcile(target.target_alias).result, "BLOCKED_STOP_ERROR")
+        self.assertEqual(len(private.calls), 3)
+        self.assertEqual(local.calls, [])
+
+    def test_private_interrupted_pull_latch_blocks_next_attempt(self):
+        deployer, target, private, local = self.private_rollout_fixture()
+        deployer.state.write_status(target.target_alias, {"result": "MUTATION_STARTING", "mutation_started": True})
+        self.assertEqual(deployer.reconcile(target.target_alias).result, "BLOCKED_STOP_ERROR")
+        self.assertEqual(private.calls, [])
+        self.assertEqual(local.calls, [])
+
+    def test_private_health_or_identity_failure_preserves_prior_receipt(self):
+        for running_ok, status, error in ((False, 200, "CONTAINER_IDENTITY_FAILED"), (True, 503, "READINESS_FAILED")):
+            with self.subTest(error=error):
+                # Each attempted mutation has a fresh synthetic state root.
+                deployer, target, private, local = self.private_rollout_fixture(running_ok=running_ok)
+                if deployer.state.last_status(target.target_alias) is not None:
+                    deployer.state = sd.StateStore(self.fx.root / "second-state")
+                    deployer.state.write_success(target, {"image": target.image, "result": "SUCCESS",
+                        "registry_pull_profile": "private-read-only", "deployed_digest": DIGEST_B,
+                        "consumer_source_sha": "b"*40})
+                with mock.patch.object(sd, "UnixSocketHttpChecker", return_value=FakeHttp({target.health.readiness_url: status})):
+                    with self.assertRaisesRegex(sd.SimpleDeployError, error):
+                        deployer.reconcile(target.target_alias)
+                self.assertEqual(deployer.state.last_success(target)["deployed_digest"], DIGEST_B)
+                self.assertEqual(deployer.reconcile(target.target_alias).result, "BLOCKED_STOP_ERROR")
+
+    def test_private_pull_runner_only_fixed_digest_with_isolated_config(self):
+        target = self.fx.write_registry(self.private_payload()).get("weather-canary")
+        config = self.fx.root / "synthetic-config"
+        runner = sd.SubprocessCommandRunner(state_root=self.fx.root, private_config=config)
+        with mock.patch.object(sd, "_private_profile_config", return_value=config), mock.patch.object(runner, "_execute", return_value=sd.CommandResult(0, "", "")) as execute:
+            runner.pull_private_candidate(target)
+            args, timeout, env = execute.call_args.args
+            self.assertEqual(args, ["docker", "pull", "--platform", "linux/arm64", target.image+"@"+DIGEST_A])
+            self.assertEqual(timeout, sd.PULL_TIMEOUT_SECONDS)
+            self.assertEqual(env["DOCKER_CONFIG"], str(config))
+            self.assertNotEqual(env["HOME"], str(self.fx.root))
+        with mock.patch.object(sd, "_private_profile_config", return_value=config/"wrong"), mock.patch.object(runner, "_execute") as execute:
+            with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_AUTH_INVALID"):
+                runner.pull_private_candidate(target)
+            execute.assert_not_called()
+
     def test_private_denied_and_wrong_digest_never_fallback(self):
         for result in (sd.CommandResult(1, "", "synthetic denial"),
                        sd.CommandResult(0, json.dumps({"digest": DIGEST_B}), "")):

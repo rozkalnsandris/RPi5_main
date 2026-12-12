@@ -162,6 +162,15 @@
         "existing_state_store_and_lock": true,
         "production_provider_configured": false,
         "production_mutation_enabled": false
+      },
+      "fixed_lifecycle": {
+        "status": "SOURCE_ONLY_PRODUCTION_DISABLED",
+        "private_exact_digest_pull": true,
+        "existing_compose_lifecycle": true,
+        "private_up_no_deps_no_build_no_pull": true,
+        "unix_socket_health": true,
+        "interrupted_mutation_latch": true,
+        "production_factory_enabled": false
       }
     }
   },
