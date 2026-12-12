@@ -1363,5 +1363,68 @@ class PrivateSourceHistoryTests(unittest.TestCase):
                 with self.provider().history(self.target, self.metadata):
                     self.fail("stale main accepted")
 
+from datetime import datetime, timezone
+from ops.lib.deploy_executor.private_internal_health import valid_internal_health
+
+
+class PrivateInternalHealthEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.identity = dict(container_id='a' * 64, image_id='sha256:' + 'b' * 64,
+            image_ref='ghcr.io/example-owner/example-app@sha256:' + 'c' * 64,
+            source_sha='d' * 40, healthcheck_sha256='e' * 64)
+        self.now = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        self.evidence = dict(self.identity, running=True, paused=False, restarting=False,
+            dead=False, status='healthy', failing_streak=0, last_exit_code=0,
+            started_at='2026-01-01T11:58:00Z', last_start='2026-01-01T11:59:49.123456789Z',
+            last_end='2026-01-01T11:59:50Z')
+
+    def check(self, **changes):
+        return valid_internal_health(dict(self.evidence, **changes), **self.identity,
+                                     now=self.now, max_age_seconds=30)
+
+    def test_exact_fresh_healthy_snapshot(self):
+        self.assertTrue(self.check())
+
+    def test_identity_and_check_drift(self):
+        for key in self.identity:
+            with self.subTest(key=key):
+                self.assertFalse(self.check(**{key: 'wrong'}))
+
+    def test_unhealthy_absent_or_starting(self):
+        for status in ('unhealthy', 'starting', None, ''):
+            self.assertFalse(self.check(status=status))
+        self.assertFalse(self.check(last_exit_code=1))
+        self.assertFalse(self.check(failing_streak=1))
+        self.assertFalse(self.check(last_exit_code=False))
+
+    def test_inactive_or_restarting(self):
+        for change in (dict(running=False), dict(running=1), dict(paused=True),
+                       dict(restarting=True), dict(dead=True)):
+            self.assertFalse(self.check(**change))
+
+    def test_stale_future_or_prior_container_check(self):
+        for change in (dict(last_end='2026-01-01T11:59:00Z', last_start='2026-01-01T11:58:59Z'),
+                       dict(last_end='2026-01-01T12:00:01Z'),
+                       dict(started_at='2026-01-01T11:59:51Z'),
+                       dict(last_start='2026-01-01T11:59:51Z'),
+                       dict(last_end='not-a-time')):
+            self.assertFalse(self.check(**change))
+
+    def test_no_extra_or_missing_fields(self):
+        self.assertFalse(self.check(output='synthetic diagnostic'))
+        missing = dict(self.evidence)
+        del missing['last_exit_code']
+        self.assertFalse(valid_internal_health(missing, **self.identity, now=self.now,
+                                              max_age_seconds=30))
+
+    def test_no_unbounded_freshness_or_short_identity(self):
+        for max_age in (0, 301, True):
+            self.assertFalse(valid_internal_health(self.evidence, **self.identity,
+                                                  now=self.now, max_age_seconds=max_age))
+        short = dict(self.identity, container_id='a' * 12)
+        self.assertFalse(valid_internal_health(dict(self.evidence, **short), **short,
+                                              now=self.now, max_age_seconds=30))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
