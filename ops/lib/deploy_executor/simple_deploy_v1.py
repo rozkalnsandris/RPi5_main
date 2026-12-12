@@ -980,6 +980,7 @@ class SimpleDeployer:
         compose_root: Path,
         require_root_owned_compose: bool = False,
         private_runner_factory: Any = None,
+        private_admission: Any = None,
     ):
         self.registry = registry
         self.identity = identity
@@ -989,6 +990,8 @@ class SimpleDeployer:
         self.compose_root = compose_root
         self.require_root_owned_compose = require_root_owned_compose
         self.private_runner_factory = private_runner_factory
+        # Source-only injection; production construction leaves it disabled.
+        self.private_admission = private_admission
 
     def _status_base(self, target: TargetSpec) -> dict[str, Any]:
         return {
@@ -1041,15 +1044,30 @@ class SimpleDeployer:
         metadata = _parse_image_metadata(image, target, candidate.digest)
         if metadata.source_sha != candidate.source_sha:
             _fail("PRIVATE_CANDIDATE_MISMATCH", "remote source differs from reviewed candidate")
+        result = "PRIVATE_CANDIDATE_VERIFIED"
+        classification = {}
+        if self.private_admission is not None:
+            try:
+                kind = self.private_admission(target, metadata, self.state)
+            except Exception:
+                kind = "MANUAL_ROLLOUT_REQUIRED"
+            if kind not in ("NO_DEPLOY", "AUTO_DEPLOY_SAFE", "MANUAL_ROLLOUT_REQUIRED", "DB_HOST_APPLY_REQUIRED"):
+                kind = "MANUAL_ROLLOUT_REQUIRED"
+            if _private_expiry(candidate.credential_expires_at) <= datetime.now(timezone.utc):
+                kind = "MANUAL_ROLLOUT_REQUIRED"
+            classification = {"release_classification": kind}
+            result = ("PRIVATE_RELEASE_CLASSIFIED_SOURCE_ONLY" if kind in
+                      ("NO_DEPLOY", "AUTO_DEPLOY_SAFE") else "PRIVATE_RELEASE_HELD_SOURCE_ONLY")
         self.state.write_status(target.target_alias, {
             **self._status_base(target),
-            "result": "PRIVATE_CANDIDATE_VERIFIED",
+            **classification,
+            "result": result,
             "mutation_started": False,
             "blocked": False,
             "desired_digest": candidate.digest,
             "consumer_source_sha": candidate.source_sha,
         })
-        return ReconcileResult("PRIVATE_CANDIDATE_VERIFIED", target.target_alias,
+        return ReconcileResult(result, target.target_alias,
                                candidate.digest, False, None)
 
     def _resolve_pointer(self, target: TargetSpec) -> str:
@@ -1382,7 +1400,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             try:
                 result = deployer.reconcile(alias)
                 print(_safe_result_line(result))
-                if result.result == "HOLD_ORIGIN_PAIR_REQUIRED":
+                if result.result in ("HOLD_ORIGIN_PAIR_REQUIRED", "PRIVATE_RELEASE_HELD_SOURCE_ONLY"):
                     failed = True
             except SimpleDeployError as exc:
                 failed = True

@@ -153,7 +153,16 @@
       "anonymous_fallback": false,
       "unix_socket_health_checker_source": true,
       "private_consumer_added": false,
-      "requires_separate_activation": true
+      "requires_separate_activation": true,
+      "release_admission": {
+        "status": "SOURCE_ONLY_PROVIDER_NOT_ACTIVATED",
+        "shared_classifier_revision": "7d1badf502a92fe751d6e3a1a057ef4d9ca0c4f4",
+        "shared_classifier_blob": "16b4354eb8b7d3623c7c6e807d3bcdb5addfcbb7",
+        "shared_classifier_sha256": "f29b6bd950b4637116fd5b09e144b03be273e93d2e98573fd8d3d9ce58a6cdae",
+        "existing_state_store_and_lock": true,
+        "production_provider_configured": false,
+        "production_mutation_enabled": false
+      }
     }
   },
   "deployment_identity": {
