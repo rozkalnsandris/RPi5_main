@@ -949,7 +949,7 @@ class AdmissionTests(unittest.TestCase):
         self.repo = Path(temp.name)
         self.git('init', '-q', '-b', 'main')
         self.git('config', 'user.name', 'Synthetic')
-        self.git('config', 'user.email', 'synthetic@example.invalid')
+        self.git('config', 'user.email', 'synthetic@example.com')
         self.git('config', 'commit.gpgsign', 'false')
         base = self.commit('app.py', 'old')
         head = self.commit('app.py', 'new')
