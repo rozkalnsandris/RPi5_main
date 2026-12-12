@@ -1322,6 +1322,11 @@ class PrivateSourceHistoryTests(unittest.TestCase):
                 self.assertEqual(kwargs["env"]["GIT_CONFIG_VALUE_0"], "false")
                 self.assertEqual(kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
                 self.assertEqual(kwargs["env"]["GIT_CONFIG_KEY_1"], "http.https://github.com/.extraHeader")
+                import base64
+                name, scheme, value = kwargs["env"]["GIT_CONFIG_VALUE_1"].split(" ")
+                self.assertEqual((name, scheme), ("Authorization:", "Basic"))
+                self.assertEqual(base64.b64decode(value, validate=True).decode("ascii"),
+                                 "x-access-token:" + self.token_value)
                 self.assertEqual(kwargs["env"]["GIT_CONFIG_VALUE_2"], "")
                 # Substitute only the transport in this offline synthetic test.
                 argv = [str(self.repo) if arg.startswith("https://github.com/") else arg for arg in argv]

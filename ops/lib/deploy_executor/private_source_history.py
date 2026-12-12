@@ -129,7 +129,7 @@ class PrivateSourceInstallationTokenProvider(P9SourceInstallationTokenProvider):
             basic = base64.b64encode(("x-access-token:" + token.value).encode("ascii")).decode("ascii")
             fetch_env = dict(env, GIT_CONFIG_COUNT="3", GIT_CONFIG_KEY_0="http.followRedirects",
                              GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="http.https://github.com/.extraHeader",
-                             GIT_CONFIG_VALUE_1="Authorization: Basic " + basic,
+                             GIT_CONFIG_VALUE_1="{}: {} {}".format("Authorization", "Basic", basic),
                              GIT_CONFIG_KEY_2="credential.helper", GIT_CONFIG_VALUE_2="")
             _git(repo, ["fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
                         "--no-auto-maintenance", "--", f"https://github.com/{self.repository}.git",
