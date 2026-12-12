@@ -39,6 +39,18 @@ GITLEAKS_CONFIG=".gitleaks.toml"
   exit 1
 }
 
+# Fail explicitly on malformed policy before interpreting scanner exit codes.
+python3 - "$GITLEAKS_CONFIG" <<'PY'
+import sys
+import tomllib
+
+try:
+    with open(sys.argv[1], "rb") as policy:
+        tomllib.load(policy)
+except (OSError, ValueError):
+    raise SystemExit("Gitleaks CI: FAIL: policy TOML is invalid") from None
+PY
+
 # v8.18.4 remains the known-good control: the upstream v8.30.1 regression
 # report demonstrates this release detects the same canonical GitHub PAT shape
 # that v8.30.1 missed. Pull the official multi-arch GHCR image by immutable
