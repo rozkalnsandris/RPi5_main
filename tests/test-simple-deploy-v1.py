@@ -3,10 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import os
 import json
 from pathlib import Path
 import sys
+import socket
 import tempfile
+import threading
+from unittest import mock
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -375,6 +379,124 @@ class ReconcileTests(unittest.TestCase):
         status = json.loads((self.fx.state_root / "status/weather-canary.json").read_text())
         self.assertEqual(status["result"], "PRE_MUTATION_FAILURE")
         self.assertFalse(status["blocked"])
+
+    def private_payload(self):
+        payload = registry_payload(sha256(self.fx.compose))
+        target = payload["targets"][0]
+        target["registry_pull_profile"] = "private-read-only"
+        target["private_candidate"] = {
+            "digest": DIGEST_A, "source_sha": SOURCE_SHA,
+            "credential_expires_at": "2099-01-01T00:00:00Z",
+        }
+        return payload
+
+    def test_private_candidate_only_remote_metadata_never_compose(self):
+        class PrivateRunner(FakeRunner):
+            def run(self, argv, *, timeout_seconds):
+                if argv[-1] == "{{json .Manifest}}":
+                    self.calls.append(tuple(argv))
+                    return sd.CommandResult(0, json.dumps({"digest": DIGEST_A}), "")
+                return super().run(argv, timeout_seconds=timeout_seconds)
+        private = PrivateRunner()
+        public = FakeRunner()
+        deployer = self.fx.deployer(runner=public, payload=self.private_payload())
+        deployer.private_runner_factory = lambda target: private
+        result = deployer.reconcile("weather-canary")
+        self.assertEqual(result.result, "PRIVATE_CANDIDATE_VERIFIED")
+        self.assertFalse(result.mutation_started)
+        self.assertEqual(public.calls, [])
+        self.assertEqual(len(private.calls), 2)
+        self.assertTrue(all(call[4].endswith("@" + DIGEST_A) for call in private.calls))
+        self.assertFalse((self.fx.state_root / "receipts/weather-canary.json").exists())
+        self.assertFalse((self.fx.state_root / "overrides/weather-canary.yml").exists())
+
+    def test_private_denied_and_wrong_digest_never_fallback(self):
+        for result in (sd.CommandResult(1, "", "synthetic denial"),
+                       sd.CommandResult(0, json.dumps({"digest": DIGEST_B}), "")):
+            with self.subTest(result=result.returncode):
+                private = mock.Mock()
+                private.run.return_value = result
+                public = FakeRunner()
+                deployer = self.fx.deployer(runner=public, payload=self.private_payload())
+                deployer.private_runner_factory = lambda target: private
+                with self.assertRaises(sd.SimpleDeployError) as caught:
+                    deployer.reconcile("weather-canary")
+                self.assertFalse(caught.exception.mutation_started)
+                self.assertEqual(private.run.call_count, 1)
+                self.assertEqual(public.calls, [])
+
+    def test_private_expired_profile_stops_before_factory(self):
+        payload = self.private_payload()
+        payload["targets"][0]["private_candidate"]["credential_expires_at"] = "2000-01-01T00:00:00Z"
+        deployer = self.fx.deployer(payload=payload)
+        factory = mock.Mock()
+        deployer.private_runner_factory = factory
+        with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_AUTH_INVALID"):
+            deployer.reconcile("weather-canary")
+        factory.assert_not_called()
+
+    def test_private_config_is_target_bound_and_rejects_helpers(self):
+        target = self.fx.write_registry(self.private_payload()).get("weather-canary")
+        root = self.fx.root / "registry-auth"
+        root.mkdir(mode=0o750)
+        root.chmod(0o750)
+        directory = root / target.target_alias
+        directory.mkdir(mode=0o750)
+        directory.chmod(0o750)
+        config = directory / "config.json"
+        config.write_text(json.dumps({"auths": {"ghcr.io": {"auth": "SYNTHETIC_ONLY"}}}))
+        config.chmod(0o640)
+        self.assertEqual(sd._private_profile_config(root, target, uid=os.geteuid(), gid=os.getegid()), directory)
+        for data in ({"auths": {}}, {"auths": {"ghcr.io": {"auth": "SYNTHETIC_ONLY"}}, "credsStore": "other"},
+                     {"auths": {"other.invalid": {"auth": "SYNTHETIC_ONLY"}}}):
+            config.write_text(json.dumps(data))
+            with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_AUTH_INVALID"):
+                sd._private_profile_config(root, target, uid=os.geteuid(), gid=os.getegid())
+        config.chmod(0o644)
+        with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_AUTH_INVALID"):
+            sd._private_profile_config(root, target, uid=os.geteuid(), gid=os.getegid())
+
+    def test_private_runner_cannot_pull_or_run_container(self):
+        runner = sd.SubprocessCommandRunner(state_root=self.fx.root, private_config=self.fx.root / "not-read")
+        with mock.patch.object(sd.subprocess, "run") as process:
+            with self.assertRaisesRegex(sd.SimpleDeployError, "PRIVATE_COMMAND_INVALID"):
+                runner.run(["docker", "pull", "example"], timeout_seconds=10)
+            process.assert_not_called()
+
+    def test_unix_health_requires_private_and_fixed_path(self):
+        payload = self.private_payload()
+        health = payload["targets"][0]["health"]
+        health.update(unix_socket="/var/lib/example-service/origin/service.sock",
+                      liveness_url="http://localhost/health", readiness_url="http://localhost/ready")
+        target = self.fx.write_registry(payload).get("weather-canary")
+        self.assertEqual(target.health.unix_socket, health["unix_socket"])
+        health["liveness_url"] = "http://example.invalid/health"
+        with self.assertRaises(sd.SimpleDeployError):
+            self.fx.write_registry(payload)
+        health["liveness_url"] = "http://localhost/health"
+        health["unix_socket"] = "/var/lib/../example/service.sock"
+        with self.assertRaises(sd.SimpleDeployError):
+            self.fx.write_registry(payload)
+
+    def test_unix_health_uses_actual_synthetic_socket_and_no_redirect(self):
+        path = str(self.fx.root / "health.sock")
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            server.bind(path)
+            server.listen(1)
+            server.settimeout(3)
+            received = []
+            def reply():
+                peer, _ = server.accept()
+                with peer:
+                    peer.settimeout(3)
+                    received.append(peer.recv(4096))
+                    peer.sendall(b"HTTP/1.1 302 Found\r\nLocation: http://example.invalid/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            worker = threading.Thread(target=reply, daemon=True)
+            worker.start()
+            self.assertEqual(sd.UnixSocketHttpChecker(path).get("http://localhost/health", timeout_seconds=3), 302)
+            worker.join(3)
+            self.assertFalse(worker.is_alive())
+            self.assertTrue(received[0].startswith(b"GET /health HTTP/1.1"))
 
     def test_compose_hash_drift_fails_before_mutation(self):
         deployer = self.fx.deployer()
