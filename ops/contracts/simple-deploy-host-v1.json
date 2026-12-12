@@ -146,7 +146,7 @@
     ],
     "private_candidate_source": {
       "status": "SOURCE_ONLY_CANARY_NOT_ACTIVATED",
-      "shared_auth_policy_sha": "fc8690324b243f149c2f5b72842058f5de540737",
+      "shared_auth_policy_sha": "b847591f64f54a7219eb27facf51d4b599070ffb",
       "exact_digest_metadata_only": true,
       "private_production_reconciliation_enabled": false,
       "protected_per_target_config": true,
