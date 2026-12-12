@@ -171,6 +171,16 @@
         "unix_socket_health": true,
         "interrupted_mutation_latch": true,
         "production_factory_enabled": false
+      },
+      "source_app_history": {
+        "status": "SOURCE_ONLY_NOT_ACTIVATED",
+        "existing_p9_source_auth_blob": "130fc36a22bb4ace500b022c3defcccbf0893012",
+        "reviewed_target_repository_id_binding": true,
+        "selected_repository_read_permissions_only": true,
+        "bare_exact_main_history": true,
+        "production_provider_configured": false,
+        "real_private_access_verified": false,
+        "ci_image_provenance_verified": false
       }
     }
   },

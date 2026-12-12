@@ -1174,5 +1174,189 @@ class AdmissionTests(unittest.TestCase):
         self.target.private_candidate.source_sha = self.base.source_sha
         self.assertEqual(self.decision(), rc.NO_DEPLOY)
 
+
+# Reuse the pinned source App with a reviewed synthetic private repository.
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
+from ops.lib.deploy_executor import private_source_history as ph
+from ops.lib.deploy_executor import p9_source_auth as pa
+from ops.lib.deploy_executor.github_app_auth import RawResponse
+from ops.lib.deploy_executor.transport import InstallationToken
+
+
+class PrivateSourceHistoryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.key = self.root / "synthetic.pem"
+        self.key.write_bytes(b"x" * 512)
+        self.key.chmod(0o600)
+        self.repo = self.root / "source"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Synthetic")
+        self.git("config", "user.email", "synthetic@example.com")
+        self.git("config", "commit.gpgsign", "false")
+        self.base = self.commit("first")
+        self.head = self.commit("second")
+        self.binding = ph.ReviewedPrivateSource("test-target", pa.OWNER_LOGIN + "/example-private-source", 42)
+        self.metadata = NS(source_sha=self.head, digest=DIGEST_A, shared_workflow_sha=SHARED_SHA)
+        self.target = NS(target_alias=self.binding.target_alias, consumer_repository=self.binding.repository,
+                         registry_pull_profile="private-read-only", shared_workflow_sha=SHARED_SHA,
+                         private_candidate=NS(source_sha=self.head, digest=DIGEST_A))
+        self.now = datetime.now(timezone.utc).replace(microsecond=0)
+        self.calls = []
+        self.mint = None
+        self.install_status = 200
+        self.token_overrides = {}
+        self.repo_overrides = {}
+        self.token_value = "synthetic-" + "x" * 40
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args],
+                                       stderr=subprocess.DEVNULL).decode().strip()
+
+    def commit(self, value):
+        (self.repo / "app.py").write_text(value)
+        self.git("add", "app.py")
+        self.git("commit", "-qm", "synthetic")
+        return self.git("rev-parse", "HEAD")
+
+    def request(self, method, path, headers, body):
+        self.calls.append((method, path))
+        date = {"date": format_datetime(self.now, usegmt=True)}
+        permissions = {"actions": "read", "contents": "read", "metadata": "read"}
+        if method == "GET" and path == "/repos/" + self.binding.repository + "/installation":
+            return RawResponse(self.install_status, date, dict(
+                id=pa.SOURCE_INSTALLATION_ID, app_id=pa.SOURCE_APP_ID, target_id=pa.OWNER_ID,
+                target_type=pa.OWNER_TYPE, repository_selection="selected", permissions=permissions,
+                account=dict(id=pa.OWNER_ID, login=pa.OWNER_LOGIN, type=pa.OWNER_TYPE)))
+        if method == "POST" and path == f"/app/installations/{pa.SOURCE_INSTALLATION_ID}/access_tokens":
+            self.mint = json.loads(body)
+            payload = dict(token=self.token_value, expires_at=(self.now + timedelta(hours=1)).isoformat(),
+                           repository_selection="selected", permissions=permissions,
+                           repositories=[dict(id=self.binding.repository_id, full_name=self.binding.repository)])
+            payload.update(self.token_overrides)
+            return RawResponse(201, date, payload)
+        if method == "GET" and path == "/repos/" + self.binding.repository:
+            payload = dict(id=self.binding.repository_id, full_name=self.binding.repository,
+                           private=True, visibility="private", default_branch="main")
+            payload.update(self.repo_overrides)
+            return RawResponse(200, date, payload)
+        raise AssertionError("unexpected synthetic source request")
+
+    def provider(self, target=None, binding=None):
+        return ph.PrivateSourceInstallationTokenProvider(
+            target=self.target if target is None else target,
+            binding=self.binding if binding is None else binding, private_key=self.key,
+            requester=self.request, signer=lambda payload, key: b"synthetic-signature")
+
+    def test_p9_mint_is_narrow_and_legacy_allowlist_unchanged(self):
+        provider = self.provider()
+        self.assertIs(provider.get_installation_token(), provider.get_installation_token())
+        self.assertEqual(self.mint, {"repository_ids": [42], "permissions": {"actions": "read", "contents": "read"}})
+        self.assertEqual(self.calls, [
+            ("GET", "/repos/" + self.binding.repository + "/installation"),
+            ("POST", f"/app/installations/{pa.SOURCE_INSTALLATION_ID}/access_tokens")])
+        self.assertNotIn(self.binding.repository, pa.SOURCE_REPOSITORIES)
+        with self.assertRaises(pa.P9SourceAuthError):
+            pa.P9SourceInstallationTokenProvider(repository=self.binding.repository, private_key=self.key)
+
+    def test_binding_and_public_target_rejected(self):
+        for changes in ({"target_alias": "other"}, {"consumer_repository": pa.OWNER_LOGIN + "/other"},
+                        {"registry_pull_profile": "public-anonymous-pull"}):
+            with self.subTest(changes=changes):
+                with self.assertRaises(pa.P9SourceAuthError):
+                    self.provider(target=NS(**(vars(self.target) | changes)))
+        with self.assertRaises(pa.P9SourceAuthError):
+            self.provider(binding=ph.ReviewedPrivateSource(self.binding.target_alias, self.binding.repository, 0))
+        self.assertEqual(self.calls, [])
+
+    def test_denied_installation_and_expired_token_fail_closed(self):
+        self.install_status = 404
+        with self.assertRaises(pa.P9SourceTokenStageError):
+            self.provider().get_installation_token()
+        self.assertIsNone(self.mint)
+        provider = self.provider()
+        provider._cached_token = InstallationToken(self.token_value, expires_at=self.now + timedelta(seconds=30))
+        with self.assertRaisesRegex(pa.P9SourceAuthError, "insufficient lifetime"):
+            provider.get_installation_token()
+
+    def test_mismatched_or_broader_token_scope_denied(self):
+        for overrides in (
+            {"permissions": {"contents": "write", "actions": "read"}},
+            {"repositories": [{"id": 43, "full_name": self.binding.repository}]},
+            {"repositories": [{"id": 42, "full_name": self.binding.repository}, None]},
+        ):
+            with self.subTest(overrides=overrides):
+                self.token_overrides = overrides
+                with self.assertRaises(pa.P9SourceTokenStageError):
+                    self.provider().get_installation_token()
+
+    def test_repository_identity_and_candidate_are_required_before_fetch(self):
+        for changes in ({"private": False}, {"visibility": "public"}, {"id": 43}, {"default_branch": "other"}):
+            self.repo_overrides = changes
+            with self.subTest(changes=changes), mock.patch.object(ph.subprocess, "run") as run:
+                with self.assertRaisesRegex(pa.P9SourceAuthError, "identity not verified"):
+                    with self.provider().history(self.target, self.metadata):
+                        self.fail("unexpected history")
+                run.assert_not_called()
+        self.metadata.source_sha = self.base
+        with mock.patch.object(ph.subprocess, "run") as run:
+            with self.assertRaisesRegex(pa.P9SourceAuthError, "candidate mismatch"):
+                with self.provider().history(self.target, self.metadata):
+                    self.fail("unexpected history")
+            run.assert_not_called()
+
+    def offline_fetch(self):
+        real_run = subprocess.run
+        def run(argv, **kwargs):
+            if "fetch" in argv:
+                self.assertIn("https://github.com/" + self.binding.repository + ".git", argv)
+                self.assertIn("refs/heads/main:refs/heads/main", argv)
+                self.assertIn("--no-recurse-submodules", argv)
+                self.assertNotIn("--depth", argv)
+                self.assertNotIn(self.token_value, " ".join(argv))
+                self.assertEqual(kwargs["env"]["GIT_ALLOW_PROTOCOL"], "https")
+                self.assertEqual(kwargs["env"]["GIT_CONFIG_VALUE_0"], "false")
+                self.assertEqual(kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
+                self.assertEqual(kwargs["env"]["GIT_CONFIG_KEY_1"], "http.https://github.com/.extraHeader")
+                self.assertEqual(kwargs["env"]["GIT_CONFIG_VALUE_2"], "")
+                # Substitute only the transport in this offline synthetic test.
+                argv = [str(self.repo) if arg.startswith("https://github.com/") else arg for arg in argv]
+                kwargs["env"] = {k: v for k, v in kwargs["env"].items()
+                                 if not k.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
+                                 and k != "GIT_CONFIG_COUNT"}
+                kwargs["env"]["GIT_ALLOW_PROTOCOL"] = "file"
+            return real_run(argv, **kwargs)
+        return mock.patch.object(ph.subprocess, "run", side_effect=run)
+
+    def test_exact_bare_history_works_with_shared_classifier(self):
+        with self.offline_fetch():
+            with self.provider().history(self.target, self.metadata) as repo:
+                self.assertTrue(repo.is_dir())
+                config = (repo / "config").read_text().lower()
+                self.assertIn("bare = true", config)
+                self.assertNotIn("extraheader", config)
+                self.assertNotIn(self.token_value, config)
+                self.assertFalse((repo / "FETCH_HEAD").exists())
+                baseline = rc.Identity(self.binding.repository, self.binding.target_alias, self.base, DIGEST_B)
+                candidate = rc.Identity(self.binding.repository, self.binding.target_alias, self.head, DIGEST_A)
+                policy = rc.ReviewedPolicy(self.binding.repository, self.binding.target_alias, ("app.py",), ())
+                result = rc.classify(repo, receipt=rc.DeployedReceipt(baseline, "SUCCEEDED"),
+                                     expected_baseline=baseline, candidate=candidate, expected_candidate=candidate,
+                                     policy=policy, expected_policy_digest=policy.digest())
+                self.assertEqual(result.classification, rc.AUTO_DEPLOY_SAFE)
+            self.assertFalse(repo.exists())
+
+    def test_stale_candidate_main_fails_closed(self):
+        self.metadata.source_sha = self.base
+        self.target.private_candidate.source_sha = self.base
+        with self.offline_fetch():
+            with self.assertRaisesRegex(pa.P9SourceAuthError, "main identity or history mismatch"):
+                with self.provider().history(self.target, self.metadata):
+                    self.fail("stale main accepted")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
