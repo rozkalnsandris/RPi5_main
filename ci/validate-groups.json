@@ -1239,6 +1239,10 @@
         "./tests/test-jobscanner-nightly-backup.py"
       ],
       [
+        "python3",
+        "./tests/test-kids-nightly-backup.py"
+      ],
+      [
         "bash",
         "./tests/test-tmp-headroom-monitor.sh"
       ],

@@ -1,0 +1,154 @@
+# Kids: only the active public-review SQLite DB, never configuration or history.
+readonly KIDS_DB=__PRIVATE_DB_PATH__
+readonly KIDS_UID=__KIDS_UID__
+readonly KIDS_GID=__KIDS_GID__
+# Root owns staging; the reader drops privileges before following source paths.
+kids_snapshot() {
+    local dst="$PAYLOAD/backup-metadata/kids-channel-review.sqlite3"
+    mkdir -p -- "$(dirname "$dst")"
+    (
+        set -o noclobber
+        env -i PATH=/usr/bin:/bin /usr/bin/timeout --kill-after=5s 90s /usr/bin/python3 -I -B - "$KIDS_DB" "$KIDS_UID" "$KIDS_GID" <<'KIDS_PY' > "$dst"
+import os
+import sqlite3
+import stat
+import sys
+import time
+from contextlib import closing
+from pathlib import Path
+
+MAX_BYTES = 16 * 1024 * 1024
+_SCHEMA = """
+        CREATE TABLE rules (
+            channel TEXT PRIMARY KEY NOT NULL,
+            decision TEXT NOT NULL CHECK(decision IN ('allow','block'))
+        );
+        CREATE TABLE channel_review (
+            url TEXT PRIMARY KEY NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('pending','manual_confirmed'))
+        );
+        CREATE TABLE audit (
+            id INTEGER PRIMARY KEY,
+            channel TEXT NOT NULL,
+            before_decision TEXT NOT NULL,
+            after_decision TEXT NOT NULL
+        );
+        CREATE TABLE state (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+            revision INTEGER NOT NULL CHECK(revision>=0)
+        );
+        INSERT INTO state VALUES(1,0);
+        """
+_PROFILE_SCHEMA = """
+        CREATE TABLE profile_confirmation (
+            url TEXT NOT NULL REFERENCES channel_review(url) ON DELETE CASCADE,
+            profile INTEGER NOT NULL CHECK(typeof(profile)='integer' AND profile IN (1,2)),
+            confirmed_at INTEGER NOT NULL CHECK(typeof(confirmed_at)='integer'
+                AND confirmed_at BETWEEN 0 AND 253402214399),
+            PRIMARY KEY(url,profile)
+        );
+        """
+
+
+def check_path(path, uid, gid):
+    if not path.is_absolute() or path.resolve(strict=True) != path:
+        raise ValueError("unsafe source path")
+    parent = path.parent.lstat()
+    if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != uid
+            or parent.st_gid != gid or stat.S_IMODE(parent.st_mode) != 0o700):
+        raise ValueError("unsafe source directory")
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        try:
+            info = Path(str(path) + suffix).lstat()
+        except FileNotFoundError:
+            if not suffix:
+                raise
+            continue
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != uid
+                or info.st_gid != gid or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise ValueError("unsafe SQLite metadata")
+        if info.st_size > MAX_BYTES:
+            raise ValueError("source file too large")
+
+
+def validate(db):
+    db.execute("PRAGMA trusted_schema=OFF")
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if (version not in (1, 2)
+            or db.execute("PRAGMA application_id").fetchone() != (1263092820,)):
+        raise ValueError("unsupported Kids database")
+    query = "SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name"
+    with closing(sqlite3.connect(":memory:")) as reference:
+        reference.executescript(_SCHEMA + (_PROFILE_SCHEMA if version == 2 else ""))
+        if db.execute(query).fetchall() != reference.execute(query).fetchall():
+            raise ValueError("unsupported Kids schema")
+    state = db.execute("SELECT singleton,revision FROM state").fetchall()
+    if (len(state) != 1 or state[0][0] != 1
+            or type(state[0][1]) is not int or state[0][1] < 0):
+        raise ValueError("invalid revision")
+    if (db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
+            or db.execute("PRAGMA foreign_key_check").fetchall()):
+        raise ValueError("integrity failure")
+
+
+def snapshot(path, uid, gid):
+    check_path(path, uid, gid)
+    deadline = time.monotonic() + 60
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=5)) as source:
+        source.execute("PRAGMA query_only=ON")
+        source.execute("PRAGMA trusted_schema=OFF")
+        source.execute("BEGIN")
+        page_size = source.execute("PRAGMA page_size").fetchone()[0]
+        if source.execute("PRAGMA page_count").fetchone()[0] * page_size > MAX_BYTES:
+            raise ValueError("snapshot too large")
+
+        def progress(status, remaining, total):
+            if time.monotonic() > deadline or total * page_size > MAX_BYTES:
+                raise ValueError("snapshot bound exceeded")
+
+        with closing(sqlite3.connect(":memory:")) as target:
+            target.execute("PRAGMA temp_store=MEMORY")
+            source.backup(target, pages=256, progress=progress, sleep=0.05)
+            validate(target)
+            data = target.serialize()
+            if data[18:20] == b"\x02\x02":
+                target.execute("VACUUM")
+                data = target.serialize()
+            if not 0 < len(data) <= MAX_BYTES or data[18:20] != b"\x01\x01":
+                raise ValueError("invalid standalone snapshot")
+    with closing(sqlite3.connect(":memory:")) as restored:
+        restored.deserialize(data)
+        validate(restored)
+    check_path(path, uid, gid)
+    return data
+
+
+if __name__ == "__main__":
+    try:
+        if os.geteuid() != 0:
+            raise ValueError("root launcher required")
+        uid, gid = int(sys.argv[2]), int(sys.argv[3])
+        if not (0 < uid < 2**31 and 0 < gid < 2**31):
+            raise ValueError("non-root identity required")
+        os.setgroups([])
+        os.setgid(gid)
+        os.setuid(uid)
+        if (os.getresuid() != (uid, uid, uid)
+                or os.getresgid() != (gid, gid, gid) or os.getgroups()):
+            raise ValueError("privilege drop failed")
+        data = snapshot(Path(sys.argv[1]), uid, gid)
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+    except Exception:
+        print("Kids SQLite snapshot failed", file=sys.stderr)
+        raise SystemExit(1)
+KIDS_PY
+    )
+    [[ -s "$dst" ]]
+    chmod 600 "$dst"
+    log "Kids SQLite snapshot OK"
+}
+
+kids_snapshot
+
