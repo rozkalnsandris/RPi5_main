@@ -147,9 +147,15 @@ class HermesSimpleDeployCompatibilityTests(unittest.TestCase):
             },
         )
         # #690/#692 must not widen the generic reconciler CLI/runtime authority surface.
-        for marker in ("--project-directory", "--env-file", "--no-deps"):
+        for marker in ("--project-directory", "--env-file"):
             with self.subTest(marker=marker):
                 self.assertNotIn(marker, self.executor)
+        # Fixed private-only flags are host-owned, not caller-selectable.
+        hermes = next(t for t in self.targets["targets"] if t["target_alias"] == "hermes-deals")
+        self.assertEqual(hermes["registry_pull_profile"], "public-anonymous-pull")
+        self.assertIn('private = target.registry_pull_profile == "private-read-only"', self.executor)
+        self.assertIn('*(["--no-deps", "--no-build", "--pull", "never"] if private else [])', self.executor)
+        self.assertEqual(self.executor.count('"--no-deps"'), 1)
 
     def test_hermes_target_registration_is_static_and_not_live(self) -> None:
         aliases = [target["target_alias"] for target in self.targets["targets"]]
