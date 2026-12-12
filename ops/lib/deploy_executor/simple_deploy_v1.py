@@ -6,10 +6,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import re
+import socket
 import stat
 import subprocess
 import tempfile
@@ -31,6 +33,7 @@ PRODUCTION_REGISTRY_PATH = Path("/etc/rozkalns-simple-deployer/targets.json")
 PRODUCTION_IDENTITY_PATH = Path("/etc/rozkalns-simple-deployer/identity.json")
 PRODUCTION_COMPOSE_ROOT = Path("/etc/rozkalns-simple-deployer/compose")
 PRODUCTION_STATE_ROOT = Path("/var/lib/rozkalns-simple-deployer")
+PRIVATE_REGISTRY_AUTH_ROOT = Path("/etc/rozkalns-simple-deployer/registry-auth")
 
 POINTER_TIMEOUT_SECONDS = 30
 IMAGE_METADATA_TIMEOUT_SECONDS = 30
@@ -179,6 +182,23 @@ def _validate_loopback_url(value: Any, where: str) -> str:
     return text
 
 
+def _validate_unix_health_url(value: Any, where: str) -> str:
+    text = _required_string(value, where, max_len=512)
+    # This URL supplies only an HTTP path; no TCP connection or redirect is used.
+    if re.fullmatch(r"http://localhost/[A-Za-z0-9._~/-]*", text) is None:
+        _fail("REGISTRY_POLICY", "Unix health URL must be a fixed localhost path")
+    return text
+
+
+def _private_expiry(value: str) -> datetime:
+    try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value) is None:
+            raise ValueError()
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        _fail("PRIVATE_AUTH_INVALID", "credential expiry must be a finite UTC timestamp")
+
+
 def _expected_image(repository: str) -> str:
     owner, name = repository.split("/", 1)
     return f"ghcr.io/{owner.lower()}/{name.lower()}"
@@ -197,6 +217,14 @@ class HealthSpec:
     liveness_url: str
     readiness_state: str
     readiness_url: str | None
+    unix_socket: str | None = None
+
+
+@dataclass(frozen=True)
+class PrivateCandidateSpec:
+    digest: str
+    source_sha: str
+    credential_expires_at: str
 
 
 @dataclass(frozen=True)
@@ -214,6 +242,7 @@ class TargetSpec:
     registry_pull_profile: str
     forbidden_operations: tuple[str, ...]
     origin_counting: Mapping[str, Any] | None = None
+    private_candidate: PrivateCandidateSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -334,7 +363,7 @@ def _parse_target(value: Any, index: int) -> TargetSpec:
     where = f"targets[{index}]"
     if type(value) is not dict:
         _fail("REGISTRY_SCHEMA", f"{where} must be an object")
-    keys = TARGET_KEYS | {"origin_counting"} if "origin_counting" in value else TARGET_KEYS
+    keys = TARGET_KEYS | ({"origin_counting", "private_candidate"} & value.keys())
     _exact_keys(value, keys, where)
 
     alias = _required_string(value["target_alias"], f"{where}.target_alias", max_len=64, pattern=IDENTIFIER_RE)
@@ -366,14 +395,23 @@ def _parse_target(value: Any, index: int) -> TargetSpec:
     health = value["health"]
     if type(health) is not dict:
         _fail("REGISTRY_SCHEMA", f"{where}.health must be an object")
-    _exact_keys(health, HEALTH_KEYS, f"{where}.health")
-    liveness_url = _validate_loopback_url(health["liveness_url"], f"{where}.health.liveness_url")
+    _exact_keys(health, HEALTH_KEYS | ({"unix_socket"} & health.keys()), f"{where}.health")
+    socket_path = health.get("unix_socket")
+    if "unix_socket" in health:
+        if value["registry_pull_profile"] != "private-read-only":
+            _fail("REGISTRY_POLICY", "Unix socket health requires private target profile")
+        if type(socket_path) is not str or re.fullmatch(
+                r"/(?:var/lib|run)/(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)+[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]sock", socket_path
+        ) is None or len(socket_path.encode("ascii")) > 100:
+            _fail("REGISTRY_POLICY", "Unix socket path must be a fixed local socket")
+    validate_health_url = _validate_unix_health_url if socket_path else _validate_loopback_url
+    liveness_url = validate_health_url(health["liveness_url"], f"{where}.health.liveness_url")
     readiness_state = _required_string(health["readiness_state"], f"{where}.health.readiness_state", max_len=32)
     if readiness_state not in READINESS_STATES:
         _fail("REGISTRY_POLICY", f"{where}.health.readiness_state is unsupported")
     raw_readiness_url = health["readiness_url"]
     if readiness_state == "required":
-        readiness_url = _validate_loopback_url(raw_readiness_url, f"{where}.health.readiness_url")
+        readiness_url = validate_health_url(raw_readiness_url, f"{where}.health.readiness_url")
     else:
         if raw_readiness_url is not None:
             _fail("REGISTRY_POLICY", f"{where}.health.readiness_url must be null when not-applicable")
@@ -407,6 +445,18 @@ def _parse_target(value: Any, index: int) -> TargetSpec:
     if pull_profile not in PULL_PROFILES:
         _fail("REGISTRY_POLICY", f"{where}.registry_pull_profile is unsupported")
 
+    candidate = None
+    if "private_candidate" in value:
+        raw = value["private_candidate"]
+        if pull_profile != "private-read-only" or "origin_counting" in value or type(raw) is not dict:
+            _fail("REGISTRY_POLICY", "private candidate requires exclusive private pull profile")
+        _exact_keys(raw, frozenset({"digest", "source_sha", "credential_expires_at"}), "private_candidate")
+        digest = _required_string(raw["digest"], "private_candidate.digest", max_len=71, pattern=DIGEST_RE)
+        source = _required_string(raw["source_sha"], "private_candidate.source_sha", max_len=40, pattern=SHA1_RE)
+        expires = _required_string(raw["credential_expires_at"], "private_candidate.credential_expires_at", max_len=20)
+        _private_expiry(expires)
+        candidate = PrivateCandidateSpec(digest, source, expires)
+
     forbidden = value["forbidden_operations"]
     if type(forbidden) is not list or tuple(forbidden) != FORBIDDEN_OPERATIONS:
         _fail("REGISTRY_POLICY", f"{where}.forbidden_operations must equal the fixed SIMPLE-DEPLOY exclusion list")
@@ -431,13 +481,14 @@ def _parse_target(value: Any, index: int) -> TargetSpec:
         architecture=ARCHITECTURE,
         shared_workflow_sha=shared_sha,
         compose=ComposeSpec(project, compose_file, file_sha256, service),
-        health=HealthSpec(liveness_url, readiness_state, readiness_url),
+        health=HealthSpec(liveness_url, readiness_state, readiness_url, socket_path),
         wait_timeout_seconds=wait_timeout,
         receipt_name=receipt_name,
         persistent_volumes=tuple(parsed_volumes),
         registry_pull_profile=pull_profile,
         forbidden_operations=FORBIDDEN_OPERATIONS,
         origin_counting=origin,
+        private_candidate=candidate,
     )
 
 
@@ -497,10 +548,12 @@ class HttpChecker(Protocol):
 
 
 class SubprocessCommandRunner:
-    def __init__(self, *, state_root: Path):
+    def __init__(self, *, state_root: Path, private_config: Path | None = None):
         self.state_root = state_root
-        self.docker_config = state_root / "docker-anonymous"
-        self.docker_config.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.private_config = private_config
+        self.docker_config = private_config if private_config is not None else state_root / "docker-anonymous"
+        if private_config is None:
+            self.docker_config.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def run(self, argv: Sequence[str], *, timeout_seconds: int) -> CommandResult:
         if not argv or any(type(item) is not str or not item for item in argv):
@@ -512,6 +565,21 @@ class SubprocessCommandRunner:
             "HOME": str(self.state_root),
             "DOCKER_CONFIG": str(self.docker_config),
         }
+        if self.private_config is not None:
+            # The canary runner is remote metadata only, never Docker pull/up.
+            if (len(argv) != 7 or list(argv[:4]) != ["docker", "buildx", "imagetools", "inspect"]
+                    or not re.fullmatch(r"ghcr[.]io/[a-z0-9_.-]+/[a-z0-9_.-]+@sha256:[0-9a-f]{64}", argv[4])
+                    or argv[5] != "--format" or argv[6] not in ("{{json .Manifest}}", "{{json .Image}}")):
+                _fail("PRIVATE_COMMAND_INVALID", "private canary permits exact-digest metadata only")
+            # No shared Buildx state or alternate HOME credential configuration.
+            with tempfile.TemporaryDirectory(prefix="private-inspect-", dir=self.state_root) as isolated:
+                env["HOME"] = isolated
+                env["BUILDX_CONFIG"] = isolated
+                return self._execute(argv, timeout_seconds, env)
+        return self._execute(argv, timeout_seconds, env)
+
+    @staticmethod
+    def _execute(argv: Sequence[str], timeout_seconds: int, env: Mapping[str, str]) -> CommandResult:
         try:
             completed = subprocess.run(
                 list(argv),
@@ -538,6 +606,75 @@ class SubprocessCommandRunner:
                 "COMMAND_FAILED", "command output invalid", failure_class="OUTPUT_DECODE_FAILURE"
             ) from None
         return CommandResult(completed.returncode, completed.stdout, completed.stderr)
+
+
+def _private_profile_config(root: Path, target: TargetSpec, *, uid: int = 0, gid: int | None = None) -> Path:
+    """Check only the installed, target-bound credential profile; never emit values."""
+    candidate = target.private_candidate
+    if candidate is None or target.registry_pull_profile != "private-read-only":
+        _fail("PRIVATE_AUTH_NOT_ACTIVATED", "private candidate profile is not installed")
+    if _private_expiry(candidate.credential_expires_at) <= datetime.now(timezone.utc):
+        _fail("PRIVATE_AUTH_INVALID", "reviewed credential expiry has passed")
+    group = os.getegid() if gid is None else gid
+    directory = root / target.target_alias
+    try:
+        for path in (root, directory):
+            info = path.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid != uid or info.st_gid != group
+                    or stat.S_IMODE(info.st_mode) != 0o750):
+                _fail("PRIVATE_AUTH_INVALID", "protected credential directory metadata mismatch")
+        if {item.name for item in directory.iterdir()} != {"config.json"}:
+            _fail("PRIVATE_AUTH_INVALID", "private credential directory contains unexpected entries")
+        path = directory / "config.json"
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != uid or info.st_gid != group
+                or stat.S_IMODE(info.st_mode) != 0o640 or info.st_nlink != 1
+                or not 1 <= info.st_size <= 16384):
+            _fail("PRIVATE_AUTH_INVALID", "protected credential file metadata mismatch")
+        # No credential helpers, secondary registries, proxy config or anonymous fallback.
+        # The owner provisions and verifies account/package scope outside the executor.
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if (type(raw) is not dict or set(raw) != {"auths"}
+                or type(raw["auths"]) is not dict or set(raw["auths"]) != {"ghcr.io"}):
+            _fail("PRIVATE_AUTH_INVALID", "credential configuration is not isolated to GHCR")
+        auth = raw["auths"]["ghcr.io"]
+        if type(auth) is not dict or set(auth) != {"auth"} or type(auth["auth"]) is not str or not auth["auth"]:
+            _fail("PRIVATE_AUTH_INVALID", "GHCR authentication entry missing")
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        _fail("PRIVATE_AUTH_INVALID", "protected credential configuration unavailable")
+    return directory
+
+
+class UnixSocketHttpChecker:
+    """Fixed local HTTP health request; never uses TCP or follows redirects."""
+
+    def __init__(self, socket_path: str):
+        self.socket_path = socket_path
+
+    def get(self, url: str, *, timeout_seconds: int) -> int:
+        _validate_unix_health_url(url, "health url")
+        connection = http.client.HTTPConnection("localhost", timeout=timeout_seconds)
+        try:
+            path = Path(self.socket_path)
+            for parent in path.parents:
+                if parent.is_symlink():
+                    _fail("HEALTH_FAILED", "socket parent may not be a symlink")
+            if not stat.S_ISSOCK(path.lstat().st_mode):
+                _fail("HEALTH_FAILED", "fixed health socket is unavailable")
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as transport:
+                transport.settimeout(timeout_seconds)
+                transport.connect(self.socket_path)
+                connection.sock = transport
+                connection.request("GET", urlsplit(url).path, headers={"Host": "localhost", "Connection": "close"})
+                response = connection.getresponse()
+                try:
+                    return int(response.status)
+                finally:
+                    response.close()
+        except (OSError, http.client.HTTPException):
+            _fail("HEALTH_FAILED", "Unix socket health request failed")
+        finally:
+            connection.close()
 
 
 class LoopbackHttpChecker:
@@ -842,6 +979,7 @@ class SimpleDeployer:
         http: HttpChecker,
         compose_root: Path,
         require_root_owned_compose: bool = False,
+        private_runner_factory: Any = None,
     ):
         self.registry = registry
         self.identity = identity
@@ -850,6 +988,7 @@ class SimpleDeployer:
         self.http = http
         self.compose_root = compose_root
         self.require_root_owned_compose = require_root_owned_compose
+        self.private_runner_factory = private_runner_factory
 
     def _status_base(self, target: TargetSpec) -> dict[str, Any]:
         return {
@@ -880,6 +1019,38 @@ class SimpleDeployer:
             if path.read_bytes() != expected:
                 _fail("COMPOSE_CONTRACT_INVALID", "origin Compose differs from the bounded renderer")
         return path
+
+    def _verify_private_candidate(self, target: TargetSpec) -> ReconcileResult:
+        candidate = target.private_candidate
+        if candidate is None or self.private_runner_factory is None:
+            _fail("PRIVATE_AUTH_NOT_ACTIVATED", "private candidate requires separately installed profile")
+        self._verify_compose_file(target)
+        if _private_expiry(candidate.credential_expires_at) <= datetime.now(timezone.utc):
+            _fail("PRIVATE_AUTH_INVALID", "reviewed credential expiry has passed")
+        runner = self.private_runner_factory(target)
+        ref = f"{target.image}@{candidate.digest}"
+        prefix = ["docker", "buildx", "imagetools", "inspect", ref, "--format"]
+        manifest = _run_required(runner, [*prefix, "{{json .Manifest}}"],
+                                 timeout_seconds=POINTER_TIMEOUT_SECONDS,
+                                 code="PRIVATE_CANDIDATE_INSPECT_FAILED", mutation_started=False)
+        if _parse_manifest_digest(manifest) != candidate.digest:
+            _fail("PRIVATE_CANDIDATE_MISMATCH", "remote digest differs from reviewed candidate")
+        image = _run_required(runner, [*prefix, "{{json .Image}}"],
+                              timeout_seconds=IMAGE_METADATA_TIMEOUT_SECONDS,
+                              code="PRIVATE_CANDIDATE_INSPECT_FAILED", mutation_started=False)
+        metadata = _parse_image_metadata(image, target, candidate.digest)
+        if metadata.source_sha != candidate.source_sha:
+            _fail("PRIVATE_CANDIDATE_MISMATCH", "remote source differs from reviewed candidate")
+        self.state.write_status(target.target_alias, {
+            **self._status_base(target),
+            "result": "PRIVATE_CANDIDATE_VERIFIED",
+            "mutation_started": False,
+            "blocked": False,
+            "desired_digest": candidate.digest,
+            "consumer_source_sha": candidate.source_sha,
+        })
+        return ReconcileResult("PRIVATE_CANDIDATE_VERIFIED", target.target_alias,
+                               candidate.digest, False, None)
 
     def _resolve_pointer(self, target: TargetSpec) -> str:
         stdout = _run_required(
@@ -979,11 +1150,10 @@ class SimpleDeployer:
         desired_digest: str | None = None
         source_sha: str | None = None
         try:
-            if target.registry_pull_profile != "public-anonymous-pull":
-                _fail(
-                    "PRIVATE_AUTH_NOT_ACTIVATED",
-                    "private-read-only registry auth is a separate reviewed profile and is not active",
-                )
+            if target.registry_pull_profile == "private-read-only":
+                # Canary only. No private production pointer, Compose lifecycle or
+                # standing deployment until full-range release eligibility is integrated.
+                return self._verify_private_candidate(target)
 
             compose_file = self._verify_compose_file(target)
             pointer_before = self._resolve_pointer(target)
@@ -1181,6 +1351,10 @@ def _production_deployer() -> SimpleDeployer:
         http=LoopbackHttpChecker(),
         compose_root=PRODUCTION_COMPOSE_ROOT,
         require_root_owned_compose=True,
+        private_runner_factory=lambda target: SubprocessCommandRunner(
+            state_root=PRODUCTION_STATE_ROOT,
+            private_config=_private_profile_config(PRIVATE_REGISTRY_AUTH_ROOT, target),
+        ),
     )
 
 

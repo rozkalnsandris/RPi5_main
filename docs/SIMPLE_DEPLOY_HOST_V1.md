@@ -133,7 +133,7 @@ A target binds exactly: alias, consumer repository/image, `linux/arm64`, accepte
 
 Unknown fields fail closed. Compose file names cannot contain directories. Health URLs must be explicit `http://127.0.0.1:<port>/<path>` values with no credentials, query or fragment. The image must be exactly the GHCR image derived from the consumer repository.
 
-`public-anonymous-pull` is the active reviewed profile for both source targets. `private-read-only` remains schema-reserved and fails before mutation until a separate reviewed credential/auth contract exists.
+`public-anonymous-pull` remains the active profile for all reviewed source targets. `private-read-only` now has a candidate-only source adapter; ordinary private production reconciliation remains disabled. No private consumer identity is added to this public registry.
 
 ## Mutation and failure semantics
 
@@ -226,3 +226,14 @@ This source change does not execute Docker/Buildx, restart timers, modify
 installed runtime code or resolve the CV production pointer failure. Host
 installation, execution and any actual deploy require fresh exact-source
 evidence and separate owner LIVE authorization.
+
+
+## PRIVATE candidate runtime adapter — source only
+
+Shared policy pin: `rozkalnsandris/ops-workflows@fc8690324b243f149c2f5b72842058f5de540737`, `policy/auto-live-v1.json`. A separately reviewed private target may bind `private_candidate` with exact `digest`, `source_sha`, and finite UTC `credential_expires_at` in the protected installed registry. No consumer-specific private identity belongs in this public repository. Existing private targets without that binding remain inactive. A later owner-authorized canary verifies the exact remote manifest and image source/target/shared-workflow labels using only fixed digest-qualified Buildx metadata requests. It neither resolves the production tag nor pulls a Docker image, changes Compose or creates a deployment success receipt.
+
+The protected, pre-provisioned credential directory is derived from the reviewed alias under `/etc/rozkalns-simple-deployer/registry-auth`. Both directories are root-owned, deployer-group 0750; the sole entry `config.json` is root-owned, deployer-group 0640, regular and not hard-linked. It contains only the GHCR auth entry; no credential helper, additional registry, proxy or alternate config. The owner separately verifies dedicated account package access and exactly read:packages token scope, expiry and rotation; metadata validation does not prove remote permissions. The runtime does not print auth values or use general GitHub API calls. The canary uses isolated HOME/BUILDX_CONFIG and refuses non-metadata commands. Missing, invalid, expired or denied auth stops without anonymous fallback. See https://docs.docker.com/reference/cli/docker/ and https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry.
+
+A private target may describe fixed Unix socket health with `health.unix_socket` and logical `http://localhost/<path>` URLs. The local HTTP checker supports only that socket (no TCP, no redirects) and is tested with a synthetic Unix socket. It is not invoked during the candidate-only metadata check. Real socket access and application-specific health semantics require reviewed target integration; no permissions, ports, authentication or application settings change here.
+
+Standing private reconciliation requires the complete production-baseline-to-target release classifier, reviewed persistence and Compose integration, private promotion support and separate one-time activation. No private production pointer, automatic migration or LIVE installation is authorized by this source.

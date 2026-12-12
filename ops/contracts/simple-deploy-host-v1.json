@@ -143,7 +143,18 @@
         "publish_request_inline_manifest": true,
         "publish_request_media_bytes": false
       }
-    ]
+    ],
+    "private_candidate_source": {
+      "status": "SOURCE_ONLY_CANARY_NOT_ACTIVATED",
+      "shared_auth_policy_sha": "fc8690324b243f149c2f5b72842058f5de540737",
+      "exact_digest_metadata_only": true,
+      "private_production_reconciliation_enabled": false,
+      "protected_per_target_config": true,
+      "anonymous_fallback": false,
+      "unix_socket_health_checker_source": true,
+      "private_consumer_added": false,
+      "requires_separate_activation": true
+    }
   },
   "deployment_identity": {
     "production_tag": "production",
