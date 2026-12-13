@@ -2,7 +2,14 @@
   "schema": "rozkalns.rpi5-main.simple-deploy.weather-data.v1",
   "issue": 682,
   "reconciliation_issue": 684,
-  "status": "INSTALLED_DISABLED_SOURCE_RECONCILIATION_READY",
+  "status": "RETIRED_HISTORICAL_ONLY_NO_INSTALLER",
+  "historical_status": "INSTALLED_DISABLED_SOURCE_RECONCILIATION_READY",
+  "retirement": {
+    "issue": 1615,
+    "historical_only": true,
+    "current_installation_enabled": false,
+    "historical_source_sha": "c8d46a1e724c3dc3dceae8b8efcafb58dc9da02e"
+  },
   "host_repository": "rozkalnsandris/RPi5_main",
   "consumer_repository": "rozkalnsandris/rozkalns_weather",
   "reviewed_bootstrap_consumer_source_sha": "789a79820807829cc9b057d9ffafc56e0e41afe9",

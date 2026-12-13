@@ -196,12 +196,10 @@ class HermesAdoptionTests(unittest.TestCase):
                 self.assertNotIn(forbidden, source)
 
     def test_first_install_remains_separate_and_fail_closed(self) -> None:
-        first_installer = (ROOT / "scripts/install-simple-deploy-v1.py").read_text(encoding="utf-8")
-        self.assertIn(
-            "first-install target already exists and needs separate reconciliation",
-            first_installer,
-        )
-        self.assertNotIn("adopt-simple-deploy-hermes-v1", first_installer)
+        self.assertFalse((ROOT / "scripts/install-simple-deploy-v1.py").exists())
+        contract = json.loads((ROOT / "ops/deploy/simple-deploy-installer-v1.json").read_text())
+        self.assertTrue(contract["retirement"]["historical_only"])
+        self.assertFalse(contract["retirement"]["current_installation_enabled"])
 
     def test_machine_contract_names_exact_two_file_target_delta(self) -> None:
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
