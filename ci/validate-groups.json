@@ -37,6 +37,10 @@
       [
         "python3",
         "./tests/test-validation-dependencies.py"
+      ],
+      [
+        "python3",
+        "./tests/test-weather-retirement-inventory.py"
       ]
     ],
     "weather": [

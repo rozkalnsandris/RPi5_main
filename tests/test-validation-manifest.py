@@ -34,7 +34,7 @@ for group in EXPECTED_GROUPS:
         assert "-c" not in argv
         commands.append(tuple(argv))
 
-assert len(commands) == 333
+assert len(commands) == 334
 assert len(set(commands)) == len(commands)
 
 for argv in commands:
@@ -66,6 +66,7 @@ assert makefile.index("python3 ./scripts/validation-dependencies.py check") < ma
 all_text = "\n".join(" ".join(argv) for argv in commands)
 for required in (
     "./tests/test-validation-dependencies.py",
+    "./tests/test-weather-retirement-inventory.py",
     "./tests/test-jobscanner-nightly-backup.py",
     "./tests/test-kids-nightly-backup.py",
     "./tests/test-kids-backup-v15.py",
