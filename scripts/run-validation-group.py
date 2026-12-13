@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +21,20 @@ def load_groups() -> dict[str, list[list[str]]]:
     if not isinstance(groups, dict) or not groups:
         raise SystemExit("validate groups: groups must be a non-empty object")
     return groups
+
+
+def balcony_environment() -> dict[str, str]:
+    result = json.loads(subprocess.check_output(
+        [sys.executable, "-IB", str(ROOT / "scripts/validation-dependencies.py"), "check"],
+        cwd=ROOT, text=True,
+    ))
+    env = os.environ.copy()
+    env["PATH"] = str(Path(result["python"]).parent) + os.pathsep + env.get("PATH", os.defpath)
+    env["HA_ADMIN_WHEEL_DIR"] = result["wheel_dir"]
+    env["PYTHONNOUSERSITE"] = "1"
+    for key in ("PYTHONPATH", "PYTHONHOME"):
+        env.pop(key, None)
+    return env
 
 
 def main() -> int:
@@ -39,6 +55,7 @@ def main() -> int:
     if not isinstance(commands, list) or not commands:
         raise SystemExit(f"validate groups: empty group: {args.group}")
 
+    env = balcony_environment() if args.group == "balcony" else None
     for index, argv in enumerate(commands, start=1):
         if (
             not isinstance(argv, list)
@@ -51,7 +68,7 @@ def main() -> int:
         print(f"[{args.group} {index}/{len(commands)}] {' '.join(argv)}", flush=True)
         # Synthetic fixtures must see the same permission defaults on CI and RPi5.
         # Set only the child process mask; the caller and production remain unchanged.
-        subprocess.run(argv, cwd=ROOT, check=True, umask=0o022)
+        subprocess.run(argv, cwd=ROOT, check=True, umask=0o022, env=env)
 
     print(f"VALIDATE_GROUP={args.group} PASS ({len(commands)} commands)")
     return 0
