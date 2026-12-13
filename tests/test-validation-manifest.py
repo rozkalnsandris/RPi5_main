@@ -53,6 +53,11 @@ for group in EXPECTED_GROUPS:
 assert "if: ${{ always() }}" in workflow
 assert "Require every validation dependency to pass" in workflow
 assert "python3 ./scripts/require-validation-results.py" in workflow
+# Both regression runners must actually exercise a restrictive checkout.
+assert workflow.count("umask 077\n") == 2
+assert workflow.count('git worktree add --detach "$RUNNER_TEMP/validation-checkout" HEAD') == 2
+assert workflow.count('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"') == 2
+assert workflow.count("Restrictive checkout mode 0700: PASS") == 2
 
 all_text = "\n".join(" ".join(argv) for argv in commands)
 for required in (
