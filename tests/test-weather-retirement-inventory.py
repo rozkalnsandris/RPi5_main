@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -25,6 +26,7 @@ with tempfile.TemporaryDirectory() as raw:
         "evidence/example.txt": "weather\n",
         "scripts/run-validation-group.py": "import sys; assert sys.argv[1:] == ['weather']\n",
         "scripts/targeted_legacy_regressions.py": "import os; assert 'VALIDATE_BASE' not in os.environ\n",
+        "tests/test-retired.py": "import os; assert 'VALIDATE_BASE' not in os.environ\n",
     }
     for name, source in files.items():
         path = repo / name
@@ -38,12 +40,22 @@ with tempfile.TemporaryDirectory() as raw:
     assert refs == ["scripts/consumer.py", "scripts/run-validation-group.py"], refs
     (repo / "scripts/run-validation-group.py").write_text("raise SystemExit(7)\n")
     module.git(repo, "add", "--", "scripts/run-validation-group.py")
+    manifest = repo / module.PRIVATE_MANIFEST
+    manifest.parent.mkdir()
+    manifest.write_text(json.dumps({
+        "schema": "rpi5.retired-weather-private.v1",
+        "snapshot": snapshot,
+        "files": ["ops/weather.py", "tests/test-retired.py"],
+    }))
+    module.git(repo, "rm", "--", "ops/weather.py", "tests/test-retired.py")
+    module.git(repo, "add", "--", module.PRIVATE_MANIFEST)
     module.git(repo, "commit", "-qm", "synthetic successor")
     before = module.git(repo, "worktree", "list", "--porcelain").stdout
     previous_umask = os.umask(0o077)
     try:
         module.run_snapshot(repo, "group", snapshot)
         module.run_snapshot(repo, "legacy", snapshot)
+        module.run_snapshot(repo, "private", snapshot)
         assert os.umask(0o077) == 0o077
         try:
             module.run_snapshot(repo, "group", module.git(repo, "rev-parse", "HEAD").stdout.decode().strip())
@@ -55,6 +67,15 @@ with tempfile.TemporaryDirectory() as raw:
         os.umask(previous_umask)
     assert module.git(repo, "worktree", "list", "--porcelain").stdout == before
     assert module.git(repo, "status", "--porcelain").stdout == b""
+    (repo / "scripts/consumer.py").write_text("# stale source reference: ops/weather.py\n")
+    module.git(repo, "add", "--", "scripts/consumer.py")
+    module.git(repo, "commit", "-qm", "synthetic stale reference")
+    try:
+        module.private_inventory(repo, snapshot)
+    except ValueError as error:
+        assert "scripts/consumer.py" in str(error)
+    else:
+        raise AssertionError("remaining retired source dependency accepted")
 
 print("Retired Weather snapshot runner and source inventory: PASS")
 if (ROOT / ".git").exists():

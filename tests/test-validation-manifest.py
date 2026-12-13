@@ -34,7 +34,7 @@ for group in EXPECTED_GROUPS:
         assert "-c" not in argv
         commands.append(tuple(argv))
 
-assert len(commands) == 334
+assert len(commands) == 323
 assert len(set(commands)) == len(commands)
 
 for argv in commands:
@@ -105,11 +105,9 @@ for workflow_path in sorted((ROOT / ".github/workflows").glob("*.yml")):
 assert not source_job_workflows, f"ambiguous source jobs remain: {source_job_workflows}"
 
 python_syntax = (ROOT / "tests/test-python-syntax.py").read_text(encoding="utf-8")
-for required in (
-    'ROOT / "ops/bin/rpi5-weathernext-private-installer-boundary-bootstrap"',
-    'ROOT / "ops/bin/rpi5-weathernext-private-installer-boundary-refresh-runtime"',
-):
-    assert required in python_syntax, required
+assert "rpi5-weathernext-private-" not in python_syntax
+assert ("python3", "./scripts/retired-weather-source.py", "private") in commands
+assert (ROOT / "ci/retired-weather-private-v1.json").is_file()
 
 assert "      - workflow-security\n" in workflow
 assert "WORKFLOW_SECURITY_RESULT: ${{ needs['workflow-security'].result }}" in workflow

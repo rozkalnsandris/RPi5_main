@@ -150,54 +150,6 @@
       ],
       [
         "python3",
-        "./tests/test-weather-private-installer-boundary-trusted-dispatch-mode-reconcile.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-private-installer-boundary-refresh.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-private-installer-boundary-bootstrap.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-private-installer-boundary-manager-runtime-mode.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-private-installer-boundary-refresh-runtime.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-private-installer-boundary-refresh-bootstrap-runtime.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-private-installer-boundary-refresh-module-registration.py"
-      ],
-      [
-        "python3",
-        "./tests/test_weather_private_gcs_execution_bridge.py"
-      ],
-      [
-        "python3",
-        "./tests/test_weather_private_gcs_trusted_backend.py"
-      ],
-      [
-        "python3",
-        "./tests/test_weather_private_gcs_host_runtime.py"
-      ],
-      [
-        "python3",
-        "./tests/test_weather_private_gcs_prerequisite_rollout.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-private-gcs-runtime.py"
-      ],
-      [
-        "python3",
         "./tests/test-weather-public-loopback-bind-v1.py"
       ],
       [
@@ -207,6 +159,11 @@
       [
         "python3",
         "./tests/test-weather-public-rebind-operator-v1.py"
+      ],
+      [
+        "python3",
+        "./scripts/retired-weather-source.py",
+        "private"
       ]
     ],
     "ausmalwiese-coloring": [
