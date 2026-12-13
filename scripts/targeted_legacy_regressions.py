@@ -42,7 +42,10 @@ def normalize_base(value: str | None) -> str | None:
 
 
 def select_groups(changed: list[str] | None) -> tuple[bool, bool]:
-    if changed is None:
+    if changed is None or any(path in {
+        "scripts/run-validation-group.py",
+        "scripts/targeted_legacy_regressions.py",
+    } for path in changed):
         return True, True
 
     runner = any(
@@ -84,7 +87,8 @@ def changed_files(base: str | None) -> list[str] | None:
 def run_tests(paths: tuple[str, ...]) -> None:
     for path in paths:
         print(f"legacy regression: python3 ./{path}", flush=True)
-        subprocess.run(["python3", f"./{path}"], cwd=ROOT, check=True)
+        # Match the synthetic validation-group permission defaults.
+        subprocess.run(["python3", f"./{path}"], cwd=ROOT, check=True, umask=0o022)
 
 
 def main() -> int:

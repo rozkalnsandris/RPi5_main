@@ -49,7 +49,9 @@ def main() -> int:
                 f"validate groups: invalid command at {args.group}[{index}]"
             )
         print(f"[{args.group} {index}/{len(commands)}] {' '.join(argv)}", flush=True)
-        subprocess.run(argv, cwd=ROOT, check=True)
+        # Synthetic fixtures must see the same permission defaults on CI and RPi5.
+        # Set only the child process mask; the caller and production remain unchanged.
+        subprocess.run(argv, cwd=ROOT, check=True, umask=0o022)
 
     print(f"VALIDATE_GROUP={args.group} PASS ({len(commands)} commands)")
     return 0
