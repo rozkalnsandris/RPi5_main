@@ -46,14 +46,22 @@ class HouseholdConfigurationTests(unittest.TestCase):
                     yield from dictionaries(child)
         reviewed = next(v for v in dictionaries(host)
                         if v.get("target_alias") == "hermes-deals" and "compose_source" in v)
-        digest = hashlib.sha256(self.adapter.read_bytes()).hexdigest()
+        # The original household adapter remains the historical contract;
+        # the current registry preserves the subsequently adopted UI-enabled model.
+        enabled = self.adapter.with_name("hermes-deals-household-enabled-api.yml")
+        flag = '      HERMES_HOUSEHOLD_UI_ENABLED: "1"\n'
+        self.assertEqual(enabled.read_text(encoding="utf-8").count(flag), 1)
+        self.assertEqual(enabled.read_text(encoding="utf-8").replace(flag, ""),
+                         self.adapter.read_text(encoding="utf-8"))
+        digest = hashlib.sha256(enabled.read_bytes()).hexdigest()
         self.assertEqual(target["compose"], {
-            "file": self.adapter.name, "file_sha256": digest,
+            "file": enabled.name, "file_sha256": digest,
             "project": "hermes-deals", "service": "api",
         })
-        self.assertEqual(reviewed["compose_source"], self.contract["compose"]["source"])
+        self.assertEqual(reviewed["compose_source"], str(enabled.relative_to(ROOT)))
         self.assertEqual(reviewed["compose_sha256"], digest)
-        self.assertEqual(self.contract["compose"]["sha256"], digest)
+        self.assertEqual(self.contract["compose"]["sha256"],
+                         hashlib.sha256(self.adapter.read_bytes()).hexdigest())
         self.assertEqual(reviewed["consumer_contract_revision"], self.contract["consumer"]["revision"])
 
     def test_origin_matches_tracked_ingress_and_private_projection_stays_two_key(self):

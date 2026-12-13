@@ -194,7 +194,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(hermes.image, "ghcr.io/rozkalnsandris/hermes-deals")
         self.assertEqual(hermes.shared_workflow_sha, SHARED_SHA)
         self.assertEqual(hermes.compose.project, "hermes-deals")
-        self.assertEqual(hermes.compose.file, "hermes-deals-household-api.yml")
+        self.assertEqual(hermes.compose.file, "hermes-deals-household-enabled-api.yml")
         self.assertEqual(hermes.compose.service, "api")
         self.assertEqual(hermes.health.liveness_url, "http://127.0.0.1:9128/api/health")
         self.assertEqual(hermes.health.readiness_state, "not-applicable")
@@ -209,7 +209,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(sha256(hermes_compose), hermes.compose.file_sha256)
         self.assertEqual(
             hermes.compose.file_sha256,
-            "bc78b165b479b1dfcd7bcd12df28d09b649ca68f56d6bfdfa61be280f6e1dad3",
+            "6d722f377562f4dcb74941be2df3cabeb17cd2b5dd0499df5f29a73c4c735c90",
         )
 
     def test_valid_static_target_parses(self):
@@ -759,7 +759,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(reviewed[0]["source_registration_issue"], 692)
         self.assertEqual(
             reviewed[0]["compose_sha256"],
-            "bc78b165b479b1dfcd7bcd12df28d09b649ca68f56d6bfdfa61be280f6e1dad3",
+            "6d722f377562f4dcb74941be2df3cabeb17cd2b5dd0499df5f29a73c4c735c90",
         )
         self.assertEqual(reviewed[0]["liveness_url"], "http://127.0.0.1:9128/api/health")
         self.assertEqual(reviewed[0]["readiness_state"], "not-applicable")
