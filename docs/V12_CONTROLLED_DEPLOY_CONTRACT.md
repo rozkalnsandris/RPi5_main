@@ -1,5 +1,18 @@
 # V12 controlled RPi5 deploy contract
 
+## WeatherNext capability retirement (#1615)
+
+The current shared engine stages only its three backup-deployment Python
+modules. Its WeatherNext bootstrap command and module are retired; the fixed
+backup target manifest, integrity checks, locks, plan, deploy, status, rollback
+and logs contracts are unchanged. Historical WeatherNext tests run only at the
+pinned source snapshot `4e3e722c3b2a1d306ab96ea21aa3b8c3fc18cba8`.
+Existing installed releases are not modified by source retirement. Never
+remove a module from an installed release: the wrapper and release integrity
+inventory must stay consistent. A separately authorized reviewed engine
+installation/cutover is required before any old release cleanup.
+
+
 ## Purpose
 
 V12 adds a small operator interface for reviewed production deployment from
