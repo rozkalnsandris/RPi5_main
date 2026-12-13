@@ -8,6 +8,7 @@ VALIDATE_GROUPS := syntax-policy weather ausmalwiese-coloring hermes-cv deploy-c
 # python3 ./tests/test-deploy-executor-weather-public-operator-upgrade-v4.py
 
 test:
+	@python3 ./scripts/validation-dependencies.py check
 	@set -e; for group in $(VALIDATE_GROUPS); do \
 		python3 ./scripts/run-validation-group.py "$$group"; \
 	done

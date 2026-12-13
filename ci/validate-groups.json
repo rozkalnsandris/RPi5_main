@@ -33,6 +33,10 @@
       [
         "python3",
         "./tests/test-validation-aggregator.py"
+      ],
+      [
+        "python3",
+        "./tests/test-validation-dependencies.py"
       ]
     ],
     "weather": [

@@ -34,7 +34,7 @@ for group in EXPECTED_GROUPS:
         assert "-c" not in argv
         commands.append(tuple(argv))
 
-assert len(commands) == 332
+assert len(commands) == 333
 assert len(set(commands)) == len(commands)
 
 for argv in commands:
@@ -58,9 +58,14 @@ assert workflow.count("umask 077\n") == 2
 assert workflow.count('git worktree add --detach "$RUNNER_TEMP/validation-checkout" HEAD') == 2
 assert workflow.count('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"') == 2
 assert workflow.count("Restrictive checkout mode 0700: PASS") == 2
+assert "python3 ./scripts/validation-dependencies.py prepare" in workflow
+assert "RPI5_VALIDATION_ENV" in workflow
+makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+assert makefile.index("python3 ./scripts/validation-dependencies.py check") < makefile.index("for group in $(VALIDATE_GROUPS)")
 
 all_text = "\n".join(" ".join(argv) for argv in commands)
 for required in (
+    "./tests/test-validation-dependencies.py",
     "./tests/test-jobscanner-nightly-backup.py",
     "./tests/test-kids-nightly-backup.py",
     "./tests/test-kids-backup-v15.py",
