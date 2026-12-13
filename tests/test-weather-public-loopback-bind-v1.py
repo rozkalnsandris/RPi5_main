@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HOST_COMPOSE = ROOT / "ops/deploy/simple-deploy-compose/rozkalns-weather-public.yml"
-TARGETS = ROOT / "ops/deploy/simple-deploy-targets-v1.json"
+TARGETS = ROOT / "ops/deploy/baselines/simple-deploy-targets-weather-private-home-v1.json"
 PRIVATE_HOME_BASELINE = (
     ROOT / "ops/deploy/baselines/simple-deploy-targets-weather-private-home-v1.json"
 )

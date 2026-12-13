@@ -42,7 +42,9 @@ class BlockerRemediationDesignTests(unittest.TestCase):
         self.assertEqual(self.parent["decision"]["default"], "BLOCKED_NO_START")
         self.assertEqual(len(self.parent["decision"]["required_gates"]), 9)
         self.assertEqual(self.parent["source"]["invocation"], "--all")
-        self.assertEqual(len(self.registry["targets"]), 5)
+        self.assertEqual(len(self.registry["targets"]), 4)
+        self.assertEqual([t["target_alias"] for t in self.registry["targets"]],
+                         self.parent["source"]["reviewed_targets"])
         self.assertEqual(self.p["evidence"]["source_sha"].__len__(), 40)
         self.assertTrue(self.p["evidence"]["snapshot_only"])
 

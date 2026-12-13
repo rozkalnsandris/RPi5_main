@@ -4,38 +4,6 @@
   "execution_enabled": true,
   "targets": [
     {
-      "target_alias": "rozkalns-weather-public-rpi5",
-      "consumer_repository": "rozkalnsandris/rozkalns_weather",
-      "image": "ghcr.io/rozkalnsandris/rozkalns_weather",
-      "architecture": "linux/arm64",
-      "shared_workflow_sha": "297f554519849ab8dcaadc5517e60b8269a6efaa",
-      "compose": {
-        "project": "rozkalns-weather-public",
-        "file": "rozkalns-weather-public.yml",
-        "file_sha256": "eddbe28efd5270c350adcf18413839ed80d27d95387473cf7f4e2bf68584a04c",
-        "service": "weather"
-      },
-      "health": {
-        "liveness_url": "http://127.0.0.1:9180/health",
-        "readiness_state": "required",
-        "readiness_url": "http://127.0.0.1:9180/ready"
-      },
-      "wait_timeout_seconds": 180,
-      "receipt_name": "rozkalns-weather-public-rpi5.json",
-      "persistent_volumes": [
-        "weather_data"
-      ],
-      "registry_pull_profile": "public-anonymous-pull",
-      "forbidden_operations": [
-        "database-schema-data-mutation",
-        "destructive-recovery",
-        "secrets-credentials-permissions",
-        "cloudflare-dns-network",
-        "private-provider-activation",
-        "unrelated-host-control"
-      ]
-    },
-    {
       "target_alias": "hermes-deals",
       "consumer_repository": "rozkalnsandris/hermes-deals",
       "image": "ghcr.io/rozkalnsandris/hermes-deals",

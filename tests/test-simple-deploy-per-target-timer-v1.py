@@ -67,8 +67,9 @@ class PerTargetTimerTests(unittest.TestCase):
         self.assertTrue(self.registry["execution_enabled"])
         targets = self.registry["targets"]
         aliases = [t["target_alias"] for t in targets]
-        self.assertEqual(len(aliases), 5)
-        self.assertEqual(len(set(aliases)), 5)
+        self.assertEqual(len(aliases), 4)
+        self.assertEqual(len(set(aliases)), 4)
+        self.assertNotIn("rozkalns-weather-public-rpi5", aliases)
         self.assertIn("rozkalns-cv-rpi5", aliases)
         self.assertIn("hermes-deals", aliases)
         self.assertIn("hermes-tech-public-rpi5", aliases)

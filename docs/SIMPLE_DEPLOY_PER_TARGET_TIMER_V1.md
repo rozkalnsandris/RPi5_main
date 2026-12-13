@@ -1,5 +1,7 @@
 # SIMPLE-DEPLOY per-target systemd timer templates — CV-first (#103)
 
+> **Current source scope (#1615):** Weather is retired from the tracked SIMPLE-DEPLOY target registry. The four remaining target definitions are unchanged. Historical Weather activation and five-target evidence below is not current authority. Installed registry alignment, runtime/data removal and all other decommission operations require separate exact LIVE authorization.
+
 **Status: SOURCE-ONLY / NOT INSTALLED / NOT ACTIVATED.** This design adds two inert source files. It does not install units, reload systemd, enable/start timers, invoke Docker or deploy anything. Merging the PR grants no LIVE authority. The existing five-target `rozkalns-simple-deployer.service` and `.timer` stay unchanged and their timer must remain disabled/inactive during any future CV-only activation.
 
 ## Reuse the existing host executor
