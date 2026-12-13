@@ -51,8 +51,6 @@ class P5InterfaceSecurityTests(unittest.TestCase):
                 "rpi5-main.hermes-tech-simple-deploy-cutover.v1",
                 "rpi5-main.hermes-tech-simple-deploy-resume.v1",
                 "rpi5-main.rozkalns-cv-post-cutover-reconcile.v1",
-                "rpi5-main.weather-operator-upgrade-v7.v1",
-                "rozkalns-weather.public-runtime-release.v1",
             },
         )
         strict = operations["rozkalns-control-center.merge-postcanary-reconcile.v1"]
@@ -99,15 +97,8 @@ class P5InterfaceSecurityTests(unittest.TestCase):
             hermes_resume.baseline.resolver_id,
             "rpi5-main.hermes-tech-simple-deploy-resume-baseline.v1",
         )
-        weather = operations["rozkalns-weather.public-runtime-release.v1"]
-        self.assertEqual(weather.authorization_class, "STRICT")
-        self.assertFalse(weather.ordinary_live_all_eligible)
-        self.assertEqual(weather.baseline.kind, "resolver")
-        self.assertEqual(
-            weather.baseline.resolver_id,
-            "rozkalns-weather.public-runtime-baseline.v1",
-        )
-        self.assertEqual(weather.rollback_policy, "NONE")
+        self.assertNotIn("rpi5-main.weather-operator-upgrade-v7.v1", operations)
+        self.assertNotIn("rozkalns-weather.public-runtime-release.v1", operations)
         self.assertFalse(registry.execution_enabled)
 
     def test_audit_registry_has_one_dormant_cv_operation(self):

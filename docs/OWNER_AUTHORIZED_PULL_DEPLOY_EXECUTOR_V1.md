@@ -235,6 +235,8 @@ GitHub App installation tokens must be minted on demand and never logged/persist
 
 ## 8. Static operation registry
 
+Weather retirement (#1615, 2026-12-13): the two former Weather global operation entries are removed from the current source registry. The remaining ten operations are unchanged; global execution remains disabled. The former registry (blob `671045742c586f11b49c502e0cfbb9f4e8e5cc33`) is retained only as a historical test fixture at `tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json`, not an install or execution target. Historical Weather contract tests use this fixture; a Weather public READY queue must fail with UNKNOWN_OPERATION against the current registry. Capability-local legacy code and installed registry alignment are separate scopes. No LIVE authority follows from this change.
+
 The source-controlled RPi5 registry is the only mapping from GitHub data to executable behavior. Each operation record must define:
 
 - operation/schema version;

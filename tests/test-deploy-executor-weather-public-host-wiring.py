@@ -35,7 +35,7 @@ from deploy_executor.weather_public_runtime_preactivation import (
 
 SOURCE = ROOT / "ops/lib/deploy_executor/weather_public_runtime_host_wiring.py"
 CONTRACT = ROOT / "ops/deploy/weather-public-runtime-host-wiring.json"
-REGISTRY = ROOT / "ops/deploy/executor-operations.json"
+REGISTRY = ROOT / "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 DOC = ROOT / "docs/WEATHER_PUBLIC_RUNTIME_EXECUTOR_SOURCE.md"
 
 SOURCE_SHA = "a" * 40

@@ -161,10 +161,17 @@ class WeatherOperatorUpgradeV10Tests(unittest.TestCase):
     def test_historical_v9_source_contract_and_tests_remain_frozen(self) -> None:
         for path in V9_FROZEN_PATHS:
             with self.subTest(path=path):
-                self.assertEqual(
-                    git_bytes("HEAD", path),
-                    git_bytes(BASE_SHA, path),
-                )
+                expected = git_bytes(BASE_SHA, path)
+                if path == "tests/test-weather-operator-v9-canonical-operation.py":
+                    # #1615 retires the v7 global registration. Permit exactly
+                    # this assertion transition; all other historical bytes
+                    # remain pinned to the original reviewed snapshot.
+                    before = b"self.assertIn(v7cap.OPERATION_ID, global_ids)"
+                    after = b"self.assertNotIn(v7cap.OPERATION_ID, global_ids)"
+                    self.assertEqual(expected.count(before), 1)
+                    self.assertNotIn(after, expected)
+                    expected = expected.replace(before, after, 1)
+                self.assertEqual(git_bytes("HEAD", path), expected)
 
 
 if __name__ == "__main__":

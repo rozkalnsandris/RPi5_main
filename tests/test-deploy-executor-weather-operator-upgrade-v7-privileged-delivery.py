@@ -16,7 +16,7 @@ from deploy_executor.dispatch_contract import DispatchContractError
 
 DELIVERY_CONTRACT = ROOT / "ops/deploy/weather-public-runtime-operator-upgrade-v7-privileged-delivery.json"
 CHECKOUT_CONTRACT = ROOT / "ops/deploy/rpi5-main-weather-public-runtime-operator-upgrade-v7-trusted-checkout-bootstrap.json"
-REGISTRY = ROOT / "ops/deploy/executor-operations.json"
+REGISTRY = ROOT / "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 DOC = ROOT / "docs/WEATHER_OPERATOR_V7_PRIVILEGED_DELIVERY.md"
 VALIDATE_MANIFEST = ROOT / "ci/validate-groups.json"
 MODULE = ROOT / "ops/lib/deploy_executor/weather_operator_upgrade_v7_privileged_delivery.py"

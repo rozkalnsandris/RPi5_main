@@ -54,7 +54,7 @@ from deploy_executor.weather_public_runtime_stage_helper import (
 )
 
 CONTRACT = ROOT / "ops/deploy/weather-public-runtime-execution.json"
-REGISTRY = ROOT / "ops/deploy/executor-operations.json"
+REGISTRY = ROOT / "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 ENTRYPOINT = ROOT / "ops/bin/rozkalns-weather-public-runtime-stage-helper"
 STAGE_SOURCE = ROOT / "ops/lib/deploy_executor/weather_public_runtime_stage_helper.py"
 LAUNCH_SOURCE = ROOT / "ops/lib/deploy_executor/weather_public_runtime_helper_launch.py"
