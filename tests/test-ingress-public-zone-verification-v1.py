@@ -74,8 +74,8 @@ class PublicZoneVerificationV1Tests(unittest.TestCase):
         # Phase 3 snapshot or claim its runtime PASS.
         self.assertIn("coloring-pages", current_ids)
         self.assertIn("coloring.rozkalns.net", current_hostnames)
-        self.assertIn("weather-public", current_ids)
-        self.assertIn("weather.rozkalns.net", current_hostnames)
+        self.assertNotIn("weather-public", current_ids)
+        self.assertNotIn("weather.rozkalns.net", current_hostnames)
 
     def test_public_registry_entries_match_phase3_policy(self) -> None:
         expected = self.contract["expected_policy"]

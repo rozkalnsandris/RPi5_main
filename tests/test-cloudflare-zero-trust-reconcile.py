@@ -412,6 +412,20 @@ class CloudflareP0Tests(unittest.TestCase):
                 continue
             self.assertIn(item.audit_route_presence, {"present", "absent"})
 
+    def test_retired_weather_route_is_unclassified_if_it_reappears(self) -> None:
+        registry = cf.load_registry(
+            ROOT / "ops" / "contracts" / "cloudflare-hostname-policy.yaml"
+        )
+        self.assertNotIn("weather.rozkalns.net", registry)
+        state = sample_state()
+        state["config"]["ingress"].insert(0, {
+            "hostname": "weather.rozkalns.net",
+            "service": "http://127.0.0.1:9180",
+        })
+        report = cf.build_report(registry, state)
+        self.assertIn("unclassified_tunnel_hostname:weather.rozkalns.net", report["blockers"])
+        self.assertFalse(report["mutation_performed"])
+
     def test_repository_registry_tracks_ausmalwiese_public_alias_routes(self) -> None:
         registry = cf.load_registry(
             ROOT / "ops" / "contracts" / "cloudflare-hostname-policy.yaml"
