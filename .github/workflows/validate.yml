@@ -42,8 +42,10 @@ jobs:
       - name: Install balcony offline template test dependencies
         if: matrix.group == 'balcony'
         run: |
+          set -euo pipefail
           umask 077
-          export RPI5_VALIDATION_ENV="$(realpath "$RUNNER_TEMP")/rpi5-validation-v1"
+          RPI5_VALIDATION_ENV="$(realpath "$RUNNER_TEMP")/rpi5-validation-v1"
+          export RPI5_VALIDATION_ENV
           python3 ./scripts/validation-dependencies.py prepare
           printf 'RPI5_VALIDATION_ENV=%s\n' "$RPI5_VALIDATION_ENV" >> "$GITHUB_ENV"
 
