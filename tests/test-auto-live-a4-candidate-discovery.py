@@ -108,15 +108,13 @@ class DiscoveryTests(unittest.TestCase):
         result, github = self.run_discovery(["apps/web/src/app.tsx"])
         self.assertEqual(
             [c.target_alias for c in result.candidates],
-            [DASHBOARD, "hermes-deals-production", "rozkalns-weather-public-rpi5"],
+            [DASHBOARD, "hermes-deals-production"],
         )
         hermes = next(c for c in result.candidates if c.target_alias == "hermes-deals-production")
         self.assertEqual(hermes.decision, "NO_ELIGIBLE_CANARY")
         self.assertEqual(hermes.reason, "STATIC_OPERATION_NOT_AUTO_LIVE_ELIGIBLE")
         self.assertFalse(any("hermes-deals" in call for call in github.calls))
-        weather = next(c for c in result.candidates if c.target_alias == "rozkalns-weather-public-rpi5")
-        self.assertEqual(weather.decision, "NO_ELIGIBLE_CANARY")
-        self.assertEqual(weather.reason, "MANIFEST_HAS_NO_AUTOMATIC_ELIGIBLE_CLASS")
+        self.assertNotIn("rozkalns-weather-public-rpi5", {c.target_alias for c in result.candidates})
         self.assertFalse(any("rozkalns_weather" in call for call in github.calls))
 
     def test_safe_tip_without_live_baseline_requests_fresh_preflight(self):
@@ -216,7 +214,6 @@ class DiscoveryTests(unittest.TestCase):
             "ops/deploy/auto-live-manifests.json",
             "ops/deploy/auto-live-manifests/dashboard-rpi5.json",
             "ops/deploy/auto-live-manifests/hermes-deals.json",
-            "ops/deploy/auto-live-manifests/rozkalns-weather.json",
             "ops/deploy/executor-operations.json",
         ]
         for rel in paths:

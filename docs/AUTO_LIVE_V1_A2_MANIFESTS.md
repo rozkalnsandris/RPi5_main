@@ -16,7 +16,7 @@ Canonical A2 index:
 Current manifests:
 
 - `ops/deploy/auto-live-manifests/dashboard-rpi5.json`
-- `ops/deploy/auto-live-manifests/rozkalns-weather.json`
+- `ops/deploy/auto-live-manifests/hermes-deals.json`
 
 No manifest means no automatic live mutation.
 
@@ -44,13 +44,9 @@ A2 deliberately narrows its automatic path eligibility to `apps/web/` changes. S
 
 The manifest is still `INACTIVE_SOURCE_ONLY` with `automatic_mutation_enabled=false`. A later activation/canary remains a separate owner LIVE gate.
 
-## Weather boundary
+## Weather retirement
 
-`rozkalns-weather.public-runtime-release.v1` remains a `STRICT` operation. A2 therefore declares no automatic-eligible class for this target.
-
-Documentation/tests reconcile as `NO_DEPLOY`; application source remains `MANUAL_ROLLOUT_REQUIRED`; deployment/workflow/Docker/environment surfaces are `DB_HOST_APPLY_REQUIRED`; unmatched paths are `BLOCKED`.
-
-The manifest does not authorize Docker, systemd, credentials, private coordinates, SQLite/backfill, Cloudflare/network, or production mutation.
+Weather was retired from the A2 manifest index and A4 candidate policy in #1615. The former manifest is removed; requests for it fail closed before any repository reads. Historical source and the disabled static executor registry remain separate cleanup scope. No activation or LIVE mutation is authorized.
 
 ## Failure and concurrency invariants
 

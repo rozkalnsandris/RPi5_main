@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "ops" / "lib"))
 
 from deploy_executor.auto_live_controller import (
     MAX_COMPARE_FILES,
+    AutoLiveControllerError,
     _verify_source_contracts,
     reconcile_once,
 )
@@ -271,16 +272,16 @@ class AutoLiveControllerTests(unittest.TestCase):
         self.assertEqual(result.reason, "FULL_RANGE_COMPARE_INCOMPLETE_OR_NOT_AHEAD")
         self.assert_read_only(result)
 
-    def test_weather_runtime_change_is_owner_required(self):
-        result = reconcile_once(
-            github=weather_github(["src/rozkalns_weather/app.py"]),
-            root=ROOT,
-            manifest_relative_path=WEATHER,
-            production_baseline_sha=BASELINE,
-        )
-        self.assertEqual(result.decision, "OWNER_REQUIRED")
-        self.assertEqual(result.classification, "MANUAL_ROLLOUT_REQUIRED")
-        self.assert_read_only(result)
+    def test_retired_weather_is_rejected_before_github_reads(self):
+        github = weather_github(["src/rozkalns_weather/app.py"])
+        with self.assertRaisesRegex(AutoLiveControllerError, "manifest is not listed exactly once in A2 index"):
+            reconcile_once(
+                github=github,
+                root=ROOT,
+                manifest_relative_path=WEATHER,
+                production_baseline_sha=BASELINE,
+            )
+        self.assertEqual(github.calls, [])
 
     def test_controller_source_has_no_apply_or_dispatch_bridge(self):
         source = (

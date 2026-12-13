@@ -7,7 +7,6 @@ contract = json.loads((ROOT / "ops/deploy/auto-live-a4-canary-selection.json").r
 discovery = json.loads((ROOT / "ops/deploy/auto-live-a4-candidate-discovery.json").read_text())
 index = json.loads((ROOT / "ops/deploy/auto-live-manifests.json").read_text())
 dashboard = json.loads((ROOT / "ops/deploy/auto-live-manifests/dashboard-rpi5.json").read_text())
-weather = json.loads((ROOT / "ops/deploy/auto-live-manifests/rozkalns-weather.json").read_text())
 executor = json.loads((ROOT / "ops/deploy/executor-operations.json").read_text())
 master = (ROOT / "docs/AUTOMATION_MASTER_PLAN.md").read_text()
 doc = (ROOT / "docs/AUTO_LIVE_V1_A4_CANARY_SELECTION.md").read_text()
@@ -30,8 +29,8 @@ assert policy["dashboard_manifest_path"] == "ops/deploy/auto-live-manifests/dash
 assert policy["dashboard_target_alias"] == dashboard["target_alias"]
 assert policy["dashboard_static_operation_id"] == dashboard["static_operation_id"]
 assert policy["dashboard_eligible_classes"] == dashboard["automatic_eligibility"]["eligible_classes"] == ["AUTO_DEPLOY_SAFE"]
-assert policy["weather_manifest_path"] == "ops/deploy/auto-live-manifests/rozkalns-weather.json"
-assert policy["weather_eligible_classes"] == weather["automatic_eligibility"]["eligible_classes"] == []
+assert "weather_manifest_path" not in policy
+assert "weather_eligible_classes" not in policy
 assert policy["candidate_set_is_manifest_index_derived"] is True
 assert policy["undeclared_candidate_result"] == "BLOCKED"
 
@@ -85,16 +84,12 @@ manifest_paths = {row["path"] for row in index["manifests"]}
 assert manifest_paths == {
     policy["dashboard_manifest_path"],
     "ops/deploy/auto-live-manifests/hermes-deals.json",
-    policy["weather_manifest_path"],
 }
 operations = {row["operation_id"]: row for row in executor["operations"]}
 dop = operations[dashboard["static_operation_id"]]
 assert dop["authorization_class"] == "ORDINARY"
 assert dop["ordinary_live_all_eligible"] is True
 assert dop["queue_match"]["deploy_class"] == "AUTO_DEPLOY_SAFE"
-wop = operations[weather["static_operation_id"]]
-assert wop["authorization_class"] == "STRICT"
-assert wop["ordinary_live_all_eligible"] is False
 assert executor["execution_enabled"] is False
 
 assert "AUTO_LIVE_TRACK_Y_CURRENT=A4_DISCOVERY_READY_NO_CANARY_SELECTED" in master
