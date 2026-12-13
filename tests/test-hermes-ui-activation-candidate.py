@@ -18,14 +18,17 @@ class ActivationCandidateTests(unittest.TestCase):
         self.assertEqual(enabled.replace(flag, ""), disabled)
         # Exact delta preserves API-only scope, env keys, mounts and network.
 
-    def test_normal_adoption_does_not_select_enabled_candidate(self):
+    def test_current_registry_preserves_enabled_ui_and_historical_adoption(self):
         registry = json.loads((ROOT / "ops/deploy/simple-deploy-targets-v1.json").read_text())
         target = next(t for t in registry["targets"] if t["target_alias"] == "hermes-deals")
-        self.assertEqual(target["compose"]["file"], "hermes-deals-household-api.yml")
+        self.assertEqual(target["compose"]["file"], "hermes-deals-household-enabled-api.yml")
         actual = hashlib.sha256((ADAPTERS / target["compose"]["file"]).read_bytes()).hexdigest()
         self.assertEqual(target["compose"]["file_sha256"], actual)
         adoption = (ROOT / "scripts/prepare-hermes-state-adoption.py").read_text()
         self.assertNotIn("hermes-deals-household-enabled-api.yml", adoption)
+        historical = json.loads((ROOT / "tests/fixtures/deploy_executor/simple-deploy-targets-before-weather-retirement.json").read_text())
+        historical_target = next(t for t in historical["targets"] if t["target_alias"] == "hermes-deals")
+        self.assertEqual(historical_target["compose"]["file"], "hermes-deals-household-api.yml")
 
 
 if __name__ == "__main__":

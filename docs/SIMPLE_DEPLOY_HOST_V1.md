@@ -1,6 +1,6 @@
 # SIMPLE-DEPLOY v1 trusted host contract
 
-> **Current source scope (#1615):** Weather is retired from the tracked SIMPLE-DEPLOY target registry. The four remaining target definitions are unchanged. Historical Weather activation and five-target evidence below is not current authority. Installed registry alignment, runtime/data removal and all other decommission operations require separate exact LIVE authorization.
+> **Current source scope (#1615):** Weather is retired from the tracked SIMPLE-DEPLOY target registry. The four remaining target definitions are preserved, including the already installed Hermes Deals UI-enabled adapter reviewed in #1024. The registry reconciliation changes only its Compose file and digest from the historical UI-off adapter; it does not activate the UI, deploy, migrate data, or grant LIVE authority. Historical Weather activation and five-target evidence below is not current authority. Installed registry alignment, runtime/data removal and all other decommission operations require separate exact LIVE authorization.
 
 Issue: `#666`  
 Hermes compatibility prerequisite: `#690`  
