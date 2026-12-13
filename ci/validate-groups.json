@@ -1243,6 +1243,10 @@
         "./tests/test-kids-nightly-backup.py"
       ],
       [
+        "python3",
+        "./tests/test-kids-backup-v15.py"
+      ],
+      [
         "bash",
         "./tests/test-tmp-headroom-monitor.sh"
       ],
