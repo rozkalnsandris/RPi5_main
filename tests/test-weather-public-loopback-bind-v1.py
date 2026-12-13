@@ -96,18 +96,10 @@ class WeatherPublicLoopbackBindTests(unittest.TestCase):
         self.assertIn('profiles: ["jobs"]', compose)
         self.assertIn('profiles: ["checks"]', compose)
 
-    def test_ingress_registry_still_requires_public_loopback(self) -> None:
+    def test_retired_weather_is_not_in_active_ingress_registry(self) -> None:
         ingress = json.loads(INGRESS_REGISTRY.read_text(encoding="utf-8"))
-        item = next(
-            service for service in ingress["services"]
-            if service["service_id"] == "weather-public"
-        )
-        self.assertEqual(item["hostname"], "weather.rozkalns.net")
-        self.assertEqual(item["zone"], "PUBLIC")
-        self.assertEqual(item["desired_origin_class"], "loopback")
-        self.assertEqual(item["access_class"], "NONE")
-        self.assertFalse(item["access_required"])
-        self.assertEqual(item["lan_break_glass"], "forbidden")
+        self.assertNotIn("weather-public", {item["service_id"] for item in ingress["services"]})
+        self.assertNotIn("weather.rozkalns.net", {item["hostname"] for item in ingress["services"]})
 
 
 if __name__ == "__main__":

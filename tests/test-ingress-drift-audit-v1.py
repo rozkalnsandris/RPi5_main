@@ -118,7 +118,7 @@ class IngressDriftAuditTests(unittest.TestCase):
         }
         self.assertEqual(
             public_ids,
-            {"apex-web", "hermes-tech", "coloring-pages", "weather-public"},
+            {"apex-web", "hermes-tech", "coloring-pages"},
         )
 
         admin_ids = {
@@ -394,9 +394,9 @@ class IngressDriftAuditTests(unittest.TestCase):
         self.assertIn("/accounts/{account_id}/tokens/verify", surfaces)
         self.assertNotIn("/user/tokens/verify", surfaces)
 
-    def test_weather_wildcard_publish_remains_drift_against_loopback_policy(self) -> None:
-        target = copy.deepcopy(self.targets["weather-public"])
-        self.assertEqual(target["hostname"], "weather.rozkalns.net")
+    def test_public_wildcard_publish_remains_drift_against_loopback_policy(self) -> None:
+        target = copy.deepcopy(self.targets["coloring-pages"])
+        self.assertEqual(target["hostname"], "coloring.rozkalns.net")
         self.assertEqual(target["desired_origin_class"], "loopback")
         report = host._service_report(
             target,
@@ -410,18 +410,24 @@ class IngressDriftAuditTests(unittest.TestCase):
         self.assertIn("docker_publish_drift", report["drift_codes"])
         self.assertIn("unexpected_wildcard_publish", report["drift_codes"])
 
-    def test_weather_probe_target_is_bound_to_reviewed_public_runtime_source(self) -> None:
-        target = next(
-            item
+    def test_retired_weather_has_no_probe_and_reappearing_route_is_drift(self) -> None:
+        self.assertNotIn("weather-public", self.targets)
+        self.assertNotIn("weather-public", {
+            item["service_id"]
             for item in self.contract["host_component"]["public_probe_targets"]
-            if item["service_id"] == "weather-public"
+        })
+        cloud = self.clean_cloudflare_report()
+        cloud["blockers"] = ["unclassified_tunnel_hostname:weather.rozkalns.net"]
+        report = audit.build_report(
+            expected_main=SHA,
+            registry=self.registry,
+            audit=self.contract,
+            cloudflare_report=cloud,
+            host_report=self.clean_host_report(),
         )
-        self.assertEqual(target["probe_port"], 9180)
-        self.assertIn(
-            "rozkalnsandris/rozkalns_weather@",
-            target["port_source_ref"],
-        )
-        self.assertTrue(target["port_source_ref"].endswith("deploy/docker-compose.public.yml"))
+        self.assertEqual(report["result"], "DRIFT")
+        self.assertIn("cloudflare_route_inventory_drift", report["cloudflare"]["drift_codes"])
+
 
 if __name__ == "__main__":
     unittest.main()

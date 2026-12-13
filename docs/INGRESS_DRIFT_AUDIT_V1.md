@@ -5,6 +5,10 @@ Roadmap: `RPi5_main#60`
 Implementation: `RPi5_main#903`  
 Machine contract: `ops/contracts/ingress-drift-audit-v1.json`
 
+## Weather retirement — 2026-12-13
+
+The owner confirmed removal of the exact Weather Cloudflare route/DNS entry in #1615. Public A lookups returned NXDOMAIN from Cloudflare and Google resolvers. Weather is no longer an active ingress service or host probe target. All remaining hostname policy and service entries are unchanged. Any reappearing Weather Tunnel route is unclassified drift; this is not authority to change Cloudflare. Historical Weather descriptions below refer to the earlier active deployment, not current policy. No protected Cloudflare readback is claimed.
+
 ## Purpose
 
 Phase 7 turns the one-off Phase 6 exposure review into a bounded repeatable drift check.
