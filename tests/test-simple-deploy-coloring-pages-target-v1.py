@@ -28,7 +28,7 @@ class ColoringPagesTargetTests(unittest.TestCase):
         registry = sd.load_registry(ROOT / "ops/deploy/simple-deploy-targets-v1.json")
         target = registry.get(TARGET_ALIAS)
 
-        self.assertEqual(len(registry.targets), 5)
+        self.assertEqual(len(registry.targets), 4)
         self.assertEqual(target.consumer_repository, "rozkalnsandris/coloring-pages")
         self.assertEqual(target.image, "ghcr.io/rozkalnsandris/coloring-pages")
         self.assertEqual(target.architecture, "linux/arm64")
@@ -69,7 +69,7 @@ class ColoringPagesTargetTests(unittest.TestCase):
         contract = json.loads(
             (ROOT / "ops/contracts/simple-deploy-host-v1.json").read_text(encoding="utf-8")
         )
-        self.assertEqual(contract["registry"]["current_reviewed_targets"], 5)
+        self.assertEqual(contract["registry"]["current_reviewed_targets"], 4)
         targets = {
             item["target_alias"]: item
             for item in contract["registry"]["reviewed_targets"]

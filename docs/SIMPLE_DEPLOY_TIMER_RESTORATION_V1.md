@@ -1,5 +1,7 @@
 # SIMPLE-DEPLOY five-target timer restoration design (#60)
 
+> **Current source scope (#1615):** Weather is retired from the tracked SIMPLE-DEPLOY target registry. The four remaining target definitions are unchanged. Historical Weather activation and five-target evidence below is not current authority. Installed registry alignment, runtime/data removal and all other decommission operations require separate exact LIVE authorization.
+
 Status: SOURCE-ONLY. No standing LIVE authority or installed runtime guard.
 Machine contract: ops/contracts/simple-deploy-timer-restoration-v1.json.
 This design does not install a script, change the timer, edit the registry, execute Docker or authorize deployment.

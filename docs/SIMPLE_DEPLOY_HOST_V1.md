@@ -1,5 +1,7 @@
 # SIMPLE-DEPLOY v1 trusted host contract
 
+> **Current source scope (#1615):** Weather is retired from the tracked SIMPLE-DEPLOY target registry. The four remaining target definitions are unchanged. Historical Weather activation and five-target evidence below is not current authority. Installed registry alignment, runtime/data removal and all other decommission operations require separate exact LIVE authorization.
+
 Issue: `#666`  
 Hermes compatibility prerequisite: `#690`  
 Hermes static source target registration: `#692`

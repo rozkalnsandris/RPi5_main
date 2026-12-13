@@ -53,7 +53,7 @@ class Fixture:
         self.tmp=tempfile.TemporaryDirectory(); self.root=Path(self.tmp.name); self.compose_root=self.root/"compose"; self.compose_root.mkdir()
         self.compose=self.compose_root/bridge.COMPOSE_FILE; self.compose.write_text((ROOT/"ops/deploy/simple-deploy-compose"/bridge.COMPOSE_FILE).read_text()); self.compose.chmod(0o600)
         digest=hashlib.sha256(self.compose.read_bytes()).hexdigest()
-        payload=json.loads((ROOT/"ops/deploy/simple-deploy-targets-v1.json").read_text()); payload["targets"][0]["compose"]["file_sha256"]=digest
+        payload=json.loads((ROOT/"tests/fixtures/deploy_executor/simple-deploy-targets-before-weather-retirement.json").read_text()); payload["targets"][0]["compose"]["file_sha256"]=digest
         self.registry=self.root/"targets.json"; self.registry.write_text(json.dumps(payload))
         self.identity=self.root/"identity.json"; self.identity.write_text(json.dumps({"schema":sd.IDENTITY_SCHEMA,"repository":sd.HOST_REPOSITORY,"source_sha":"b"*40}))
         self.runner=runner or FakeRunner(); self.http=http or FakeHttp([503,200])

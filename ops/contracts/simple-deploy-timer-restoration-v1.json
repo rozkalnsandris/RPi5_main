@@ -9,7 +9,6 @@
     "invocation": "--all",
     "registry_enabled": true,
     "reviewed_targets": [
-      "rozkalns-weather-public-rpi5",
       "hermes-deals",
       "hermes-tech-public-rpi5",
       "rozkalns-cv-rpi5",

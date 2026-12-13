@@ -180,38 +180,14 @@ class RegistryTests(unittest.TestCase):
     def test_repository_registry_binds_exact_reviewed_targets(self):
         registry = sd.load_registry(ROOT / "ops/deploy/simple-deploy-targets-v1.json")
         self.assertTrue(registry.execution_enabled)
-        self.assertEqual(len(registry.targets), 5)
+        self.assertEqual(len(registry.targets), 4)
 
-        weather = registry.get("rozkalns-weather-public-rpi5")
-        self.assertEqual(weather.consumer_repository, "rozkalnsandris/rozkalns_weather")
-        self.assertEqual(weather.image, "ghcr.io/rozkalnsandris/rozkalns_weather")
-        self.assertEqual(weather.shared_workflow_sha, WEATHER_SHARED_SHA)
-        self.assertEqual(weather.compose.project, "rozkalns-weather-public")
-        self.assertEqual(weather.compose.file, "rozkalns-weather-public.yml")
-        self.assertEqual(weather.compose.service, "weather")
-        self.assertEqual(weather.health.liveness_url, "http://127.0.0.1:9180/health")
-        self.assertEqual(weather.health.readiness_state, "required")
-        self.assertEqual(weather.health.readiness_url, "http://127.0.0.1:9180/ready")
-        self.assertEqual(weather.wait_timeout_seconds, 180)
-        self.assertEqual(weather.persistent_volumes, ("weather_data",))
-        self.assertEqual(weather.registry_pull_profile, "public-anonymous-pull")
-        self.assertEqual(weather.forbidden_operations, sd.FORBIDDEN_OPERATIONS)
-
-        weather_compose = ROOT / "ops/deploy/simple-deploy-compose" / weather.compose.file
-        self.assertTrue(weather_compose.is_file())
-        self.assertEqual(sha256(weather_compose), weather.compose.file_sha256)
         self.assertEqual(
-            weather.compose.file_sha256,
-            "eddbe28efd5270c350adcf18413839ed80d27d95387473cf7f4e2bf68584a04c",
+            {target.target_alias for target in registry.targets},
+            {"hermes-deals", "hermes-tech-public-rpi5", "rozkalns-cv-rpi5", "coloring-pages-public-rpi5"},
         )
-
-        private_home_baseline = sd.load_registry(
-            ROOT / "ops/deploy/baselines/simple-deploy-targets-weather-private-home-v1.json"
-        )
-        self.assertEqual(
-            private_home_baseline.get("rozkalns-weather-public-rpi5").compose.file_sha256,
-            weather.compose.file_sha256,
-        )
+        with self.assertRaises(sd.SimpleDeployError):
+            registry.get("rozkalns-weather-public-rpi5")
 
         hermes = registry.get("hermes-deals")
         self.assertEqual(hermes.consumer_repository, "rozkalnsandris/hermes-deals")
@@ -765,106 +741,94 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(contract["issue"], 666)
         self.assertEqual(
             contract["status"],
-            "WEATHER_ACTIVE_HERMES_DEALS_TECH_CV_AND_COLORING_PAGES_SOURCE_TARGETS_REGISTERED_LIVE_CUTOVERS_REQUIRED",
+            "WEATHER_RETIRED_SOURCE_ONLY_FOUR_REVIEWED_TARGETS_LIVE_ALIGNMENT_REQUIRED",
         )
         self.assertEqual(contract["shared_contract"]["revision"], SHARED_SHA)
         self.assertTrue(contract["registry"]["execution_enabled_in_source"])
         self.assertEqual(contract["registry"]["initial_targets"], 1)
-        self.assertEqual(contract["registry"]["current_reviewed_targets"], 5)
+        self.assertEqual(contract["registry"]["current_reviewed_targets"], 4)
         self.assertTrue(contract["registry"]["target_adoption_requires_tracked_source_change"])
         reviewed = contract["registry"]["reviewed_targets"]
-        self.assertEqual(len(reviewed), 5)
-        self.assertEqual(reviewed[0]["target_alias"], "rozkalns-weather-public-rpi5")
+        self.assertEqual(len(reviewed), 4)
+        self.assertEqual(reviewed[0]["target_alias"], "hermes-deals")
         self.assertEqual(
             reviewed[0]["consumer_contract_revision"],
-            "f658041dfcd6f84994594ddac776b3cf9702e174",
-        )
-        self.assertEqual(reviewed[0]["shared_workflow_sha"], WEATHER_SHARED_SHA)
-        self.assertEqual(reviewed[0]["wait_timeout_seconds"], 180)
-        self.assertEqual(
-            reviewed[0]["private_runtime_config_path"],
-            "/etc/rozkalns-simple-deployer/private/rozkalns-weather-private-home.env",
-        )
-        self.assertEqual(reviewed[0]["operational_runtime_mode"], "private-home")
-        self.assertEqual(reviewed[1]["target_alias"], "hermes-deals")
-        self.assertEqual(
-            reviewed[1]["consumer_contract_revision"],
             "4467939c8c26378ee6d8dc3029fba2e562c5e48c",
         )
-        self.assertEqual(reviewed[1]["compatibility_prerequisite_issue"], 690)
-        self.assertEqual(reviewed[1]["source_registration_issue"], 692)
+        self.assertEqual(reviewed[0]["compatibility_prerequisite_issue"], 690)
+        self.assertEqual(reviewed[0]["source_registration_issue"], 692)
         self.assertEqual(
-            reviewed[1]["compose_sha256"],
+            reviewed[0]["compose_sha256"],
             "bc78b165b479b1dfcd7bcd12df28d09b649ca68f56d6bfdfa61be280f6e1dad3",
         )
-        self.assertEqual(reviewed[1]["liveness_url"], "http://127.0.0.1:9128/api/health")
-        self.assertEqual(reviewed[1]["readiness_state"], "not-applicable")
-        self.assertEqual(reviewed[1]["wait_timeout_seconds"], 180)
-        self.assertEqual(reviewed[1]["registry_pull_profile"], "public-anonymous-pull")
-        self.assertEqual(reviewed[2]["target_alias"], "hermes-tech-public-rpi5")
-        self.assertEqual(reviewed[3]["target_alias"], "rozkalns-cv-rpi5")
+        self.assertEqual(reviewed[0]["liveness_url"], "http://127.0.0.1:9128/api/health")
+        self.assertEqual(reviewed[0]["readiness_state"], "not-applicable")
+        self.assertEqual(reviewed[0]["wait_timeout_seconds"], 180)
+        self.assertEqual(reviewed[0]["registry_pull_profile"], "public-anonymous-pull")
+        self.assertEqual(reviewed[1]["target_alias"], "hermes-tech-public-rpi5")
+        self.assertEqual(reviewed[2]["target_alias"], "rozkalns-cv-rpi5")
         self.assertEqual(
-            reviewed[3]["consumer_contract_revision"],
+            reviewed[2]["consumer_contract_revision"],
             "139fb7046c77e1e58ec4a0876db3dddb96c85cb5",
         )
-        self.assertEqual(reviewed[3]["compatibility_prerequisite_pr"], 741)
+        self.assertEqual(reviewed[2]["compatibility_prerequisite_pr"], 741)
         self.assertEqual(
-            reviewed[3]["compose_sha256"],
+            reviewed[2]["compose_sha256"],
             "6f14d9cbe07b2c03c4e9e14172de4318c1e8d591b97dd595dd82aacb38b7f19c",
         )
-        self.assertEqual(reviewed[3]["persistent_data_home_resolution"], "passwd_database")
-        self.assertEqual(reviewed[3]["persistent_data_relative_path"], "docker/cv/bot/data")
-        self.assertEqual(reviewed[3]["compose_interpolation_env_path"], "/etc/rozkalns-simple-deployer/compose/.env")
+        self.assertEqual(reviewed[2]["persistent_data_home_resolution"], "passwd_database")
+        self.assertEqual(reviewed[2]["persistent_data_relative_path"], "docker/cv/bot/data")
+        self.assertEqual(reviewed[2]["compose_interpolation_env_path"], "/etc/rozkalns-simple-deployer/compose/.env")
         self.assertEqual(
-            reviewed[3]["compose_interpolation_variables"],
+            reviewed[2]["compose_interpolation_variables"],
             {"persistent_data": "ROZKALNS_CV_DATA_PATH"},
         )
-        self.assertFalse(reviewed[3]["persistent_data_create_host_path"])
+        self.assertFalse(reviewed[2]["persistent_data_create_host_path"])
         self.assertEqual(
-            reviewed[3]["private_runtime_config_path"],
+            reviewed[2]["private_runtime_config_path"],
             "/etc/rozkalns-simple-deployer/private/rozkalns-cv.env",
         )
         self.assertEqual(
-            reviewed[3]["private_runtime_config_materializer"],
+            reviewed[2]["private_runtime_config_materializer"],
             "scripts/materialize-simple-deploy-rozkalns-cv-private-env-v1.py",
         )
-        self.assertTrue(reviewed[3]["materializes_private_runtime_config_boundary"])
-        self.assertTrue(reviewed[3]["reuses_existing_persistent_data"])
-        self.assertEqual(reviewed[3]["liveness_url"], "http://127.0.0.1:8088/api/health")
-        self.assertEqual(reviewed[3]["readiness_state"], "required")
+        self.assertTrue(reviewed[2]["materializes_private_runtime_config_boundary"])
+        self.assertTrue(reviewed[2]["reuses_existing_persistent_data"])
+        self.assertEqual(reviewed[2]["liveness_url"], "http://127.0.0.1:8088/api/health")
+        self.assertEqual(reviewed[2]["readiness_state"], "required")
         self.assertEqual(
-            reviewed[3]["readiness_url"],
+            reviewed[2]["readiness_url"],
             "http://127.0.0.1:8088/api/health/ready",
         )
-        self.assertEqual(reviewed[3]["wait_timeout_seconds"], 180)
-        self.assertEqual(reviewed[3]["registry_pull_profile"], "public-anonymous-pull")
-        self.assertEqual(reviewed[4]["target_alias"], "coloring-pages-public-rpi5")
+        self.assertEqual(reviewed[2]["wait_timeout_seconds"], 180)
+        self.assertEqual(reviewed[2]["registry_pull_profile"], "public-anonymous-pull")
+        self.assertEqual(reviewed[3]["target_alias"], "coloring-pages-public-rpi5")
         self.assertEqual(
-            reviewed[4]["consumer_contract_revision"],
+            reviewed[3]["consumer_contract_revision"],
             "eaeed0c8f3d973dc938892abdd69d12437ac049e",
         )
-        self.assertEqual(reviewed[4]["source_registration_issue"], 838)
-        self.assertEqual(reviewed[4]["media_store_update_issue"], 855)
-        self.assertEqual(reviewed[4]["persistent_content_identity"], "coloring_pages_content")
+        self.assertEqual(reviewed[3]["source_registration_issue"], 838)
+        self.assertEqual(reviewed[3]["media_store_update_issue"], 855)
+        self.assertEqual(reviewed[3]["persistent_content_identity"], "coloring_pages_content")
         self.assertEqual(
-            reviewed[4]["persistent_content_host_path"],
+            reviewed[3]["persistent_content_host_path"],
             "/srv/coloring-pages-content/public",
         )
         self.assertEqual(
-            reviewed[4]["persistent_content_container_path"],
+            reviewed[3]["persistent_content_container_path"],
             "/var/lib/coloring-pages/public",
         )
-        self.assertTrue(reviewed[4]["persistent_content_read_only"])
-        self.assertFalse(reviewed[4]["persistent_content_create_host_path"])
+        self.assertTrue(reviewed[3]["persistent_content_read_only"])
+        self.assertFalse(reviewed[3]["persistent_content_create_host_path"])
         self.assertEqual(
-            reviewed[4]["compose_sha256"],
+            reviewed[3]["compose_sha256"],
             "142c30bdd1080de90360f287e5b6fae27611c535caef0a41a09a998528bcbbc2",
         )
-        self.assertEqual(reviewed[4]["liveness_url"], "http://127.0.0.1:9191/health")
-        self.assertEqual(reviewed[4]["readiness_state"], "required")
-        self.assertEqual(reviewed[4]["readiness_url"], "http://127.0.0.1:9191/ready")
-        self.assertEqual(reviewed[4]["wait_timeout_seconds"], 180)
-        self.assertEqual(reviewed[4]["registry_pull_profile"], "public-anonymous-pull")
+        self.assertEqual(reviewed[3]["liveness_url"], "http://127.0.0.1:9191/health")
+        self.assertEqual(reviewed[3]["readiness_state"], "required")
+        self.assertEqual(reviewed[3]["readiness_url"], "http://127.0.0.1:9191/ready")
+        self.assertEqual(reviewed[3]["wait_timeout_seconds"], 180)
+        self.assertEqual(reviewed[3]["registry_pull_profile"], "public-anonymous-pull")
         self.assertTrue(contract["activation"]["separate_exact_live_cutover_required"])
         self.assertTrue(
             contract["activation"]["rozkalns_cv_private_runtime_config_materialized_during_cutover"]

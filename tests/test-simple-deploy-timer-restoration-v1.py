@@ -27,7 +27,8 @@ class TimerRestorationDesignTests(unittest.TestCase):
         self.assertEqual(p["status"], "SOURCE_ONLY_NOT_INSTALLED_NO_RUNTIME_GUARD")
         self.assertTrue(self.registry["execution_enabled"])
         aliases = [t["target_alias"] for t in self.registry["targets"]]
-        self.assertEqual(len(aliases), 5)
+        self.assertEqual(len(aliases), 4)
+        self.assertNotIn("rozkalns-weather-public-rpi5", aliases)
         self.assertEqual(len(aliases), len(set(aliases)))
         self.assertEqual(p["source"]["reviewed_targets"], aliases)
         self.assertTrue(p["source"]["registry_enabled"])
