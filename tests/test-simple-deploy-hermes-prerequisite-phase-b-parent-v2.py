@@ -6,9 +6,12 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
+
+from historical_simple_deploy_install import HISTORICAL_SHA
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = ROOT / "scripts/materialize-simple-deploy-hermes-prerequisites-v2.py"
@@ -225,8 +228,13 @@ class HermesPhaseBParentCorrectionTests(unittest.TestCase):
         self.assertTrue(contract["classifier"]["permission_denied_is_not_absence"])
         self.assertFalse(contract["authority"]["privileged_host_metadata_access"])
 
-    def test_generic_phase_b_installer_boundary_is_unchanged_and_explicit(self) -> None:
-        source = GENERIC_INSTALLER.read_text(encoding="utf-8")
+    def test_retired_phase_b_installer_boundary_is_historical_and_explicit(self) -> None:
+        self.assertFalse(GENERIC_INSTALLER.exists())
+        source = subprocess.check_output(
+            ["/usr/bin/git", "-C", str(ROOT), "show",
+             f"{HISTORICAL_SHA}:scripts/install-simple-deploy-v1.py"],
+            text=True,
+        )
         self.assertIn('RUNTIME_USER = "rozkalns-simple-deployer"', source)
         self.assertIn('PHASE_B_STATE_ROOT = Path("/var/lib/rozkalns-simple-deployer")', source)
         self.assertIn("os.mkdir(path, 0o700)", source)
