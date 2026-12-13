@@ -35,6 +35,17 @@ class AdoptionTests(unittest.TestCase):
             self.fds[name] = fd
             self.addCleanup(os.close, fd)
         self.candidate = {p: (ROOT / p).read_bytes() for p in m.HASHES}
+        self.candidate[m.NEW_REGISTRY] = (ROOT / 'tests/fixtures/deploy_executor/simple-deploy-targets-before-weather-retirement.json').read_bytes()
+        self.source_fixture = self.base / 'historical-source'
+        self.source_fixture.mkdir()
+        for p, raw in self.candidate.items():
+            target = self.source_fixture / p
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+        for p in (m.SCRIPT, m.CONTRACT):
+            target = self.source_fixture / p
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / p).read_bytes())
         self.original = self.base / 'etc/targets.json'
         self.original.write_bytes(self.candidate[m.BASE_REGISTRY])
         self.original.chmod(0o444)
@@ -65,8 +76,8 @@ class AdoptionTests(unittest.TestCase):
                 self.assertEqual(expected, 'ed906786fd85169c6c555a3ac466b157edaf24a65fe12f60ee2ec6940ade20d0')
                 self.assertNotEqual(m.digest((ROOT / p).read_bytes()), expected)
             else:
-                self.assertEqual(m.digest((ROOT / p).read_bytes()), expected)
-        self.assertEqual(
+                self.assertEqual(m.digest(self.candidate[p]), expected)
+        self.assertNotEqual(
             (ROOT / m.NEW_REGISTRY).read_bytes(), self.candidate[m.NEW_REGISTRY]
         )
         m.registry_delta(self.candidate[m.BASE_REGISTRY], self.candidate[m.NEW_REGISTRY])
@@ -75,7 +86,7 @@ class AdoptionTests(unittest.TestCase):
         with self.assertRaises(m.Stop):
             m.registry_delta(self.candidate[m.BASE_REGISTRY], json.dumps(changed).encode())
 
-    def test_historical_source_guard_rejects_current_generic_helper(self):
+    def test_historical_source_guard_rejects_current_registry_and_generic_helper(self):
         sha = 'a' * 40
 
         def git_bytes(*args):
@@ -86,7 +97,7 @@ class AdoptionTests(unittest.TestCase):
             if args == ('ls-files', '--others', '--exclude-standard'):
                 return b''
             if args[0] == 'show':
-                return (ROOT / args[1].split(':', 1)[1]).read_bytes()
+                return (m.ROOT / args[1].split(':', 1)[1]).read_bytes()
             raise AssertionError(args)
 
         with patch.object(m, 'directory', return_value=contextlib.nullcontext()), \
@@ -95,8 +106,18 @@ class AdoptionTests(unittest.TestCase):
                 patch.object(m, 'registry_delta') as registry_delta:
             with self.assertRaises(m.Stop):
                 m.source_check(sha)
-        # Clean source and all earlier pins passed; the unchanged helper pin
-        # specifically rejected the new bytes before proceeding to registry work.
+        # The retired active registry must now fail at the earlier immutable pin.
+        self.assertEqual(reads.call_args.args, ('show', f'{sha}:{m.NEW_REGISTRY}'))
+        registry_delta.assert_not_called()
+        # Independently preserve the historical helper rejection with the pinned
+        # registry restored only inside a synthetic test source tree.
+        with patch.object(m, 'ROOT', self.source_fixture), \
+                patch.object(m, 'directory', return_value=contextlib.nullcontext()), \
+                patch.object(m, 'git', return_value=SimpleNamespace(returncode=0)), \
+                patch.object(m, 'git_bytes', side_effect=git_bytes) as reads, \
+                patch.object(m, 'registry_delta') as registry_delta:
+            with self.assertRaises(m.Stop):
+                m.source_check(sha)
         self.assertEqual(reads.call_args.args, ('show', f'{sha}:{m.EXECUTOR_SOURCE}'))
         registry_delta.assert_not_called()
 
@@ -741,7 +762,7 @@ class AdoptionTests(unittest.TestCase):
                 self.assertTrue(flags & os.O_PATH, 'env must never be opened for content')
             return original_open(name, flags, *args, **kwargs)
         with contextlib.ExitStack() as stack:
-            for name, value in (('ETC', etc), ('STATE', state), ('EXECUTOR', executor),
+            for name, value in (('ROOT', self.source_fixture), ('ETC', etc), ('STATE', state), ('EXECUTOR', executor),
                                 ('source_check', lambda sha: None), ('runtime_ids', lambda: (self.uid, self.gid)),
                                 ('quiescent', lambda *_: None), ('directory', fixture_directory),
                                 ('file_meta', file_meta), ('directory_meta', dir_meta), ('publish', publish)):
