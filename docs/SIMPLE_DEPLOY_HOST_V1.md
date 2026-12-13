@@ -32,7 +32,7 @@ The generic executor remains `ops/lib/deploy_executor/simple_deploy_v1.py`; addi
 - `ops/systemd/rozkalns-simple-deployer.service` and `.timer` — reviewed standing reconciliation units; only the already-activated Weather target is currently proven live through this path.
 - `tests/test-simple-deploy-v1.py` and `tests/test-simple-deploy-hermes-compat-v1.py` — tracked-target, adversarial and compatibility tests.
 - `ops/sysusers/rozkalns-simple-deployer.conf` — declarative static runtime principal plus explicit `docker` supplementary-group membership.
-- `scripts/install-simple-deploy-v1.py` + `ops/deploy/simple-deploy-installer-v1.json` — exact-SHA first-install source. The installer does not reload systemd, start/enable the timer, run Docker or reconcile a target.
+- Historical Weather-only first-install/Phase-B repair and Weather-data install/reconcile entrypoints were removed in #1615. The old installer contract is historical only; its reviewed bytes and original regression suite remain available at `c8d46a1e724c3dc3dceae8b8efcafb58dc9da02e`. The running generic SIMPLE-DEPLOY reconciler and four reviewed targets are not changed. A fresh installation or recovery must use separately reviewed current source, not the retired bootstrap.
 
 The tracked registry has `execution_enabled: true` and two reviewed source targets: `rozkalns-weather-public-rpi5` and `hermes-deals`. Only Weather has completed the one-time host activation. Target adoption remains a tracked source review, never a runtime parameter; source registration alone does not install a target on the host.
 

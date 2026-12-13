@@ -66,6 +66,10 @@ class Tests(unittest.TestCase):
         self.assertFalse(c["source_merge_authorizes_live"]); self.assertIn("ordinary-reconciliation-before-schema-ready",c["forbidden"]); self.assertIn("fixed-schema-container-absent-when-readiness-503",c["preconditions"]); self.assertEqual(c["consumer_source_sha"], bridge.EXPECTED_CONSUMER_SOURCE_SHA)
         install=json.loads((ROOT/"ops/deploy/simple-deploy-installer-v1.json").read_text())
         self.assertIn("database-or-data-mutation",install["not_performed_by_installer"])
+        self.assertEqual(install["status"], "RETIRED_HISTORICAL_ONLY_NO_INSTALLER")
+        self.assertTrue(install["retirement"]["historical_only"])
+        self.assertFalse(install["retirement"]["current_installation_enabled"])
+        self.assertFalse((ROOT / "scripts/install-simple-deploy-v1.py").exists())
         self.assertTrue(any(x.get("source")=="ops/bin/rozkalns-simple-deploy-weather-schema-init" for x in install["files"]))
     def test_pass_uses_immutable_digest_external_existing_volume_and_no_cleanup(self):
         fx=Fixture()
