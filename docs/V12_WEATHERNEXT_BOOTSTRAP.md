@@ -1,5 +1,12 @@
 # V12 WeatherNext private-installer bootstrap
 
+**RETIRED — historical reference only (#1615).** The WeatherNext privileged
+bootstrap is removed from the current controlled-deploy engine source. The
+historical implementation and regression are preserved at `4e3e722c3b2a1d306ab96ea21aa3b8c3fc18cba8`.
+Do not use the historical instructions to install or activate this capability.
+Source retirement does not change installed releases or authorize host cleanup.
+
+
 Issue `RPi5_main#557` extends the existing V12 root-isolated deploy engine with exactly one capability-specific operation:
 
 - operation: `rpi5.weathernext-private-installer-boundary.install.v1`;

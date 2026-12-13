@@ -7,11 +7,10 @@ script="$repo/scripts/rpi5-deploy"
 python="$repo/scripts/rpi5_deploy.py"
 lib="$repo/scripts/rpi5_deploy_lib.py"
 tx="$repo/scripts/rpi5_deploy_tx.py"
-weathernext_bootstrap="$repo/scripts/rpi5_weathernext_bootstrap.py"
 manifest="$repo/ops/deploy/targets.json"
 
 bash -n "$script"
-python3 -m py_compile "$python" "$lib" "$tx" "$weathernext_bootstrap"
+python3 -m py_compile "$python" "$lib" "$tx"
 python3 - "$manifest" <<'PY'
 import json
 import sys
@@ -94,7 +93,6 @@ for relative in \
     scripts/rpi5_deploy.py \
     scripts/rpi5_deploy_lib.py \
     scripts/rpi5_deploy_tx.py \
-    scripts/rpi5_weathernext_bootstrap.py \
     ops/deploy/targets.json \
     ops/bin/rpi5-backup \
     ops/bin/rpi5-backup-serialized \
@@ -131,7 +129,6 @@ old_rotate_sha="$(sha256sum "$fake_root/etc/logrotate.d/rpi5-backup" | awk '{pri
     git config user.email test@example.invalid
     git add \
         scripts/rpi5-deploy scripts/rpi5_deploy.py scripts/rpi5_deploy_lib.py scripts/rpi5_deploy_tx.py \
-        scripts/rpi5_weathernext_bootstrap.py \
         ops/deploy/targets.json ops/bin/rpi5-backup ops/bin/rpi5-backup-serialized \
         ops/lib/rpi5-maintenance-locks.sh ops/cron.d/rpi5-backup ops/logrotate.d/rpi5-backup \
         ops/backup/rpi5-backup.conf.example baselines/runtime/current.json
@@ -180,12 +177,38 @@ metadata_path, wrapper_path = deploy.stage_engine_release(stage, release, commit
 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
 assert metadata["schema"] == deploy.ENGINE_SCHEMA
 assert metadata["installed_from_commit"] == commit
-assert set(metadata["source_files"]) == set(deploy.ENGINE_SOURCE_FILES)
-assert set(metadata["installed_files"]) == set(deploy.ENGINE_INSTALLED_FILES)
+assert set(metadata["source_files"]) == set(deploy.ENGINE_SOURCE_FILES) == {
+    "scripts/rpi5-deploy", "scripts/rpi5_deploy.py", "scripts/rpi5_deploy_lib.py",
+    "scripts/rpi5_deploy_tx.py", "ops/deploy/targets.json",
+}
+assert metadata["installed_files"].keys() == deploy.ENGINE_INSTALLED_FILES.keys() == {
+    "rpi5_deploy.py", "rpi5_deploy_lib.py", "rpi5_deploy_tx.py",
+}
+assert {name: item["mode"] for name, item in metadata["installed_files"].items()} == {
+    "rpi5_deploy.py": "0500", "rpi5_deploy_lib.py": "0400", "rpi5_deploy_tx.py": "0400",
+}
+assert not (stage / "rpi5_weathernext_bootstrap.py").exists()
+assert {p.name for p in stage.iterdir()} == {
+    "rpi5_deploy.py", "rpi5_deploy_lib.py", "rpi5_deploy_tx.py",
+    "engine-source.json", "rpi5-deploy-wrapper",
+}
 assert metadata["wrapper_sha256"] == deploy.sha256_file(wrapper_path)
 assert "exec /usr/bin/env -i" in wrapper_path.read_text(encoding="utf-8")
 print("controlled deploy engine release staging: PASS")
 PY
+
+# The retired capability must fail at the parser and must not enter the privileged path.
+[[ ! -e "$repo/scripts/rpi5_weathernext_bootstrap.py" ]]
+if bash "$fake_repo/scripts/rpi5-deploy" weather-private-installer-bootstrap --authorization-issue-number 1 >"$work/retired-command.out" 2>&1; then
+    echo "controlled deploy: retired WeatherNext command was accepted" >&2
+    exit 1
+fi
+grep -Fq 'invalid choice' "$work/retired-command.out"
+if grep -Fq 'weather-private-installer-bootstrap' <(bash "$fake_repo/scripts/rpi5-deploy" --help); then
+    echo "controlled deploy: retired command is still advertised" >&2
+    exit 1
+fi
+echo "controlled deploy retired capability: PASS"
 
 # V25 control-plane drift is never repaired by the generic deploy engine.
 printf '%s\n' '# synthetic drift' >> "$fake_root/usr/local/sbin/rpi5-backup"
