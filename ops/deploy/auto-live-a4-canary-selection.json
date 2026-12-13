@@ -27,8 +27,6 @@
     "dashboard_eligible_classes": [
       "AUTO_DEPLOY_SAFE"
     ],
-    "weather_manifest_path": "ops/deploy/auto-live-manifests/rozkalns-weather.json",
-    "weather_eligible_classes": [],
     "candidate_set_is_manifest_index_derived": true,
     "undeclared_candidate_result": "BLOCKED"
   },

@@ -109,7 +109,6 @@ assert manifests_index["activation"]["historical_live_authorization_reuse"] is F
 expected_manifest_paths = {
     "ops/deploy/auto-live-manifests/dashboard-rpi5.json",
     "ops/deploy/auto-live-manifests/hermes-deals.json",
-    "ops/deploy/auto-live-manifests/rozkalns-weather.json",
 }
 assert {item["path"] for item in manifests_index["manifests"]} == expected_manifest_paths
 
@@ -155,13 +154,8 @@ assert dashboard["automatic_eligibility"]["eligible_classes"] == ["AUTO_DEPLOY_S
 assert operations[dashboard["static_operation_id"]]["queue_match"]["deploy_class"] == "AUTO_DEPLOY_SAFE"
 assert operations[dashboard["static_operation_id"]]["ordinary_live_all_eligible"] is True
 
-weather = manifests["rozkalns-weather.public-runtime-release.v1"]
-assert weather["required_ci"]["workflow_path"] == ".github/workflows/tests.yml"
-assert weather["required_ci"]["workflow_name"] == "Backend tests"
-assert weather["required_ci"]["required_gate"] == "pytest"
-assert weather["automatic_eligibility"]["eligible_classes"] == []
-assert operations[weather["static_operation_id"]]["authorization_class"] == "STRICT"
-assert operations[weather["static_operation_id"]]["ordinary_live_all_eligible"] is False
+assert "rozkalns-weather.public-runtime-release.v1" not in manifests
+assert not (ROOT / "ops/deploy/auto-live-manifests/rozkalns-weather.json").exists()
 
 
 def classify(manifest, paths):
@@ -189,12 +183,6 @@ assert classify(dashboard, ["apps/server/src/example.ts"]) == "MANUAL_ROLLOUT_RE
 assert classify(dashboard, ["ops/production/example.json"]) == "DB_HOST_APPLY_REQUIRED"
 assert classify(dashboard, ["apps/web/src/example.tsx", "ops/production/example.json"]) == "DB_HOST_APPLY_REQUIRED"
 assert classify(dashboard, ["unclassified.future"]) == "BLOCKED"
-
-assert classify(weather, ["docs/OPERATIONS.md"]) == "NO_DEPLOY"
-assert classify(weather, ["src/rozkalns_weather/app.py"]) == "MANUAL_ROLLOUT_REQUIRED"
-assert classify(weather, ["deploy/runtime-descriptor.json"]) == "DB_HOST_APPLY_REQUIRED"
-assert classify(weather, ["src/rozkalns_weather/app.py", "deploy/runtime-descriptor.json"]) == "DB_HOST_APPLY_REQUIRED"
-assert classify(weather, ["unclassified.future"]) == "BLOCKED"
 
 invariants = manifests_index["invariants"]
 assert invariants["full_production_baseline_to_target_range_required"] is True

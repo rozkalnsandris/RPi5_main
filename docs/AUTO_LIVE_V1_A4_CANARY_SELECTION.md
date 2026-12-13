@@ -16,7 +16,7 @@ A0-A3 remain source-complete and mutation-disabled. The global executor registry
 
 The canonical A4 durable state is `A4_DISCOVERY_READY_NO_CANARY_SELECTED`.
 
-No candidate repository SHA is stored as the canonical A4 current state. Candidate repository `main` SHAs and exact-SHA CI are fresh point-in-time evaluation evidence only. A normal Dashboard or Weather merge therefore does not require an `RPi5_main` continuity PR by itself.
+No candidate repository SHA is stored as the canonical A4 current state. Candidate repository `main` SHAs and exact-SHA CI are fresh point-in-time evaluation evidence only. A normal Dashboard merge therefore does not require an `RPi5_main` continuity PR by itself.
 
 Continuity changes only when durable A4 policy/state changes: candidate eligibility policy, discovery contract, selected canary, activation state, or equivalent reviewed control-plane semantics.
 
@@ -33,7 +33,7 @@ Each indexed manifest must still pass the existing A3 source-contract validation
 - deterministic health/postconditions;
 - sensitive exclusions and fail-closed failure policy.
 
-Dashboard is currently the only manifest that declares `AUTO_DEPLOY_SAFE` eligibility. Weather declares no automatic-eligible class and is therefore deterministically `NO_ELIGIBLE_CANARY` without requiring source or LIVE reads for candidate qualification.
+Dashboard is currently the only manifest that declares `AUTO_DEPLOY_SAFE` eligibility. Weather is retired (#1615) and is no longer a manifest-index candidate. Requests for the former manifest fail closed before repository reads.
 
 ## Source-first rejection
 
