@@ -56,7 +56,7 @@ from deploy_executor.weather_public_runtime_adapter import (
     TARGET_ALIAS,
 )
 
-REGISTRY_PATH = ROOT / "ops/deploy/executor-operations.json"
+REGISTRY_PATH = ROOT / "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 QUEUE_PATH = ROOT / "tests/fixtures/deploy_executor/queue_issue_weather_public_runtime_ready.json"
 SURFACE_PATH = ROOT / "ops/deploy/executor-p9-isolated-auth-surface.json"
 MACHINE_PATH = ROOT / "ops/deploy/weather-public-runtime-composite-live.json"

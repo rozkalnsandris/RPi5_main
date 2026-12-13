@@ -1,0 +1,979 @@
+{
+  "schema_version": 1,
+  "execution_enabled": false,
+  "operations": [
+    {
+      "operation_id": "rozkalns-control-center.merge-postcanary-reconcile.v1",
+      "source_repository": "rozkalnsandris/rozkalns-control-center",
+      "queue_match": {
+        "target_alias": "control-center-merge-postcanary-reconcile",
+        "execution_location_class": "github-actions-readonly",
+        "repository_entrypoint": ".github/workflows/phase3-merge-postcanary-readonly-reconcile.yml",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "control-center-merge-postcanary-reconcile",
+      "adapter_id": "rozkalns-control-center.merge-postcanary-reconcile.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "control-center.merge-postcanary-audit-row.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "control-center.read-only-reconciliation-run",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "GitHub merge/decision mutation",
+        "D1 write/migration/apply",
+        "Worker deploy",
+        "Cloudflare configuration mutation",
+        "GitHub App/credential/permission changes",
+        "host/runtime mutation"
+      ],
+      "dependencies": [
+        "source-repository-id:1329279953",
+        "workflow-source-blob:48a55c05eae0daee72d87abf66e04ea5b872dd58",
+        "target-repository-id:1328835922",
+        "workflow-trigger:owner-issue-comment-278-v1",
+        "d1-access:select-only-zero-write-v1",
+        "p9-trigger-dispatch:prohibited"
+      ],
+      "preflight": [
+        "LIVE-AUTH and READY queue envelope are independently revalidated",
+        "source repository stable ID is 1329279953 and authorized SHA is merged/reachable from current main",
+        "exact authorized source SHA CI is successful",
+        "reviewed post-canary workflow source blob remains 48a55c05eae0daee72d87abf66e04ea5b872dd58",
+        "workflow remains owner-comment triggered with contents/actions read and D1 SELECT-only zero-write assertions",
+        "P9 does not post the owner trigger comment or dispatch/rerun the workflow",
+        "operation remains execution-disabled with rollback policy NONE and one future read-only reconciliation maximum"
+      ],
+      "postconditions": [
+        "P9 result is DRY_RUN_READY only",
+        "MERGE_POST_SENT is false",
+        "REMOTE_D1_MUTATION is false",
+        "WORKER_MUTATION is false",
+        "CLOUDFLARE_CONFIG_MUTATION is false",
+        "GITHUB_DECISION_MUTATION is false",
+        "GITHUB_APP_PERMISSION_MUTATION is false",
+        "production mutation started is false"
+      ],
+      "required_github_evidence": [
+        "source repository stable identity",
+        "authorized SHA is merged/reachable from current main",
+        "exact-SHA CI completed successfully",
+        "post-canary workflow blob matches the reviewed Control Center identity",
+        "consumed Merge canary target evidence remains bounded to ops-workflows",
+        "LIVE-AUTH and READY queue remain separate authority and eligibility records"
+      ]
+    },
+    {
+      "operation_id": "dashboard-rpi5.production-release.v1",
+      "source_repository": "rozkalnsandris/dashboard_RPi5",
+      "queue_match": {
+        "target_alias": "dashboard-rpi5-production-release",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "tools/production-release-controller.mjs",
+        "deploy_class": "AUTO_DEPLOY_SAFE"
+      },
+      "target_alias": "dashboard-rpi5-production-release",
+      "adapter_id": "dashboard-rpi5.production-release.v1",
+      "authorization_class": "ORDINARY",
+      "ordinary_live_all_eligible": true,
+      "baseline": {
+        "kind": "queue_exact",
+        "resolver_id": "dashboard-release-plan.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "filesystem.apply-lock-lifecycle",
+          "max_operations": 1
+        },
+        {
+          "category": "filesystem.release-materialization",
+          "max_operations": 1
+        },
+        {
+          "category": "filesystem.current-pointer-swap",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "database writes",
+        "credential or permission changes",
+        "package/systemd/service/Docker/network/Cloudflare mutation",
+        "release deletion",
+        "automatic retry/cleanup/rollback",
+        "candidate-checkout JavaScript executed as root",
+        "arbitrary command/path/argv/environment authority"
+      ],
+      "dependencies": [
+        "trusted-controller-current-release.v1",
+        "descriptor-safe-candidate-staging.v1",
+        "separate-plan-pass.v1",
+        "genuine-source-delta-required.v1"
+      ],
+      "preflight": [
+        "READY and LIVE-AUTH bind the same exact Dashboard source SHA and target alias",
+        "exact source SHA is merged/reviewed and exact-SHA CI is successful",
+        "queue exact baseline matches a separately accepted trusted-controller PLAN",
+        "expected current differs from source SHA so the first-live mutation canary is not already-current/no-op",
+        "trusted current controller and candidate staging identities are independently revalidated before mutation",
+        "operation remains source-registered but globally execution-disabled until separate host/live enablement"
+      ],
+      "postconditions": [
+        "current release equals the exact authorized Dashboard source SHA",
+        "installed candidate digest equals the exact PLAN candidate SHA-256",
+        "previous release is retained",
+        "apply lock is absent on success and preserved on post-mutation failure",
+        "release deletions are zero",
+        "automatic retry cleanup and rollback are absent"
+      ],
+      "required_github_evidence": [
+        "exact Dashboard source repository and SHA",
+        "exact-SHA CI completed successfully",
+        "accepted trusted-controller PLAN with observed current and candidate SHA-256",
+        "READY queue contract hash",
+        "separate owner LIVE-AUTH for the exact normalized envelope"
+      ]
+    },
+    {
+      "operation_id": "hermes-deals.origin-path-audit.v1",
+      "source_repository": "rozkalnsandris/hermes-deals",
+      "queue_match": {
+        "target_alias": "hermes-deals-origin-path-audit",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "tools/runner/origin-path-rpi5-audit-dispatcher.sh",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "hermes-deals-origin-path-audit",
+      "adapter_id": "hermes-deals.origin-path-audit.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "hermes-deals.origin-path-registration.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "hermes-deals.read-only-audit-invocation",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "production database writes",
+        "production deployment/cutover",
+        "restart/configuration mutation",
+        "parser/collector behavior changes",
+        "runner registration/deregistration",
+        "GitHub App/credential/permission changes"
+      ],
+      "dependencies": [
+        "source-repository-id:1317143994",
+        "migration-contract:hermes-deals#787",
+        "workflow-source-blob:99a18c5f669e7880a8a8288c3f964285df87ae22",
+        "dispatcher-source-blob:f9bfd02c6d36bb54d5380e1f0c99a0195e2ff4bc",
+        "installer-source-blob:41f004420a0f5aed314aaefd796a54e14dbd17ea",
+        "probe-source-blob:2362e8eb578a7279c38fe4ed2a7d1edd05df891a",
+        "pull-helper-source-blob:4ef95c3f02b810b6b25721aa1b1b53d43b8ca572",
+        "pull-helper-capability:origin-path-audit",
+        "pull-helper-registration-schema:rozkalns.hermes-deals.origin-path-rpi5-pull-registration.v1",
+        "pull-helper-evidence-schema:rozkalns.hermes-deals.origin-path-rpi5-pull-evidence.v1",
+        "pull-helper-machine-id:rpi5",
+        "pull-helper-arguments:registered_source_sha,as_of",
+        "privileged-boundary:identity-only-dispatch-request-v1"
+      ],
+      "preflight": [
+        "LIVE-AUTH and READY queue envelope are independently revalidated before any privileged request",
+        "source repository stable ID is 1317143994 and authorized SHA is merged/reachable from current main",
+        "exact authorized source SHA CI is successful",
+        "origin-path workflow dispatcher installer and probe source blobs match the reviewed Hermes Deals identities",
+        "runner-independent pull helper blob capability schemas machine identity and two-argument interface match the reviewed Hermes Deals contract",
+        "root-owned registration is independently revalidated without taking command/path/argv authority from GitHub prose",
+        "poller remains unprivileged and sends identity only across the privileged boundary",
+        "operation remains execution-disabled with rollback policy NONE and one read-only audit invocation maximum"
+      ],
+      "postconditions": [
+        "sanitized dispatcher manifest is bound to authorized commit SHA and requested as-of date",
+        "production_apply_authorized is false",
+        "production_database_write is false",
+        "production_deployment is false",
+        "restart_or_configuration_mutation is false",
+        "reporting failure cannot authorize or replay a second execution"
+      ],
+      "required_github_evidence": [
+        "source repository stable identity",
+        "authorized SHA is merged/reachable from current main",
+        "exact-SHA CI completed successfully",
+        "workflow dispatcher installer and probe source blobs match the audited Hermes Deals identities",
+        "runner-independent pull helper source and interface match the audited Hermes Deals identities",
+        "LIVE-AUTH and READY queue remain separate authority and eligibility records"
+      ]
+    },
+    {
+      "operation_id": "hermes-deals.netto-missing-normal-price-nonroot-preflight-v2.v1",
+      "source_repository": "rozkalnsandris/hermes-deals",
+      "queue_match": {
+        "target_alias": "hermes-deals-netto-nonroot-preflight-v2",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "tools/runner/netto_missing_normal_price_nonroot_preflight_v2.py",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "hermes-deals-netto-nonroot-preflight-v2",
+      "adapter_id": "hermes-deals.netto-missing-normal-price-nonroot-preflight-v2.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "hermes-deals.netto-nonroot-preflight-v2-registration.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "hermes-deals.read-only-netto-nonroot-preflight-v2-invocation",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "arbitrary command/path/argv/environment authority",
+        "root/sudo authority",
+        "Docker authority",
+        "parser execution",
+        "production database writes",
+        "Review/publication writes",
+        "production deployment/cutover",
+        "systemd/service/host mutation",
+        "runner registration/deregistration",
+        "GitHub App/credential/permission changes",
+        "automatic retry/cleanup/rollback"
+      ],
+      "dependencies": [
+        "source-repository-id:1317143994",
+        "source-contract:RPi5_main#407",
+        "source-helper-issue:hermes-deals#858",
+        "source-helper-pr:hermes-deals#859",
+        "source-sha:067db7bd4b8057bc16a9bf0ef9ed8487127a0a05",
+        "pull-helper-source-path:tools/runner/netto_missing_normal_price_nonroot_preflight_v2.py",
+        "pull-helper-source-blob:0f8b01ed3129323cc59e526262b369cf33346aba",
+        "pull-helper-capability:netto-missing-normal-price-nonroot-preflight-v2",
+        "pull-helper-registration-schema:rozkalns.hermes-deals.netto-nonroot-preflight-v2-registration.v1",
+        "pull-helper-evidence-schema:rozkalns.hermes-deals.netto-nonroot-preflight-v2-evidence.v1",
+        "pull-helper-arguments:registered_source_sha",
+        "n9-manifest-sha256:2b180d67af4c5d1e586704088e3d685cff21ae2e12f3052254daf4553dd4e147",
+        "execution-boundary:nonroot-no-docker"
+      ],
+      "preflight": [
+        "READY and any later LIVE-AUTH bind the exact reviewed Hermes source SHA and target alias",
+        "Hermes repository stable ID is 1317143994 and source SHA 067db7bd4b8057bc16a9bf0ef9ed8487127a0a05 is merged/reachable from current main",
+        "exact reviewed Hermes source SHA CI completed successfully",
+        "Netto v2 helper source blob capability registration/evidence schemas and one-argument interface match reviewed Hermes source",
+        "helper contract remains non-root and rejects Docker-group authority while probing only fixed N9/corpus targets",
+        "evidence remains bounded and sanitized with parser/database/Review/deploy mutation flags false",
+        "operation remains STRICT and globally execution-disabled until separate source/host wiring and LIVE authorization"
+      ],
+      "postconditions": [
+        "registered_source_sha remains the exact reviewed Hermes source SHA",
+        "sudo_used is false",
+        "file_contents_exported is false",
+        "parser_executed is false",
+        "database_write_performed is false",
+        "review_write_performed is false",
+        "deployment_performed is false",
+        "runner registration state is unchanged",
+        "automatic retry cleanup and rollback are absent"
+      ],
+      "required_github_evidence": [
+        "Hermes source repository stable identity",
+        "reviewed source SHA is merged/reachable from current main",
+        "exact reviewed source SHA CI completed successfully",
+        "Netto v2 pull-helper Git blob and interface match reviewed Hermes source",
+        "READY queue contract hash",
+        "separate owner LIVE-AUTH for any future exact normalized invocation envelope"
+      ]
+    },
+    {
+      "operation_id": "hermes-deals.production-release.v1",
+      "source_repository": "rozkalnsandris/hermes-deals",
+      "queue_match": {
+        "target_alias": "hermes-deals-production",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "tools/runner/release/hermes-deals-deploy-main",
+        "deploy_class": "AUTO_DEPLOY_SAFE"
+      },
+      "target_alias": "hermes-deals-production",
+      "adapter_id": "hermes-deals.production-release.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "hermes-deals.production-baseline.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "application_release",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "MANUAL_ROLLOUT_REQUIRED range",
+        "DB_HOST_APPLY_REQUIRED range",
+        "unknown or ambiguous classification",
+        "credentials secrets permissions GitHub App changes",
+        "systemd service Docker network Cloudflare host or runner mutation",
+        "database Review publication parser collector or scheduler mutation",
+        "arbitrary command path argv environment or generic privileged execution",
+        "automatic retry cleanup rollback or alternate mutation path after mutation start"
+      ],
+      "dependencies": [
+        "source-repository-id:1317143994",
+        "source-anchor-sha:8015d6175b2b3c260fdb26546021bb17dcc5f4fb",
+        "workflow-source-blob:c45e14765881a82eb7e3d1bc3fe2f4f50cb0c38f",
+        "release-installer-source-blob:5ce5fa19e09db576b9daa9318c05bd9d8771900c",
+        "main-deploy-installer-source-blob:8aaeebb805dd884bf131f1a98fbb0c47a3cfbf23",
+        "required-ci-workflow-blob:89059e310ab3270001daef43fd8f22a38b258c99",
+        "required-ci-gate:FAST-LANE Merge Gate",
+        "auto-live-manifest:ops/deploy/auto-live-manifests/hermes-deals.json",
+        "manifest-state:INACTIVE_SOURCE_ONLY",
+        "global-execution:disabled"
+      ],
+      "preflight": [
+        "manifest is explicitly ACTIVE before any automatic mutation; current source state is INACTIVE_SOURCE_ONLY",
+        "complete production baseline to exact target range is classified and every mutating path is AUTO_DEPLOY_SAFE",
+        "exact target SHA is merged and reachable from current Hermes Deals main",
+        "exact target SHA FAST-LANE Merge Gate is successful",
+        "fresh production baseline matches the static operation resolver",
+        "reviewed release helper and installer identities match the registered source identities",
+        "one mutation-capable deployment is serialized for hermes-deals:production",
+        "no owner-required or unknown path classification exists in the complete range"
+      ],
+      "postconditions": [
+        "production identity equals the exact authorized target SHA",
+        "deterministic application health verification passes",
+        "no database migration or write is performed by AUTO_DEPLOY_SAFE operation class",
+        "no runner or repository settings mutation is performed",
+        "no automatic retry cleanup rollback or alternate mutation path occurs after mutation start"
+      ],
+      "required_github_evidence": [
+        "exact Hermes Deals repository and target SHA",
+        "target SHA is merged/reachable from current main",
+        "exact-SHA FAST-LANE Merge Gate completed successfully",
+        "complete production baseline to target range classification is AUTO_DEPLOY_SAFE",
+        "current reviewed workflow and release installer identities",
+        "active manifest identity and separate applicable LIVE authority"
+      ]
+    },
+    {
+      "operation_id": "hermes-deals.runner-smoke-audit.v1",
+      "source_repository": "rozkalnsandris/hermes-deals",
+      "queue_match": {
+        "target_alias": "hermes-deals-runner-smoke-audit",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": ".github/workflows/rpi5-audit-command.yml",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "hermes-deals-runner-smoke-audit",
+      "adapter_id": "hermes-deals.runner-smoke-audit.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "hermes-deals.runner-smoke-registration.v2"
+      },
+      "mutation_budget": [
+        {
+          "category": "hermes-deals.read-only-runner-smoke-invocation",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "arbitrary command/path/argv/environment authority",
+        "root or generic sudo execution",
+        "Docker authority or supplementary-group authority",
+        "systemd/service/network/firewall/DNS/Cloudflare mutation",
+        "credentials/secrets/tokens/private-key reads or changes",
+        "database/Review/publication/parser/collector/scheduler mutation",
+        "production deployment/cutover",
+        "runner registration/deregistration or repository settings mutation",
+        "automatic retry/cleanup/rollback/alternate mutation path"
+      ],
+      "dependencies": [
+        "source-repository-id:1317143994",
+        "source-sha:0e3b834f155cef7f9e964ddf02228c6a7ad1950c",
+        "workflow-source-blob:c9107e7597ff3ce1214cb32fb740346fa9d190aa",
+        "source-contract:RPi5_main#476",
+        "install-contract:ops/contracts/hermes-deals-runner-smoke-install-v2.json",
+        "helper-sha256:fc8ccc8a2179c23670d28bbe166e45f85769b8bd13c319e423f56c4f65b17bd4",
+        "registration-sha256:3bc7771d8480ac3a5a5de6ab7f0eb6710cf3aaa458c8a60eaffb5c8d8aaf5c10",
+        "execution-identity:hermes-deals-audit-canary-nologin-nonroot-no-docker-no-supplementary-groups",
+        "first-live-install-gate:hermes-deals.runner-smoke-audit.install.v1",
+        "global-execution:disabled"
+      ],
+      "preflight": [
+        "READY eligibility and separate owner LIVE-AUTH are independently revalidated before any helper invocation",
+        "Hermes source repository stable ID is 1317143994 and exact source SHA is merged/reachable from current main",
+        "exact Hermes source SHA CI is successful and reviewed audit workflow blob is c9107e7597ff3ce1214cb32fb740346fa9d190aa",
+        "runner-smoke capability-specific host installation is separately proven from merged RPi5_main source with exact-main CI",
+        "installed helper and registration match fixed SHA-256 owner mode and no-follow regular-file identities",
+        "execution identity is exactly hermes-deals-audit-canary with /usr/sbin/nologin non-root no Docker and no supplementary groups",
+        "helper takes no caller-selected command path argv or environment and operation remains STRICT",
+        "registry remains globally execution-disabled until a separate reviewed control-plane activation"
+      ],
+      "postconditions": [
+        "sanitized runner-smoke helper output is bound to the registered exact Hermes source SHA",
+        "helper executes only as hermes-deals-audit-canary and never as root",
+        "supplementary group and Docker authority remain absent",
+        "production_apply_authorized is false",
+        "production deployment database Review publication parser collector scheduler systemd Docker network and runner mutations are absent",
+        "automatic retry cleanup rollback and alternate mutation paths are absent"
+      ],
+      "required_github_evidence": [
+        "Hermes source repository stable identity",
+        "authorized Hermes source SHA is merged/reachable from current main",
+        "exact Hermes source SHA CI completed successfully",
+        "reviewed audit workflow blob matches the frozen source identity",
+        "merged RPi5_main #476 install source and exact-main CI",
+        "fixed helper and registration content identities",
+        "READY queue contract hash",
+        "separate owner LIVE-AUTH for the exact normalized canary envelope"
+      ]
+    },
+    {
+      "operation_id": "hermes-deals.source-sync.v1",
+      "source_repository": "rozkalnsandris/hermes-deals",
+      "queue_match": {
+        "target_alias": "hermes-deals-source-sync",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": ".github/workflows/rpi-source-sync.yml",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "hermes-deals-source-sync",
+      "adapter_id": "hermes-deals.source-sync.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "hermes-deals.source-sync-canonical-checkout.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "source-checkout-fast-forward",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "caller-selected Git subcommand, command, path, argv or environment authority",
+        "caller-selected checkout path, remote URL, branch, ref or upstream authority",
+        "reset, force checkout, rebase, hard clean or history rewrite",
+        "arbitrary ref fetch or generic privileged shell transport",
+        "production deployment, database, Review, publication or retained-evidence mutation",
+        "systemd, Docker, network, Cloudflare, package, user, group, credential or runner mutation",
+        "READY, LIVE-AUTH, replay consumption or synthetic runtime receipt creation in Job 6",
+        "automatic retry, cleanup, rollback or alternate mutation after mutation start"
+      ],
+      "dependencies": [
+        "source-repository-id:1317143994",
+        "rpi5-main-repository-id:1323383044",
+        "workflow-path:.github/workflows/rpi-source-sync.yml",
+        "workflow-blob:b2f4eee1d1c503cf0c47b6099e748d6e6fd6d560",
+        "canonical-checkout:RPi5_CHECKOUT_PARENT/hermes-deals",
+        "canonical-branch:main",
+        "canonical-ref:refs/heads/main",
+        "canonical-upstream:origin/main",
+        "future-live-gate:hermes-deals.source-sync.sync.v1",
+        "source-contract:ops/contracts/hermes-deals-source-sync-v1.json"
+      ],
+      "preflight": [
+        "future authorization binds one exact 40-hex target SHA for hermes-deals.source-sync.v1",
+        "target SHA is derived from a merged same-repository PR and is reachable from current Hermes main",
+        "exact target SHA CI succeeds or reviewed tree-equivalent PR-head CI matches the workflow contract",
+        "canonical checkout is RPi5_CHECKOUT_PARENT/hermes-deals on main with refs/heads/main and origin/main",
+        "canonical checkout exists as a clean Git worktree with exact repository and remote identity",
+        "current checkout HEAD can advance to the exact target by fast-forward only",
+        "operation remains STRICT and globally execution-disabled until later reviewed LIVE activation"
+      ],
+      "postconditions": [
+        "future successful execution ends at the exact authorized target SHA on clean main",
+        "canonical repository, checkout path, remote, branch, ref and upstream identities remain unchanged",
+        "no reset, rebase, force checkout, clean or history rewrite occurs",
+        "no production deploy, database, Review, publication, evidence, scheduler or service mutation occurs",
+        "post-mutation failure has no automatic retry, cleanup, rollback or alternate mutation path"
+      ],
+      "required_github_evidence": [
+        "Hermes source repository stable identity 1317143994",
+        "target SHA is from a merged same-repository PR and reachable from current main",
+        "exact-SHA CI success or explicitly validated tree-equivalent exact PR-head CI",
+        "reviewed source-sync workflow blob b2f4eee1d1c503cf0c47b6099e748d6e6fd6d560",
+        "separate owner LIVE authorization before any canonical checkout mutation"
+      ]
+    },
+    {
+      "operation_id": "rpi5-main.weather-operator-upgrade-v7.v1",
+      "source_repository": "rozkalnsandris/RPi5_main",
+      "queue_match": {
+        "target_alias": "rpi5-main-weather-operator-upgrade-v7",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "ops/bin/rozkalns-weather-public-runtime-operator-upgrade-v7",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "rpi5-main-weather-operator-upgrade-v7",
+      "adapter_id": "rpi5-main.weather-operator-upgrade-v7.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "rpi5-main.weather-operator-upgrade-v7-baseline.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "git.weather-operator-upgrade-v7-checkout-fetch",
+          "max_operations": 1
+        },
+        {
+          "category": "git.weather-operator-upgrade-v7-checkout-worktree-add",
+          "max_operations": 1
+        },
+        {
+          "category": "filesystem.weather-operator-upgrade-v7-atomic-replace",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "generic sudo/root shell or arbitrary privileged execution",
+        "caller-selected command/path/argv/environment/repository URL/source SHA/target/mutation plan",
+        "worktree cleanup/remove/prune/repair or mutation of v6 and older trusted checkouts",
+        "systemd service/timer mutation during the operator upgrade",
+        "Docker/container/volume or Weather application rollout",
+        "SQLite/schema/corpus/snapshot/database mutation",
+        "network/firewall/DNS/Cloudflare mutation",
+        "credentials/secrets/permissions/repository settings mutation",
+        "automatic retry/cleanup/rollback/alternate execution path"
+      ],
+      "dependencies": [
+        "source-contract:RPi5_main#537",
+        "owner-authorized-executor-roadmap:RPi5_main#236",
+        "identity-only-dispatch-schema:rozkalns.deploy-dispatch-request.v1",
+        "upgrade-contract:ops/deploy/weather-public-runtime-operator-upgrade-v7.json",
+        "checkout-contract:ops/deploy/rpi5-main-weather-public-runtime-operator-upgrade-v7-trusted-checkout-bootstrap.json",
+        "old-sha256:4058f89227b38dc62788b20fc82041113a9363a90b7fb9fd78743dd4fe41d27f",
+        "new-sha256:f6255bf1e80d2918555b0814b0690add739041ac11512297d904fce5e8fc0cf1",
+        "global-executor-execution:disabled",
+        "p8-mutation-dispatch:disabled"
+      ],
+      "preflight": [
+        "owner-authored LIVE-AUTH and referenced READY queue are independently revalidated from canonical GitHub state",
+        "authorized RPi5_main SHA is current/reachable and exact-SHA required CI is successful",
+        "identity-only request is fresh unchanged replay-available and bound to this exact STRICT operation",
+        "global executor execution and installed P8 mutation dispatch remain disabled until a separately reviewed host-capability gate",
+        "fresh origin/main equals the exact authorized SHA before worktree creation",
+        "v7 checkout is absent before its first bootstrap mutation and v6 checkout remains preserved",
+        "predecessor operator is exactly root:root 0755 with reviewed old SHA-256 before replacement",
+        "v7 entrypoint/module/source identities match reviewed source and no caller-selected execution parameters exist"
+      ],
+      "postconditions": [
+        "v7 trusted checkout is exact authorized SHA detached clean and uses the reviewed origin",
+        "v6 and all older trusted checkouts remain present and unmodified",
+        "installed operator SHA-256 is f6255bf1e80d2918555b0814b0690add739041ac11512297d904fce5e8fc0cf1",
+        "installed operator ownership/mode remains root:root 0755",
+        "installed Weather operator closure verification passes",
+        "no Docker/systemd application restart SQLite/corpus network/Cloudflare secret or credential mutation occurs",
+        "no automatic retry cleanup rollback or alternate privileged transport occurs"
+      ],
+      "required_github_evidence": [
+        "exact owner-authored LIVE-AUTH identity and unchanged body hash",
+        "referenced READY queue exact source SHA/target/operation envelope",
+        "authorized RPi5_main SHA merged/reachable from current main",
+        "exact-SHA RPi5_main CI success",
+        "reviewed #537 v7 source identities and #543 privileged-delivery source identities",
+        "separate owner authorization for any required host-capability installation and for the later exact v7 upgrade"
+      ]
+    },
+    {
+      "operation_id": "rozkalns-weather.public-runtime-release.v1",
+      "source_repository": "rozkalnsandris/rozkalns_weather",
+      "queue_match": {
+        "target_alias": "rozkalns-weather-public-rpi5",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "deploy/runtime-descriptor.json",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "rozkalns-weather-public-rpi5",
+      "adapter_id": "rozkalns-weather.public-runtime-release.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "rozkalns-weather.public-runtime-baseline.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "filesystem.release-materialization",
+          "max_operations": 1
+        },
+        {
+          "category": "docker.named-volume-ensure",
+          "max_operations": 1
+        },
+        {
+          "category": "docker.compose-build",
+          "max_operations": 1
+        },
+        {
+          "category": "docker.compose-application-apply",
+          "max_operations": 1
+        },
+        {
+          "category": "systemd.public-ingest-schedule-install-or-update",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "arbitrary command/path/argv/environment authority",
+        "credentials, HOME_LAT, HOME_LON or exact home coordinates",
+        "Google Cloud, BigQuery or WeatherNext private access",
+        "Cloudflare, network or firewall mutation",
+        "SQLite schema initialization or historical corpus backfill",
+        "corpus delete, restore, backup or destructive rollback",
+        "package install or generic sudo/root authority",
+        "repository settings, rulesets, permissions or secrets changes",
+        "automatic retry, cleanup or rollback"
+      ],
+      "dependencies": [
+        "source-repository-id:1359499204",
+        "handoff-design-source-sha:6296556e783967c0897abc4e27368295a1158c7e",
+        "runtime-descriptor-blob:dde970523486123e2809388bff9ed8b643cb6940",
+        "compose-public-blob:41b40d614907acd7f257c2fd4eea368de47fb1ea",
+        "public-ingest-schedule-blob:d67dd0bb606f6d25922972729a4ff1ad33a68224",
+        "handoff-doc-blob:8004da2243aa3bb3e1fb9917bc8819134f117cf8",
+        "runtime-class:public-only-rpi5",
+        "compose-services:schema-init,weather,public-ingest,readiness",
+        "persistent-volume:weather_data",
+        "database-url:sqlite:///data/weather.db",
+        "readiness-endpoint:/ready",
+        "weathernext-required:false",
+        "home-coordinates-required:false"
+      ],
+      "preflight": [
+        "READY and any later LIVE-AUTH bind one exact weather source SHA and target alias",
+        "weather repository stable ID is 1359499204 and authorized SHA is merged/reachable from current main",
+        "exact authorized weather source SHA CI is successful",
+        "runtime descriptor, Compose, schedule and handoff contract identities match reviewed source evidence",
+        "baseline resolver reports only sanitized deployment identity and no private runtime data",
+        "WeatherNext credentials and home coordinates are absent from the public-only operation",
+        "operation remains STRICT and globally execution-disabled until a separate reviewed LIVE gate"
+      ],
+      "postconditions": [
+        "deployed application identity would equal the exact authorized weather source SHA",
+        "/ready would report privacy-safe readiness without coordinates, credentials or host database path",
+        "persistent weather_data corpus volume would be retained across application replacement",
+        "WeatherNext would remain optional and access_pending until separately activated",
+        "recurring public ingest scheduling would remain independent from WeatherNext scheduling",
+        "application rollback would never imply SQLite rollback, delete or restore"
+      ],
+      "required_github_evidence": [
+        "weather repository stable identity",
+        "authorized weather SHA is merged/reachable from current main",
+        "exact-SHA weather CI completed successfully",
+        "reviewed runtime descriptor, Compose, ingest schedule and handoff blob identities",
+        "READY queue contract hash",
+        "separate owner LIVE-AUTH for any future exact normalized execution envelope"
+      ]
+    },
+    {
+      "operation_id": "rpi5-main.hermes-tech-simple-deploy-cutover.v1",
+      "source_repository": "rozkalnsandris/RPi5_main",
+      "queue_match": {
+        "target_alias": "hermes-tech-public-rpi5",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "ops/bin/hermes-tech-simple-deploy-cutover-v1",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "hermes-tech-public-rpi5",
+      "adapter_id": "rpi5-main.hermes-tech-simple-deploy-cutover.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "rpi5-main.hermes-tech-simple-deploy-cutover-baseline.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "filesystem.hermes-tech-cutover-operator-installation",
+          "max_operations": 2
+        },
+        {
+          "category": "filesystem.hermes-tech-cutover-operator-recovery",
+          "max_operations": 1
+        },
+        {
+          "category": "systemd.hermes-tech-legacy-runtime-retirement",
+          "max_operations": 3
+        },
+        {
+          "category": "filesystem.hermes-tech-simple-deploy-materialization",
+          "max_operations": 1
+        },
+        {
+          "category": "docker.hermes-tech-simple-deploy-application-apply",
+          "max_operations": 1
+        },
+        {
+          "category": "systemd.hermes-tech-target-timer-activation",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "generic sudo/root shell or arbitrary command execution",
+        "caller-selected command/path/argv/environment authority",
+        "unrelated service, timer, Docker, filesystem or host mutation",
+        "database schema or data mutation",
+        "credentials, secrets, permissions or protected configuration access",
+        "network, firewall, DNS or Cloudflare mutation",
+        "package, user, group, runner or repository-settings mutation",
+        "automatic retry, cleanup, rollback or alternate mutation path"
+      ],
+      "dependencies": [
+        "cutover-contract:ops/deploy/hermes-tech-simple-deploy-cutover-v1.json",
+        "cutover-installer:ops/bin/install-hermes-tech-simple-deploy-cutover-v1",
+        "cutover-operator:ops/bin/hermes-tech-simple-deploy-cutover-v1",
+        "exact-release-helper:ops/bin/hermes-tech-exact-reconcile-v1",
+        "simple-deploy-target-registry:ops/deploy/simple-deploy-targets-v1.json",
+        "simple-deploy-compose:ops/deploy/simple-deploy-compose/hermes-tech-public.yml",
+        "simple-deploy-compose-sha256:fd1ca0d00c79bfb5e5cd1be589ae13b378c5c223be0b61d3f14f31da687fe6b9",
+        "compatible-generic-deployer-identity:62fd973653754fb489bda5c7d803015def71a6f4",
+        "compatible-generic-deployer-sha256:ed906786fd85169c6c555a3ac466b157edaf24a65fe12f60ee2ec6940ade20d0",
+        "legacy-web-unit:hermes-tech-web.service",
+        "legacy-pull-timer-unit:hermes-tech-pull-deploy.timer",
+        "legacy-pull-service-unit:hermes-tech-pull-deploy.service",
+        "target-timer:target-scoped SIMPLE-DEPLOY timer template + hermes-tech-public-rpi5 instance",
+        "global-all-target-timer:rozkalns-simple-deployer.timer:must-remain-disabled",
+        "loopback-bind:127.0.0.1:8089",
+        "liveness:/health",
+        "readiness:/ready",
+        "global-execution:disabled",
+        "cutover-operator-recovery:issue-1449:installer-upgrade-apply"
+      ],
+      "preflight": [
+        "READY and separate owner LIVE-AUTH bind this exact STRICT target before any host mutation",
+        "authorized RPi5_main SHA is current/reachable and exact-SHA required CI is successful",
+        "fixed installer/operator/helper, cutover contract, SIMPLE-DEPLOY target registry and Hermes Tech Compose source match reviewed identities",
+        "installed generic SIMPLE-DEPLOY identity/module match the reviewed compatible baseline",
+        "authorized Hermes Tech immutable image digest and source label are exact before the first mutation",
+        "legacy hermes-tech-web.service is loaded and active and exact hermes-blog owns 127.0.0.1:8089 before mutation",
+        "legacy hermes-tech-pull-deploy.timer is loaded and active before mutation",
+        "legacy hermes-tech-pull-deploy.service is loaded and neither activating, deactivating nor failed",
+        "Hermes Tech SIMPLE-DEPLOY destination Compose and receipt are absent before first cutover",
+        "Hermes Tech target-scoped SIMPLE-DEPLOY timer is disabled/inactive and its service inactive",
+        "global --all SIMPLE-DEPLOY timer is disabled/inactive and remains outside this operation",
+        "if a prior partial LIVE installed the baseline closure, recovery requires exact baseline operator bytes, exact current helper bytes and absent fixed recovery stage before one operator-only replacement"
+      ],
+      "postconditions": [
+        "fixed cutover operator closure is root-owned at reviewed paths and identities",
+        "legacy Hermes Tech pull timer/service and web runtime are retired according to the reviewed one-time contract",
+        "Hermes Tech SIMPLE-DEPLOY Compose is materialized from the exact reviewed source identity",
+        "127.0.0.1:8089 ownership transfers from exact legacy hermes-blog through an observed unbound state to hermes-tech-public/hermes-tech",
+        "first reconcile uses the fixed exact-release adapter and receipt binds the authorized source SHA and immutable image digest",
+        "GET /health and GET /ready on 127.0.0.1:8089 return HTTP 200",
+        "target-scoped target-scoped SIMPLE-DEPLOY timer template + hermes-tech-public-rpi5 instance is enabled/active",
+        "global rozkalns-simple-deployer.timer remains disabled/inactive",
+        "no database, secret, network, unrelated host or repository-settings mutation occurs",
+        "post-mutation failure has no automatic retry, cleanup, rollback or alternate mutation path",
+        "when issue-1449 recovery is required, only the fixed Hermes Tech cutover operator file is atomically replaced; helper and runtime remain unchanged until the cutover phase"
+      ],
+      "required_github_evidence": [
+        "exact RPi5_main source SHA and successful exact-SHA required CI",
+        "reviewed fixed installer/operator/helper and Hermes Tech cutover contract identities",
+        "reviewed SIMPLE-DEPLOY target registry and Compose source identities",
+        "exact Hermes Tech consumer source SHA and immutable image digest from successful publication evidence",
+        "READY queue envelope for hermes-tech-public-rpi5",
+        "separate owner LIVE-AUTH for the exact one-time Hermes Tech operator install and cutover"
+      ]
+    },
+    {
+      "operation_id": "rpi5-main.rozkalns-cv-post-cutover-reconcile.v1",
+      "source_repository": "rozkalnsandris/RPi5_main",
+      "queue_match": {
+        "target_alias": "rozkalns-cv-post-cutover-reconcile",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "ops/bin/rozkalns-cv-post-cutover-reconcile",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "rozkalns-cv-post-cutover-reconcile",
+      "adapter_id": "rpi5-main.rozkalns-cv-post-cutover-reconcile.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "rpi5-main.rozkalns-cv-post-cutover-reconcile-baseline.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "docker.rozkalns-cv-legacy-cvbot-retirement",
+          "max_operations": 2
+        },
+        {
+          "category": "filesystem.rozkalns-cv-legacy-control-retirement",
+          "max_operations": 12
+        },
+        {
+          "category": "systemd.daemon-reload",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "healthy SIMPLE-DEPLOY rozkalns-cv container lifecycle or image mutation",
+        "SIMPLE-DEPLOY registry compose receipt timer service or identity mutation",
+        "private env source or protected private env boundary content access or mutation",
+        "persistent CV data content access copy migration reownership or deletion",
+        "deploy evidence or backup deletion",
+        "database or application-data mutation",
+        "network firewall DNS or Cloudflare mutation",
+        "package user group runner repository-settings secrets or permissions mutation",
+        "generic command path argv environment or arbitrary shell authority",
+        "automatic retry cleanup rollback or alternate mutation path"
+      ],
+      "dependencies": [
+        "issue:RPi5_main#913",
+        "contract:ops/deploy/rozkalns-cv-post-cutover-reconciliation-v1.json",
+        "live-cv-source-sha:6c226ac797602007b960da8dad114f794f450717",
+        "live-cv-image-digest:sha256:dd33f110db46f92953241680bf86b475cdbb10fd76ec7f5e5ec6299ea2a97480",
+        "legacy-production-state-sha:4986a6d80460bd6d7681c70e09e61a15e31007f4",
+        "legacy-cvbot-image:rozkalns-cv-cvbot:8661337c1020c4d70e1da129209c5ffd7ad9bf7e",
+        "loopback-bind:127.0.0.1:8088",
+        "global-execution:disabled"
+      ],
+      "preflight": [
+        "READY and separate owner LIVE authority bind the exact reviewed RPi5_main SHA before any host mutation",
+        "exact RPi5_main source SHA is current/reachable and required exact-SHA CI is successful",
+        "healthy SIMPLE-DEPLOY rozkalns-cv/cv owns 127.0.0.1:8088 with exact source and immutable image digest",
+        "legacy cvbot exact image compose identity restart policy and residual restart evidence match the reviewed contract",
+        "legacy production state equals the exact reviewed stale SHA",
+        "legacy pull timer is disabled/inactive and service is inactive",
+        "every retirement file is a non-symlink regular file with exact reviewed root ownership and mode",
+        "operation and global executor registry remain execution-disabled until separate exact LIVE authorization"
+      ],
+      "postconditions": [
+        "legacy cvbot is absent after stop then non-force removal",
+        "all allowlisted stale legacy production-state and controller files are absent",
+        "systemd daemon reload completed after unit-file retirement",
+        "SIMPLE-DEPLOY live container ID source digest compose identity port ownership liveness and readiness remain unchanged",
+        "private env persistent data SIMPLE-DEPLOY receipt compose registry deploy evidence and backups remain untouched",
+        "no database application-data network firewall DNS or Cloudflare mutation occurred",
+        "post-mutation failure has no automatic retry cleanup rollback or alternate mutation path"
+      ],
+      "required_github_evidence": [
+        "exact RPi5_main source SHA and successful exact-SHA required CI",
+        "exact live CV source SHA 6c226ac797602007b960da8dad114f794f450717",
+        "immutable live CV image digest sha256:dd33f110db46f92953241680bf86b475cdbb10fd76ec7f5e5ec6299ea2a97480",
+        "reviewed post-cutover reconciliation contract and operator source identity",
+        "READY envelope for rozkalns-cv-post-cutover-reconcile",
+        "separate owner LIVE authorization for the exact one-time reconciliation"
+      ]
+    },
+    {
+      "operation_id": "rpi5-main.hermes-tech-simple-deploy-resume.v1",
+      "source_repository": "rozkalnsandris/RPi5_main",
+      "queue_match": {
+        "target_alias": "hermes-tech-public-rpi5",
+        "execution_location_class": "trusted-home-host",
+        "repository_entrypoint": "ops/bin/hermes-tech-simple-deploy-resume-v1",
+        "deploy_class": "STRICT_LIVE_AUTH_REQUIRED"
+      },
+      "target_alias": "hermes-tech-public-rpi5",
+      "adapter_id": "rpi5-main.hermes-tech-simple-deploy-resume.v1",
+      "authorization_class": "STRICT",
+      "ordinary_live_all_eligible": false,
+      "baseline": {
+        "kind": "resolver",
+        "resolver_id": "rpi5-main.hermes-tech-simple-deploy-resume-baseline.v1"
+      },
+      "mutation_budget": [
+        {
+          "category": "filesystem.hermes-tech-exact-helper-recovery",
+          "max_operations": 1
+        },
+        {
+          "category": "filesystem.hermes-tech-resume-operator-installation",
+          "max_operations": 1
+        },
+        {
+          "category": "docker.hermes-tech-simple-deploy-application-apply",
+          "max_operations": 1
+        },
+        {
+          "category": "systemd.hermes-tech-target-timer-activation",
+          "max_operations": 1
+        }
+      ],
+      "rollback_policy": "NONE",
+      "exclusions": [
+        "legacy Hermes Tech runtime restart or rollback",
+        "Compose rematerialization removal or cleanup",
+        "generic sudo/root shell or arbitrary command execution",
+        "caller-selected command path argv environment authority",
+        "unrelated service timer Docker filesystem or host mutation",
+        "database schema or data mutation",
+        "credentials secrets permissions or protected configuration access",
+        "network firewall DNS or Cloudflare mutation",
+        "global SIMPLE-DEPLOY all-target timer activation",
+        "automatic retry cleanup rollback or alternate mutation path"
+      ],
+      "dependencies": [
+        "issue:RPi5_main#1451",
+        "resume-contract:ops/deploy/hermes-tech-simple-deploy-resume-v1.json",
+        "resume-installer:ops/bin/install-hermes-tech-simple-deploy-cutover-v1",
+        "resume-operator:ops/bin/hermes-tech-simple-deploy-resume-v1",
+        "cutover-operator:ops/bin/hermes-tech-simple-deploy-cutover-v1",
+        "exact-release-helper:ops/bin/hermes-tech-exact-reconcile-v1",
+        "simple-deploy-compose-sha256:fd1ca0d00c79bfb5e5cd1be589ae13b378c5c223be0b61d3f14f31da687fe6b9",
+        "stale-status-sha256:42187d0258d92b4dfb644d8d2261a4dc604d77b81d542eb93d3637c5e681cf5d",
+        "compatible-generic-deployer-identity:62fd973653754fb489bda5c7d803015def71a6f4",
+        "compatible-generic-deployer-sha256:ed906786fd85169c6c555a3ac466b157edaf24a65fe12f60ee2ec6940ade20d0",
+        "loopback-bind:127.0.0.1:8089",
+        "global-execution:disabled"
+      ],
+      "preflight": [
+        "READY and separate owner LIVE authority bind exact current RPi5_main SHA and hermes-tech-public-rpi5",
+        "exact current-main required CI is successful and canonical checkout is clean exact main",
+        "installed cutover operator equals exact current-main source and installed helper equals exact reviewed issue-1451 recovery baseline before helper replacement",
+        "helper replacement and resume operator installation use only reviewed fixed paths and exact current-main bytes",
+        "legacy Hermes Tech web pull timer and pull service are already retired disabled or static and inactive",
+        "reviewed Hermes Tech Compose already exists with exact hash and no cutover stage exists",
+        "legacy and SIMPLE-DEPLOY Hermes containers are absent 127.0.0.1:8089 is unbound and success receipt is absent",
+        "stale status file equals the exact reviewed issue-1451 SHA-256",
+        "target-scoped Hermes SIMPLE-DEPLOY timer is disabled inactive and global all-target timer is disabled inactive",
+        "authorized Hermes Tech immutable image digest and source label remain exact"
+      ],
+      "postconditions": [
+        "installed exact helper and resume operator equal exact authorized current-main source identities",
+        "one fixed exact-release reconciliation succeeds and receipt binds exact source SHA and immutable image digest",
+        "hermes-tech-public/hermes-tech owns 127.0.0.1:8089",
+        "GET /health and GET /ready on 127.0.0.1:8089 return HTTP 200",
+        "target-scoped Hermes SIMPLE-DEPLOY timer is enabled active",
+        "global rozkalns-simple-deployer.timer remains disabled inactive",
+        "legacy Hermes Tech units remain retired and are never restarted",
+        "reviewed Compose remains exact and is not rematerialized or removed",
+        "no database secret network unrelated host or repository-settings mutation occurs",
+        "post-mutation failure has no automatic retry cleanup rollback or alternate mutation path"
+      ],
+      "required_github_evidence": [
+        "exact RPi5_main source SHA and successful exact-SHA required CI",
+        "reviewed issue-1451 helper fix installer resume operator and resume contract identities",
+        "exact Hermes Tech consumer source SHA and immutable image digest from successful publication evidence",
+        "public-safe host baseline matching the reviewed partial-cutover contract",
+        "separate owner LIVE authorization for exact helper recovery resume install and one resume execution"
+      ]
+    }
+  ]
+}

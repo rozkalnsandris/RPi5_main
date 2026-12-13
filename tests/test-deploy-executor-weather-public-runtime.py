@@ -41,7 +41,7 @@ from deploy_executor.weather_public_runtime_baseline import (
     resolve_public_runtime_baseline,
 )
 
-PRODUCTION_REGISTRY = ROOT / "ops" / "deploy" / "executor-operations.json"
+HISTORICAL_REGISTRY = ROOT / "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 QUEUE_FIXTURE = (
     ROOT
     / "tests"
@@ -60,7 +60,7 @@ def _queue() -> dict:
 
 
 def _prepared():
-    registry = load_registry(PRODUCTION_REGISTRY)
+    registry = load_registry(HISTORICAL_REGISTRY)
     normalized = normalize_ready_queue(
         _queue(), repository_full_name=QUEUE_REPOSITORY, registry=registry
     )
@@ -68,8 +68,16 @@ def _prepared():
 
 
 class WeatherPublicRuntimeRegistryTests(unittest.TestCase):
+    def test_retired_weather_queue_is_rejected_by_current_registry(self):
+        registry = load_registry(ROOT / "ops/deploy/executor-operations.json")
+        self.assertFalse(registry.execution_enabled)
+        with self.assertRaisesRegex(QueueNormalizationError, "UNKNOWN_OPERATION"):
+            normalize_ready_queue(
+                _queue(), repository_full_name=QUEUE_REPOSITORY, registry=registry
+            )
+
     def test_operation_is_static_strict_and_globally_disabled(self):
-        registry = load_registry(PRODUCTION_REGISTRY)
+        registry = load_registry(HISTORICAL_REGISTRY)
         self.assertFalse(registry.execution_enabled)
         operation = next(op for op in registry.operations if op.operation_id == OPERATION_ID)
         self.assertEqual(operation.source_repository, SOURCE_REPOSITORY)
@@ -104,7 +112,7 @@ class WeatherPublicRuntimeRegistryTests(unittest.TestCase):
         self.assertIn(f"handoff-doc-blob:{HANDOFF_DOC_BLOB}", prepared.dependencies)
 
     def test_unreviewed_entrypoint_cannot_select_weather_operation(self):
-        registry = load_registry(PRODUCTION_REGISTRY)
+        registry = load_registry(HISTORICAL_REGISTRY)
         issue = _queue()
         issue["body"] = issue["body"].replace(
             "`deploy/runtime-descriptor.json`", "`/tmp/attacker-selected.sh`"

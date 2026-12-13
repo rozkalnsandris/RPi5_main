@@ -52,7 +52,7 @@ class WeatherV9CanonicalOperationTests(unittest.TestCase):
 
         global_ids = {row["operation_id"] for row in global_registry["operations"]}
         self.assertFalse(global_registry["execution_enabled"])
-        self.assertIn(v7cap.OPERATION_ID, global_ids)
+        self.assertNotIn(v7cap.OPERATION_ID, global_ids)
         self.assertNotIn(cap.OPERATION_ID, global_ids)
 
     def test_capability_local_operation_keeps_exact_v9_transition(self) -> None:

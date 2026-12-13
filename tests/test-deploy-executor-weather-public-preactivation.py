@@ -47,7 +47,7 @@ from deploy_executor.weather_public_runtime_preactivation import (
     source_readiness,
 )
 
-PRODUCTION_REGISTRY = ROOT / "ops" / "deploy" / "executor-operations.json"
+HISTORICAL_REGISTRY = ROOT / "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 QUEUE_FIXTURE = (
     ROOT
     / "tests"
@@ -64,7 +64,7 @@ NOW = datetime(2026, 9, 8, 18, 45, 0, tzinfo=timezone.utc)
 
 
 def normalized_queue() -> dict[str, object]:
-    registry = load_registry(PRODUCTION_REGISTRY)
+    registry = load_registry(HISTORICAL_REGISTRY)
     raw = json.loads(QUEUE_FIXTURE.read_text(encoding="utf-8"))
     return normalize_ready_queue(
         raw,
