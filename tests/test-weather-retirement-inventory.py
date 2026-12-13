@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as raw:
     repo = Path(raw)
     module.git(repo, "init", "-q")
     module.git(repo, "config", "user.name", "Synthetic test")
-    module.git(repo, "config", "user.email", "synthetic@example.invalid")
+    module.git(repo, "config", "user.email", "synthetic@example.com")
     files = {
         "ops/weather.py": "pass\n",
         "scripts/consumer.py": "# WEATHERNEXT\n",
