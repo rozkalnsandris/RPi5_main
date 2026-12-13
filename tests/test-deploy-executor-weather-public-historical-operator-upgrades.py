@@ -128,6 +128,9 @@ def run_historical_tests(sha: str, tests: tuple[str, ...]) -> None:
                     [sys.executable, str(checkout / relative)],
                     cwd=checkout,
                     env=env,
+                    # Frozen fixtures expect mkdir(0755) to create 0755.
+                    # Normalize only the synthetic child, never the host umask.
+                    umask=0o022,
                     check=True,
                 )
         finally:
@@ -185,7 +188,13 @@ class HistoricalWeatherOperatorUpgradeTests(unittest.TestCase):
                 self.assertEqual(current, historical)
 
     def test_v3_v4_positive_suites_run_at_reviewed_historical_snapshot(self) -> None:
-        run_historical_tests(LEGACY_HISTORICAL_SHA, LEGACY_HISTORICAL_TESTS)
+        # Reproduce the restrictive RPi5 operator umask without changing
+        # any frozen historical test or production permission check.
+        previous_umask = os.umask(0o077)
+        try:
+            run_historical_tests(LEGACY_HISTORICAL_SHA, LEGACY_HISTORICAL_TESTS)
+        finally:
+            os.umask(previous_umask)
 
     def test_v7_positive_suite_runs_at_reviewed_historical_snapshot(self) -> None:
         run_historical_tests(V7_HISTORICAL_SHA, V7_HISTORICAL_TESTS)
