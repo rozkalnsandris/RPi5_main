@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -266,8 +267,22 @@ class P9HostWiringTests(unittest.TestCase):
         )
 
     def test_control_baseline_operator_is_executable_source(self):
-        operator = ROOT / "ops/bin/rozkalns-deploy-p9-control-baseline"
-        self.assertEqual(stat.S_IMODE(operator.stat().st_mode), 0o755)
+        relative = "ops/bin/rozkalns-deploy-p9-control-baseline"
+        operator = ROOT / relative
+        # Git tracks executable intent, not the checkout's complete POSIX mode.
+        # A restrictive umask may legitimately produce 0700 or 0750.
+        mode = operator.lstat().st_mode
+        self.assertTrue(stat.S_ISREG(mode))
+        self.assertEqual(mode & 0o500, 0o500)
+        self.assertEqual(mode & 0o7022, 0)
+        entries = subprocess.check_output(
+            ["git", "ls-files", "--stage", "--", relative],
+            cwd=ROOT, text=True,
+        ).splitlines()
+        self.assertEqual(len(entries), 1)
+        metadata, path = entries[0].split("\t", 1)
+        index_mode, _, stage = metadata.split()
+        self.assertEqual((index_mode, stage, path), ("100755", "0", relative))
 
 
 if __name__ == "__main__":
