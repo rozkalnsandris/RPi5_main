@@ -46,14 +46,6 @@
     "weather": [
       [
         "python3",
-        "./tests/test-simple-deploy-weather-schema-init-v1.py"
-      ],
-      [
-        "python3",
-        "./tests/test-simple-deploy-weather-data-v1.py"
-      ],
-      [
-        "python3",
         "./tests/test-install-simple-deploy-weather-data-v1.py"
       ],
       [
@@ -66,14 +58,6 @@
       ],
       [
         "python3",
-        "./tests/test-weather-public-rebind-execution-contract-v1.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-public-rebind-operator-v1.py"
-      ],
-      [
-        "python3",
         "./scripts/retired-weather-source.py",
         "private"
       ],
@@ -81,6 +65,11 @@
         "python3",
         "./scripts/retired-weather-source.py",
         "public"
+      ],
+      [
+        "python3",
+        "./scripts/retired-weather-source.py",
+        "simple"
       ]
     ],
     "ausmalwiese-coloring": [
