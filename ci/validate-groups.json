@@ -46,18 +46,6 @@
     "weather": [
       [
         "python3",
-        "./tests/test-weather-v7-failure-telegram.py"
-      ],
-      [
-        "python3",
-        "./tests/test-install-weather-v7-failure-telegram.py"
-      ],
-      [
-        "python3",
-        "./tests/test-weather-v7-telegram-credentials-v1.py"
-      ],
-      [
-        "python3",
         "./tests/test-simple-deploy-weather-schema-init-v1.py"
       ],
       [
@@ -71,82 +59,6 @@
       [
         "python3",
         "./tests/test-reconcile-simple-deploy-weather-data-v1.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-runtime.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-bootstrap.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-preactivation.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-host-wiring.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-execution.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-helper-install.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-composite-helper-install.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-composite.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-consumed-jit-hardening.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-privileged-install.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-operator.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-operator-install.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-operator-upgrade.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-operator-upgrade-v2.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-historical-operator-upgrades.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-operator-upgrade-v10.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-public-operator-upgrade-v5.py"
-      ],
-      [
-        "python3",
-        "./tests/test-deploy-executor-weather-operator-upgrade-v7-privileged-delivery.py"
-      ],
-      [
-        "python3",
-        "./tests/test-rpi5-main-weather-public-runtime-trusted-checkout-bootstrap.py"
       ],
       [
         "python3",
@@ -164,6 +76,11 @@
         "python3",
         "./scripts/retired-weather-source.py",
         "private"
+      ],
+      [
+        "python3",
+        "./scripts/retired-weather-source.py",
+        "public"
       ]
     ],
     "ausmalwiese-coloring": [

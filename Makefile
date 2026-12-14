@@ -2,10 +2,7 @@
 
 VALIDATE_GROUPS := syntax-policy weather ausmalwiese-coloring hermes-cv deploy-control cloudflare-ingress balcony host-a host-b misc
 
-# Historical v3/v4 tests are immutable evidence; keep their legacy registration
-# strings discoverable while the executable source of truth is ci/validate-groups.json.
-# python3 ./tests/test-deploy-executor-weather-public-operator-upgrade-v3.py
-# python3 ./tests/test-deploy-executor-weather-public-operator-upgrade-v4.py
+# Retired operator tests run from the exact historical snapshot via the validation manifest.
 
 test:
 	@python3 ./scripts/validation-dependencies.py check

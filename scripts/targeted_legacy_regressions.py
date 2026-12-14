@@ -13,25 +13,6 @@ RUNNER_SMOKE_TESTS = (
 )
 WEATHER_LEGACY_TESTS = (
     "tests/test-v12-weathernext-bootstrap.py",
-    "tests/test-weather-operator-v7-host-capability-installer.py",
-    "tests/test-weather-v7-host-capability-sudo-git-trust.py",
-    "tests/test-weather-v7-host-capability-installer-source-delivery.py",
-    "tests/test-weather-operator-v7-dispatch-caller.py",
-    "tests/test-weather-v7-host-capability-registration-repair.py",
-    "tests/test-weather-v7-host-capability-home-access-repair.py",
-    "tests/test-weather-operator-v9-privileged-delivery.py",
-    "tests/test-weather-operator-v9-canonical-operation.py",
-    "tests/test-weather-v9-capability-state-bootstrap.py",
-    "tests/test-weather-v9-predecessor-state-bootstrap.py",
-    "tests/test-weather-v9-predecessor-bootstrap-privileged.py",
-    "tests/test-weather-v9-predecessor-bootstrap-preflight-diagnostic.py",
-    "tests/test-weather-v9-predecessor-bootstrap-release-imports.py",
-    "tests/test-weather-v9-predecessor-bootstrap-capability-repair.py",
-    "tests/test-weather-v9-predecessor-bootstrap-installer-identity.py",
-    "tests/test-weather-operator-v10-successor-broker.py",
-    "tests/test-weather-v10-post-consume-failure-codes.py",
-    "tests/test-weather-operator-v10-successor-dispatch-caller.py",
-    "tests/test-weather-operator-v10-successor-dispatch-caller-refresh.py",
 )
 
 
