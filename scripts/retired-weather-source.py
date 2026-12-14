@@ -14,6 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = "dd798c039ec56160d86bfad15b171aba6ac68f04"
 PRIVATE_MANIFEST = "ci/retired-weather-private-v1.json"
 PUBLIC_MANIFEST = "ci/retired-weather-public-v1.json"
+SIMPLE_MANIFEST = "ci/retired-weather-simple-v1.json"
+SIMPLE_CONTRACTS = (
+    "ops/contracts/weather-public-rebind-execution-v1.json",
+    "ops/deploy/simple-deploy-installer-v1.json",
+    "ops/deploy/simple-deploy-weather-data-v1.json",
+    "ops/deploy/simple-deploy-weather-schema-init-v1.json",
+    "ops/deploy/weather-private-home-cutover-v1.json",
+    "ops/deploy/weather-private-home-data-activation-v1.json",
+)
 PUBLIC_FIXTURE = "tests/fixtures/deploy_executor/executor-operations-before-weather-retirement.json"
 SOURCE_PATHS = (".agents", ".github", ".vscode", "ci", "docs", "ops", "scripts", "tests",
                 "AGENTS.md", "Makefile", "README.md", "SECURITY.md", "renovate.json")
@@ -78,10 +87,14 @@ def private_inventory(repo: Path, snapshot: str) -> list[str]:
     return paths
 
 
-def public_inventory(repo: Path, snapshot: str) -> tuple[list[str], list[str]]:
-    payload = json.loads((repo / PUBLIC_MANIFEST).read_text(encoding="utf-8"))
-    if payload.get("schema") != "rpi5.retired-weather-public.v1" or payload.get("snapshot") != snapshot:
-        raise ValueError("retired public source manifest identity mismatch")
+def public_inventory(repo: Path, snapshot: str, *, mode: str = "public") -> tuple[list[str], list[str]]:
+    manifest, schema = {
+        "public": (PUBLIC_MANIFEST, "rpi5.retired-weather-public.v1"),
+        "simple": (SIMPLE_MANIFEST, "rpi5.retired-weather-simple.v1"),
+    }[mode]
+    payload = json.loads((repo / manifest).read_text(encoding="utf-8"))
+    if payload.get("schema") != schema or payload.get("snapshot") != snapshot:
+        raise ValueError(f"retired {mode} source manifest identity mismatch")
     paths, tests = payload["files"], payload["tests"]
     if not paths or paths != sorted(set(paths)):
         raise ValueError("retired public source paths must be unique and sorted")
@@ -97,22 +110,40 @@ def public_inventory(repo: Path, snapshot: str) -> tuple[list[str], list[str]]:
         raise ValueError(f"retired public source remains tracked: {sorted(remaining)}")
     # The sole shared historical registry fixture is data for negative/legacy tests,
     # not an active registry. Its exact bytes must remain unchanged.
-    exclusions = [f":(exclude,literal){PUBLIC_MANIFEST}"]
-    if PUBLIC_FIXTURE in historical:
+    exclusions = [f":(exclude,literal){manifest}"]
+    if mode == "simple":
+        # Shared historical contracts keep their exact reviewed bytes. They are
+        # evidence, never authority to reinstall removed Weather components.
+        for path in SIMPLE_CONTRACTS:
+            if path not in historical or git(repo, "rev-parse", f"HEAD:{path}").stdout != git(repo, "rev-parse", f"{snapshot}:{path}").stdout:
+                raise ValueError(f"historical Weather contract drifted: {path}")
+            exclusions.append(f":(exclude,literal){path}")
+    elif PUBLIC_FIXTURE in historical:
         if git(repo, "rev-parse", f"HEAD:{PUBLIC_FIXTURE}").stdout != git(repo, "rev-parse", f"{snapshot}:{PUBLIC_FIXTURE}").stdout:
             raise ValueError("historical executor fixture drifted")
         exclusions.append(f":(exclude,literal){PUBLIC_FIXTURE}")
     patterns = set()
+    units = []
     for path in paths:
         name = Path(path)
-        patterns.add(name.parent.name if name.name == "__init__.py" else name.name)
-        if path.startswith("ops/lib/") and name.suffix == ".py" and name.name != "__init__.py":
+        if mode == "simple" and path.startswith("ops/systemd/"):
+            # Current shared tests may assert historical unit names as metadata,
+            # but must not read absent unit sources or wire them into deployment.
+            patterns.add(path)
+            units.append(name.name)
+        else:
+            patterns.add(name.parent.name if name.name == "__init__.py" else name.name)
+        if (path.startswith("ops/lib/") or (mode == "simple" and path.startswith("scripts/"))) and name.suffix == ".py" and name.name != "__init__.py":
             patterns.add(name.stem)
     references = grep_paths(repo, "HEAD", sorted(patterns), (
         ".github", "ci", "ops", "scripts", "tests", "Makefile", *exclusions,
     ), literal=True)
+    if units:
+        references += grep_paths(repo, "HEAD", units, (
+            ".github", "ci", "ops", "scripts", "Makefile", *exclusions,
+        ), literal=True)
     if references:
-        raise ValueError(f"retired public source referenced by current files: {references}")
+        raise ValueError(f"retired {mode} source referenced by current files: {sorted(set(references))}")
     return paths, tests
 
 
@@ -127,8 +158,8 @@ def run_snapshot(repo: Path, mode: str, snapshot: str = SNAPSHOT) -> None:
         if not selected:
             raise ValueError("no historical private tests selected")
         commands[mode] = [[path] for path in selected]
-    if mode == "public":
-        paths, selected = public_inventory(repo, snapshot)
+    if mode in ("public", "simple"):
+        paths, selected = public_inventory(repo, snapshot, mode=mode)
         commands[mode] = [[path] for path in selected]
     git(repo, "merge-base", "--is-ancestor", snapshot, "HEAD")
     with tempfile.TemporaryDirectory(prefix="retired-weather-test-") as temporary:
@@ -142,7 +173,7 @@ def run_snapshot(repo: Path, mode: str, snapshot: str = SNAPSHOT) -> None:
                 raise ValueError("historical checkout identity mismatch")
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
             env.pop("VALIDATE_BASE", None)
-            if mode in ("private", "public"):
+            if mode in ("private", "public", "simple"):
                 for path in paths:
                     if path.startswith(("ops/lib/", "ops/recovery/", "scripts/")) and path.endswith(".py"):
                         compile((checkout / path).read_bytes(), path, "exec")
@@ -160,13 +191,13 @@ def run_snapshot(repo: Path, mode: str, snapshot: str = SNAPSHOT) -> None:
         finally:
             # This path is solely the temporary synthetic checkout created above.
             git(repo, "worktree", "remove", "--force", str(checkout))
-    if mode in ("private", "public"):
+    if mode in ("private", "public", "simple"):
         print(f"Retired Weather {mode} historical tests: PASS ({len(commands[mode])} commands)")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("audit", "group", "legacy", "private", "public"))
+    parser.add_argument("mode", choices=("audit", "group", "legacy", "private", "public", "simple"))
     args = parser.parse_args()
     if args.mode == "audit":
         named, references = inventory(ROOT, SNAPSHOT)

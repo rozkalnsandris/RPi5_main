@@ -110,6 +110,71 @@ with tempfile.TemporaryDirectory() as raw:
     else:
         raise AssertionError("historical fixture drift accepted")
 
+
+# Test the final dedicated SIMPLE-DEPLOY cohort without touching a host.
+with tempfile.TemporaryDirectory() as raw:
+    repo = Path(raw)
+    module.git(repo, "init", "-q")
+    module.git(repo, "config", "user.name", "Synthetic test")
+    module.git(repo, "config", "user.email", "synthetic@example.com")
+    retired = {
+        "scripts/obsolete_simple.py": "pass\n",
+        "ops/systemd/obsolete-simple.service": "[Service]\n",
+        "tests/test-obsolete-simple.py": "import os; assert 'VALIDATE_BASE' not in os.environ\n",
+    }
+    files = dict(retired)
+    files.update({path: '{"historical": "obsolete_simple.py"}\n' for path in module.SIMPLE_CONTRACTS})
+    files["tests/test-shared.py"] = "# Historical unit name: obsolete-simple.service\n"
+    for name, source in files.items():
+        path = repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+    module.git(repo, "add", "--", *files)
+    module.git(repo, "commit", "-qm", "synthetic simple snapshot")
+    snapshot = module.git(repo, "rev-parse", "HEAD").stdout.decode().strip()
+    manifest = repo / module.SIMPLE_MANIFEST
+    manifest.parent.mkdir()
+    manifest.write_text(json.dumps({
+        "schema": "rpi5.retired-weather-simple.v1",
+        "snapshot": snapshot,
+        "files": sorted(retired),
+        "tests": ["tests/test-obsolete-simple.py"],
+    }))
+    module.git(repo, "rm", "--", *retired)
+    module.git(repo, "add", "--", module.SIMPLE_MANIFEST)
+    module.git(repo, "commit", "-qm", "synthetic simple retirement")
+    before = module.git(repo, "worktree", "list", "--porcelain").stdout
+    module.run_snapshot(repo, "simple", snapshot)
+    assert module.git(repo, "worktree", "list", "--porcelain").stdout == before
+    assert module.git(repo, "status", "--porcelain").stdout == b""
+    def reject_reference(path: str, value: str) -> None:
+        target = repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(value)
+        module.git(repo, "add", "--", path)
+        module.git(repo, "commit", "-qm", "synthetic dangling dependency")
+        try:
+            module.public_inventory(repo, snapshot, mode="simple")
+        except ValueError as error:
+            assert path in str(error), error
+        else:
+            raise AssertionError("retired dependency accepted")
+        module.git(repo, "rm", "--", path)
+        module.git(repo, "commit", "-qm", "synthetic dependency removed")
+    reject_reference("scripts/consumer.py", "import obsolete_simple\n")
+    reject_reference("ops/systemd/other.service", "Wants=obsolete-simple.service\n")
+    reject_reference("tests/test-reader.py", "source = 'ops/systemd/obsolete-simple.service'\n")
+    pinned = module.SIMPLE_CONTRACTS[0]
+    (repo / pinned).write_text("{}\n")
+    module.git(repo, "add", "--", pinned)
+    module.git(repo, "commit", "-qm", "synthetic historical contract drift")
+    try:
+        module.public_inventory(repo, snapshot, mode="simple")
+    except ValueError as error:
+        assert "historical Weather contract drifted" in str(error)
+    else:
+        raise AssertionError("historical contract drift accepted")
+
 print("Retired Weather snapshot runner and source inventory: PASS")
 if (ROOT / ".git").exists():
     subprocess.run(["python3", str(ROOT / "scripts/retired-weather-source.py"), "audit"], check=True)

@@ -1,0 +1,24 @@
+{
+  "schema": "rpi5.retired-weather-simple.v1",
+  "snapshot": "dd798c039ec56160d86bfad15b171aba6ac68f04",
+  "files": [
+    "ops/bin/rozkalns-simple-deploy-weather-data",
+    "ops/bin/rozkalns-simple-deploy-weather-schema-init",
+    "ops/lib/deploy_executor/simple_deploy_weather_data_v1.py",
+    "ops/lib/deploy_executor/simple_deploy_weather_schema_init_v1.py",
+    "ops/systemd/rozkalns-weather-public-ingest.service",
+    "ops/systemd/rozkalns-weather-public-ingest.timer",
+    "scripts/weather_public_rebind_contract_v1.py",
+    "scripts/weather_public_rebind_operator_v1.py",
+    "tests/test-simple-deploy-weather-data-v1.py",
+    "tests/test-simple-deploy-weather-schema-init-v1.py",
+    "tests/test-weather-public-rebind-execution-contract-v1.py",
+    "tests/test-weather-public-rebind-operator-v1.py"
+  ],
+  "tests": [
+    "tests/test-simple-deploy-weather-schema-init-v1.py",
+    "tests/test-simple-deploy-weather-data-v1.py",
+    "tests/test-weather-public-rebind-execution-contract-v1.py",
+    "tests/test-weather-public-rebind-operator-v1.py"
+  ]
+}

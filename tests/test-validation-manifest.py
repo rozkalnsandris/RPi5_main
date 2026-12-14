@@ -34,7 +34,7 @@ for group in EXPECTED_GROUPS:
         assert "-c" not in argv
         commands.append(tuple(argv))
 
-assert len(commands) == 302
+assert len(commands) == 299
 assert len(set(commands)) == len(commands)
 
 for argv in commands:
@@ -110,6 +110,8 @@ assert ("python3", "./scripts/retired-weather-source.py", "private") in commands
 assert (ROOT / "ci/retired-weather-private-v1.json").is_file()
 assert ("python3", "./scripts/retired-weather-source.py", "public") in commands
 assert (ROOT / "ci/retired-weather-public-v1.json").is_file()
+assert ("python3", "./scripts/retired-weather-source.py", "simple") in commands
+assert (ROOT / "ci/retired-weather-simple-v1.json").is_file()
 
 assert "      - workflow-security\n" in workflow
 assert "WORKFLOW_SECURITY_RESULT: ${{ needs['workflow-security'].result }}" in workflow
