@@ -27,6 +27,10 @@ with tempfile.TemporaryDirectory() as raw:
         "scripts/run-validation-group.py": "import sys; assert sys.argv[1:] == ['weather']\n",
         "scripts/targeted_legacy_regressions.py": "import os; assert 'VALIDATE_BASE' not in os.environ\n",
         "tests/test-retired.py": "import os; assert 'VALIDATE_BASE' not in os.environ\n",
+        "tests/test-public-retired.py": "import os; assert 'VALIDATE_BASE' not in os.environ\n",
+        "ops/lib/obsolete_public/__init__.py": "pass\n",
+        "ops/lib/shared/__init__.py": "pass\n",
+        module.PUBLIC_FIXTURE: "ops/lib/obsolete_public/__init__.py\n",
     }
     for name, source in files.items():
         path = repo / name
@@ -36,7 +40,7 @@ with tempfile.TemporaryDirectory() as raw:
     module.git(repo, "commit", "-qm", "synthetic historical snapshot")
     snapshot = module.git(repo, "rev-parse", "HEAD").stdout.decode().strip()
     named, refs = module.inventory(repo, snapshot)
-    assert named == ["ops/weather.py"], named
+    assert named == ["ops/weather.py", module.PUBLIC_FIXTURE], named
     assert refs == ["scripts/consumer.py", "scripts/run-validation-group.py"], refs
     (repo / "scripts/run-validation-group.py").write_text("raise SystemExit(7)\n")
     module.git(repo, "add", "--", "scripts/run-validation-group.py")
@@ -49,6 +53,15 @@ with tempfile.TemporaryDirectory() as raw:
     }))
     module.git(repo, "rm", "--", "ops/weather.py", "tests/test-retired.py")
     module.git(repo, "add", "--", module.PRIVATE_MANIFEST)
+    public_manifest = repo / module.PUBLIC_MANIFEST
+    public_manifest.write_text(json.dumps({
+        "schema": "rpi5.retired-weather-public.v1",
+        "snapshot": snapshot,
+        "files": ["ops/lib/obsolete_public/__init__.py", "tests/test-public-retired.py"],
+        "tests": ["tests/test-public-retired.py"],
+    }))
+    module.git(repo, "rm", "--", "ops/lib/obsolete_public/__init__.py", "tests/test-public-retired.py")
+    module.git(repo, "add", "--", module.PUBLIC_MANIFEST)
     module.git(repo, "commit", "-qm", "synthetic successor")
     before = module.git(repo, "worktree", "list", "--porcelain").stdout
     previous_umask = os.umask(0o077)
@@ -56,6 +69,7 @@ with tempfile.TemporaryDirectory() as raw:
         module.run_snapshot(repo, "group", snapshot)
         module.run_snapshot(repo, "legacy", snapshot)
         module.run_snapshot(repo, "private", snapshot)
+        module.run_snapshot(repo, "public", snapshot)
         assert os.umask(0o077) == 0o077
         try:
             module.run_snapshot(repo, "group", module.git(repo, "rev-parse", "HEAD").stdout.decode().strip())
@@ -76,6 +90,25 @@ with tempfile.TemporaryDirectory() as raw:
         assert "scripts/consumer.py" in str(error)
     else:
         raise AssertionError("remaining retired source dependency accepted")
+    (repo / "scripts/consumer.py").write_text("from obsolete_public import example\n")
+    module.git(repo, "add", "--", "scripts/consumer.py")
+    module.git(repo, "commit", "-qm", "synthetic public stale reference")
+    try:
+        module.public_inventory(repo, snapshot)
+    except ValueError as error:
+        assert "scripts/consumer.py" in str(error)
+    else:
+        raise AssertionError("remaining retired public dependency accepted")
+    module.git(repo, "rm", "--", "scripts/consumer.py")
+    (repo / module.PUBLIC_FIXTURE).write_text("drift\n")
+    module.git(repo, "add", "--", module.PUBLIC_FIXTURE)
+    module.git(repo, "commit", "-qm", "synthetic fixture drift")
+    try:
+        module.public_inventory(repo, snapshot)
+    except ValueError as error:
+        assert "historical executor fixture drifted" in str(error)
+    else:
+        raise AssertionError("historical fixture drift accepted")
 
 print("Retired Weather snapshot runner and source inventory: PASS")
 if (ROOT / ".git").exists():

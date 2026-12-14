@@ -2,6 +2,8 @@
 
 > Weather decommission (#1615): the dedicated WeatherNext private capability, installer source and standalone CI workflows are retired. Their source and 27 historical synthetic tests remain available at the reviewed snapshot `dd798c039ec56160d86bfad15b171aba6ac68f04`; the required validation runner checks absence and dangling source references before executing those tests in an isolated historical checkout. The retired runtime artifact publication is not a current CI responsibility. Earlier Weather roadmap entries and dedicated documents are historical evidence, not deployment authority. Mixed Hermes/CV baselines and shared contracts are retained pending their separate dependency review.
 
+> The public Weather operator, its privileged delivery and recovery source, and dedicated systemd definitions are also retired. The historical public suite runs the 41 previously registered group/legacy tests from the same reviewed snapshot; the current engine-retirement negative regression remains active. SIMPLE-DEPLOY ingest, schema/data, mixed historical baselines and rebind dependencies are retained for the final separate source reconciliation.
+
 ## V01 — safe inventory foundation
 
 Create a strictly read-only collector that records only approved metadata:
