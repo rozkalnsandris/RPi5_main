@@ -179,7 +179,7 @@ class PublisherTests(unittest.TestCase):
                       base + "%2e%2e/preview.webp", base + "preview.webp\n",
                       "/media/7654321/preview.webp", "https://evil.example" + base + "preview.webp",
                       "https://ausmalwiese.de:443" + base + "preview.webp",
-                      "https://user@ausmalwiese.de" + base + "preview.webp"):
+                      mod.ORIGIN.replace("://", "://user@", 1) + base + "preview.webp"):
             for multi in (False, True):
                 with self.subTest(value=value, multi=multi):
                     item = record("1234567")
