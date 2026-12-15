@@ -1,6 +1,6 @@
 # Ausmalwiese sitemap: category landing generator upgrade
 
-**Current source release:** #1577, the 11-static-URL successor described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
+**Current source release:** #1631, the image sitemap successor described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
 
 Issue: #1094. Source-only candidate; no standing LIVE permission.
 
@@ -319,9 +319,9 @@ Official references:
 
 ## Eleven canonical URLs — source successor #1577 (2026-12-05)
 
-The current consumer handoff at `coloring-pages/main@67ebd9cfe6a5b293f742132d8233e41e502cdab1` (`deploy/sitemap-publication-handoff-v1.json`) requires eleven static canonical URLs. The new `/herbst` entry is between `/essen-natur` and `/kalender.html`. The vendor is byte-identical to the consumer generator Git blob `b9042eddb3beaab5f04c015e328d789b600ab5ca`. An Opera read of public XML on December 5 showed 530 distinct URLs (520 detail, ten static; missing /herbst). This is a dated observation, not an installed-file baseline or a frozen catalogue count. Google Search Console reported the /herbst URL unknown to Google; sitemap inclusion helps discovery but does not guarantee indexing.
+The #1577 consumer handoff at `coloring-pages/main@67ebd9cfe6a5b293f742132d8233e41e502cdab1` (`deploy/sitemap-publication-handoff-v1.json`) requires eleven static canonical URLs. The new `/herbst` entry is between `/essen-natur` and `/kalender.html`. The vendor is byte-identical to the consumer generator Git blob `b9042eddb3beaab5f04c015e328d789b600ab5ca`. An Opera read of public XML on December 5 showed 530 distinct URLs (520 detail, ten static; missing /herbst). This is a dated observation, not an installed-file baseline or a frozen catalogue count. Google Search Console reported the /herbst URL unknown to Google; sitemap inclusion helps discovery but does not guarantee indexing.
 
-The current source-only fixed-path suite upgrade `scripts/upgrade-coloring-pages-sitemap-suite-v1.py` now accepts **only** the following exact release pair (all three components required):
+The then-current source-only fixed-path suite upgrade `scripts/upgrade-coloring-pages-sitemap-suite-v1.py` accepted **only** the following historical exact release pair (all three components required):
 
 | Fixed installed target | Exact OLD Git blob | Exact NEW Git blob | Mode |
 | --- | --- | --- | --- |
@@ -329,10 +329,28 @@ The current source-only fixed-path suite upgrade `scripts/upgrade-coloring-pages
 | `/usr/local/bin/coloring-pages-sitemap-publish` | `3263845045f6d38f31ff359158be90ab59006240` | `ff8d9e9b65ee2eb067c0206410da0af74062a58b` | root:root 0755 |
 | `/usr/local/bin/coloring-pages-drive-ingest` | `c4e2f67e0154f705e2d46db9dcc87e6a69b108fd` | `9799119143bd961a340cac44c761bed124d9b58d` | root:root 0755 |
 
-The #1460/#1462 ten-URL release is retained historically at `RPi5_main@143c491e8a4228ad55e79e442028063666c38b1d` and its completion receipts. The first-install, old two-file upgrade and historical cutover contracts remain unchanged. The current three-file upgrade is repinned to this successor only; it is not a generic upgrade path and cannot accept a mixed or earlier installed release.
+The #1460/#1462 ten-URL release is retained historically at `RPi5_main@143c491e8a4228ad55e79e442028063666c38b1d` and its completion receipts. The first-install, old two-file upgrade and historical cutover contracts remain unchanged. The historical #1577 three-file upgrade was repinned to this successor only; it is not a generic upgrade path and cannot accept a mixed or earlier installed release.
 
 The publisher requires the exact eleven-URL ordered static prefix followed by sorted, unique catalogue detail URLs; missing, duplicate, noncanonical or reordered entries fail closed. Existing snapshot/hash, XML byte verification, size bounds, root-owned fixed paths and single atomic sitemap replacement are unchanged. Ingest trusts only the exact new pair, with the existing marker and no retry semantics. The upgrade retains the three existing systemd quiescence checks and reciprocal bridge trigger edges, same-inode advisory lock, exact checkout/self verification, marker revalidation, exclusive staging and fsync, and generator → publisher → ingest replacement order. No automatic service actions, rollback or cleanup have been added.
 
 **Later owner gates, not granted here:** fresh installed OLD blobs, marker, lock/stages, checkout and all-writer evidence; exact maintenance quiescence; one reviewed root-run of the fixed successor suite; independently authorized writer restoration; separately authorized one-shot sitemap publication bound to fresh catalogue and prior sitemap SHA-256; verify matching loopback/public XML, exact canonical URL set and /herbst presence. Keep no-retry/rollback/cleanup failure semantics. Image sitemap extension, catalogue content changes, detail rendering changes and Search Console submission are excluded. Prior #485 measurement is independent.
 
 Google references: https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap and https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls .
+
+## Image sitemap — source successor #1631 (2026-12-15)
+
+The consumer release at `coloring-pages@98e3cd8002c14629c576861053e81677d3efac79` (#659, PR #660) specifies the exact catalogue-backed image sitemap generator. The vendored bytes match its Git blob `8865756682465d8dd2f0831e0b8479be310facb7`. The same public sitemap retains the eleven static canonical URLs and sorted activity landing URLs; only actual public WebP previews are included. Ordered multi-page previews are deduplicated by first occurrence, with stable and full-SHA-256 filenames validated against the same activity ID. Static landing URLs have no image entries. The publisher independently derives each image set from the same locked raw catalogue snapshot and validates exact XML structure, namespaces, order, attributes, and image sets before staging. Entity/DTD/CDATA/comment and extra processing-instruction syntax is rejected before XML parsing; the existing size bound is retained alongside 50,000 URLs and 1,000 images per URL. No print originals, thumbnails, unrelated images, or fabricated filenames are emitted. The existing pinned-generator byte verification remains mandatory.
+
+The fixed-path suite upgrade now accepts **only** the exact #1577 predecessor to #1631 successor pair (all three components required). These are source identities, not evidence of installed state:
+
+| Fixed installed target | Exact OLD Git blob | Exact NEW Git blob | Mode |
+| --- | --- | --- | --- |
+| `/usr/local/share/coloring-pages/coloring-pages-sitemap` | `b9042eddb3beaab5f04c015e328d789b600ab5ca` | `8865756682465d8dd2f0831e0b8479be310facb7` | root:root 0444 |
+| `/usr/local/bin/coloring-pages-sitemap-publish` | `ff8d9e9b65ee2eb067c0206410da0af74062a58b` | `94055489d4d9bec2621ede1c340f7598b1f4ae01` | root:root 0755 |
+| `/usr/local/bin/coloring-pages-drive-ingest` | `9799119143bd961a340cac44c761bed124d9b58d` | `8efae4cb66ddb4569686a7b0d4126ac4c01f42b6` | root:root 0755 |
+
+The #1577 predecessor source is retained at `RPi5_main@b25d4eef005ce5e64b05c0af84b151580ebe11f1` and its issue/PR receipts. The reviewed three-file upgrade keeps the existing exact checkout/source verification, shared lock inode, writer quiescence and reciprocal bridge activation checks, marker checks, exclusive staging/fsync, and generator → publisher → ingest replacement order. The existing ingest post-publish refresh path accepts only the new exact trust pair; it retains its check/apply fingerprint binding and no-retry behavior. No new publisher, timer, service action or first-install authority is introduced; historical installation and cutover contracts remain historical.
+
+**Separate later owner gates:** Before host adoption, verify actual representative rendered public detail `src`/alt against catalogue previews (single/multi/content-addressed where present). Consumer #659 records EVIDENCE_MISSING for this check. STOP on contradictions. Fresh installed predecessor blobs, exact checkout, lock/stage/marker and independent all-writer exclusion must be proven. Exact owner maintenance/quiescence, guarded coordinated upgrade, writer restoration and catalogue/prior-sitemap-SHA-bound publication remain independently authorized. Verify matching loopback/public XML, exact canonical URL/image parity and subsequent catalogue-update freshness. Preserve existing fail-closed no-retry/rollback/cleanup semantics. No GSC submission or other external settings change. Source merge is not a LIVE receipt or indexing guarantee.
+
+Google Search Central documents the image extension, supported WebP format, standard HTML image discovery, and the 1,000-image limit: https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps and https://developers.google.com/search/docs/appearance/google-images . Python XML security guidance: https://docs.python.org/3/library/xml.html#xml-security . Follow the separate #659 28/56-day Web/Image measurement plan after authorized publication.

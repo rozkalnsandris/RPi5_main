@@ -86,7 +86,7 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "b9042eddb3beaab5f04c015e328d789b600ab5ca")
+                         "8865756682465d8dd2f0831e0b8479be310facb7")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
@@ -126,7 +126,7 @@ class PublisherTests(unittest.TestCase):
         )]
         locs = [url[0].text for url in mod.ET.fromstring(xml)]
         self.assertEqual(locs, expected)
-        self.assertEqual(mod.validate_xml(xml, ["7654321", "abc-legacy", "1234567"]), 14)
+        self.assertEqual(mod.validate_xml(xml, mod.expected_previews(self.records)), 14)
 
     def test_herbst_missing_duplicate_query_variant_wrong_order_and_detail_drift_reject(self):
         xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
@@ -144,10 +144,119 @@ class PublisherTests(unittest.TestCase):
         for candidate in cases:
             with self.subTest(candidate=candidate):
                 with self.assertRaisesRegex(mod.Block, "URL set invalid"):
-                    mod.validate_xml(candidate, ["1234567", "7654321"])
+                    mod.validate_xml(candidate, mod.expected_previews(self.records))
         with mock.patch.object(mod, "MAX_SITEMAP", len(xml) - 1):
             with self.assertRaisesRegex(mod.Block, "size invalid"):
-                mod.validate_xml(xml, ["1234567", "7654321"])
+                mod.validate_xml(xml, mod.expected_previews(self.records))
+
+    def test_exact_single_and_ordered_distinct_multi_previews(self):
+        item = record("abc-legacy")
+        base = "/media/abc-legacy/"
+        p1 = base + "preview-1.webp"
+        p2 = base + "preview-2-" + "a" * 64 + ".webp"
+        item["pages"] = [{"preview": value, "print": base + "print.png"}
+                         for value in (p2, p1, mod.ORIGIN + p2)]
+        self.write_catalogue([item, record("1234567")])
+        out = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
+        xml = self.paths.sitemap.read_bytes()
+        root = mod.ET.fromstring(xml)
+        images = {url[0].text: [image[0].text for image in list(url)[1:]] for url in root}
+        self.assertEqual(out["urls"], 13)
+        self.assertTrue(all(not images[url] for url in mod.STATIC_URLS))
+        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=abc-legacy"],
+                         [mod.ORIGIN + p2, mod.ORIGIN + p1])
+        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=1234567"],
+                         [mod.ORIGIN + "/media/1234567/preview.webp"])
+        self.assertNotIn(b"thumb.webp", xml)
+        self.assertNotIn(b"print.png", xml)
+        self.assertNotIn(b"/media/abc-legacy/preview.webp", xml)
+
+    def test_independent_catalogue_validation_rejects_bad_selected_previews(self):
+        base = "/media/1234567/"
+        for value in (None, 42, "", base + "print.png", base + "thumb.webp",
+                      base + "preview-13.webp", base + "preview.webp?x=1",
+                      base + "preview.webp#x", base + "../1234567/preview.webp",
+                      base + "%2e%2e/preview.webp", base + "preview.webp\n",
+                      "/media/7654321/preview.webp", "https://evil.example" + base + "preview.webp",
+                      "https://ausmalwiese.de:443" + base + "preview.webp",
+                      mod.ORIGIN.replace("://", "://user@", 1) + base + "preview.webp"):
+            for multi in (False, True):
+                with self.subTest(value=value, multi=multi):
+                    item = record("1234567")
+                    if multi:
+                        item["pages"] = [{"preview": value, "print": base + "print-1.png"}]
+                    else:
+                        item["preview"] = value
+                    self.write_catalogue([item])
+                    with mock.patch.object(mod, "invoke_generator") as generator:
+                        with self.assertRaises(mod.Block):
+                            self.run_check()
+                        generator.assert_not_called()
+                    self.assertFalse(self.paths.stage.exists())
+
+    def test_independent_xml_parity_and_shape_reject_tampering(self):
+        item = record("1234567")
+        base = "/media/1234567/"
+        item["pages"] = [{"preview": base + f"preview-{n}.webp", "print": base + f"print-{n}.png"}
+                         for n in (1, 2)]
+        self.write_catalogue([item])
+        xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
+        expected = mod.expected_previews(self.records)
+        first = b"<image:image><image:loc>https://ausmalwiese.de/media/1234567/preview-1.webp</image:loc></image:image>"
+        second = first.replace(b"preview-1", b"preview-2")
+        self.assertIn(first + second, xml)
+        self.assertEqual(mod.validate_xml(xml, expected), 12)
+        cases = (
+            xml.replace(first, b""), xml.replace(first, first + first),
+            xml.replace(first + second, second + first),
+            xml.replace(first, first.replace(b"1234567", b"7654321")),
+            xml.replace(first, first.replace(b"ausmalwiese.de", b"evil.example")),
+            xml.replace(first, first.replace(b"preview-1.webp", b"thumb.webp")),
+            xml.replace(first, first.replace(b"preview-1.webp", b"preview-1.webp?x=1")),
+            xml.replace(first, first.replace(b"<image:image>", b"<image:image extra='1'>")),
+            xml.replace(first, first.replace(b"<image:loc>", b"<image:loc extra='1'>")),
+            xml.replace(first, first.replace(b"</image:loc>", b"</image:loc><image:title>x</image:title>")),
+            xml.replace(first, first.replace(b"<image:loc>", b"<image:loc><extra/>")),
+            xml.replace(first, first.replace(b"<image:loc>", b"<image:loc xmlns:extra='urn:test'>")),
+            xml.replace(b"/herbst</loc></url>", b"/herbst</loc>" + first + b"</url>"),
+            xml.replace(b"sitemap-image/1.1", b"sitemap-image/9.9"),
+            xml.replace(b"<urlset ", b"<urlset extra='1' "),
+            xml.replace(b"<url>", b"<url extra='1'>", 1),
+            xml.replace(b"<loc>", b"<loc extra='1'>", 1),
+            xml.replace(b"<url>", b"<url>text", 1),
+            xml.replace(b"<urlset ", b"<!DOCTYPE urlset [<!ENTITY x 'test'>]><urlset "),
+            xml.replace(first, first + b"<!--comment-->"),
+            xml.replace(first, first + b"<?unexpected x?>"),
+        )
+        for candidate in cases:
+            with self.subTest(candidate=candidate[:100]):
+                self.assertNotEqual(candidate, xml)
+                with self.assertRaises(mod.Block):
+                    mod.validate_xml(candidate, expected)
+        with mock.patch.object(mod, "invoke_generator", return_value=cases[0]):
+            with self.assertRaises(mod.Block):
+                self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
+        self.assertFalse(self.paths.stage.exists())
+        self.assertFalse(self.paths.sitemap.exists())
+
+    def test_independent_limits_and_same_landing_url_preview_refresh(self):
+        first = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
+        item = self.records[0]
+        item["preview"] = "/media/1234567/preview-" + "f" * 64 + ".webp"
+        self.write_catalogue()
+        second = self.run_apply(expected_catalog=self.catalog_sha, expected_prior=first["sitemap_sha256"])
+        self.assertEqual(second["urls"], first["urls"])
+        self.assertNotEqual(second["sitemap_sha256"], first["sitemap_sha256"])
+        self.assertIn(item["preview"].encode(), self.paths.sitemap.read_bytes())
+        with mock.patch.object(mod, "MAX_URLS", len(mod.STATIC_URLS) + 1):
+            with self.assertRaisesRegex(mod.Block, "URL limit"):
+                mod.expected_previews(self.records)
+        item["pages"] = [{"preview": f"/media/1234567/preview-{n:064x}.webp", "print": "print.png"}
+                         for n in range(1001)]
+        with self.assertRaisesRegex(mod.Block, "image sitemap limit"):
+            mod.expected_previews([item])
+        item["pages"].pop()
+        self.assertEqual(len(mod.expected_previews([item])["1234567"]), 1000)
 
     def test_vendor_url_limit_includes_eleven_static_urls(self):
         vendor = importlib.machinery.SourceFileLoader(

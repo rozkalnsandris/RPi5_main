@@ -84,25 +84,25 @@ class ExactSitemapSuiteTests(unittest.TestCase):
     def test_current_release_pins_and_github_source_blobs(self):
         src = SCRIPT.read_text()
         for digest in (
-            "3263845045f6d38f31ff359158be90ab59006240",
-            "f4ffaa4293f9c46f475f96d4409f05ff347a7590",
-            "c4e2f67e0154f705e2d46db9dcc87e6a69b108fd",
             "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
             "b9042eddb3beaab5f04c015e328d789b600ab5ca",
             "9799119143bd961a340cac44c761bed124d9b58d",
+            "94055489d4d9bec2621ede1c340f7598b1f4ae01",
+            "8865756682465d8dd2f0831e0b8479be310facb7",
+            "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
         ):
             self.assertIn(digest, src)
         self.assertEqual(
             blob((ROOT / mod.OPERATOR).read_bytes()),
-            "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
+            "94055489d4d9bec2621ede1c340f7598b1f4ae01",
         )
         self.assertEqual(
             blob((ROOT / mod.GENERATOR).read_bytes()),
-            "b9042eddb3beaab5f04c015e328d789b600ab5ca",
+            "8865756682465d8dd2f0831e0b8479be310facb7",
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "9799119143bd961a340cac44c761bed124d9b58d",
+            "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
         )
 
     def test_real_release_predecessor_and_successor_are_exact(self):
@@ -110,14 +110,14 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         real = importlib.machinery.SourceFileLoader(
             "coloring_sitemap_suite_release_pins", str(SCRIPT)).load_module()
         self.assertEqual(real.OLD, {
-            real.OPERATOR: "3263845045f6d38f31ff359158be90ab59006240",
-            real.GENERATOR: "f4ffaa4293f9c46f475f96d4409f05ff347a7590",
-            real.INGEST: "c4e2f67e0154f705e2d46db9dcc87e6a69b108fd",
-        })
-        self.assertEqual(real.NEW, {
             real.OPERATOR: "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
             real.GENERATOR: "b9042eddb3beaab5f04c015e328d789b600ab5ca",
             real.INGEST: "9799119143bd961a340cac44c761bed124d9b58d",
+        })
+        self.assertEqual(real.NEW, {
+            real.OPERATOR: "94055489d4d9bec2621ede1c340f7598b1f4ae01",
+            real.GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
+            real.INGEST: "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
         })
         self.assertEqual(real.NEW, {
             path: blob((ROOT / path).read_bytes()) for path in real.NEW
