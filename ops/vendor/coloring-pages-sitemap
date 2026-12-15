@@ -28,6 +28,10 @@ STATIC_URLS = (
 )
 MAX_URLS = 50_000
 MAX_BYTES = 50_000_000
+MAX_IMAGES_PER_URL = 1_000
+IMAGE_NAMESPACE = "http://www.google.com/schemas/sitemap-image/1.1"
+# Stable importer names and immutable full-SHA-256 derivative corrections.
+PREVIEW_FILENAME = re.compile(r"preview(?:-(?:[1-9]|1[0-2]))?(?:-[0-9a-f]{64})?\.webp")
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
@@ -55,44 +59,72 @@ def is_renderable(entry: dict[str, object]) -> bool:
     return nonempty(entry.get("preview")) and nonempty(entry.get("print"))
 
 
+def preview_urls(entry: dict[str, object], activity_id: str) -> list[str]:
+    """Select the actual preview fields used by the detail UI, in page order."""
+    pages = entry["pages"] if "pages" in entry else [entry]
+    prefix = f"/media/{activity_id}/"
+    seen: set[str] = set()
+    result: list[str] = []
+    for page in pages:
+        value = page.get("preview")
+        # Accept only the literal canonical path or exact same-origin absolute
+        # spelling. No URL decoding/normalization, external hosts, credentials,
+        # alternate authorities, traversal, escapes, query or fragment.
+        path = value.removeprefix(ORIGIN) if isinstance(value, str) else ""
+        if not path.startswith(prefix) or not PREVIEW_FILENAME.fullmatch(path[len(prefix):]):
+            raise ValueError(f"catalogue contains an invalid preview URL: {activity_id}")
+        url = ORIGIN + path
+        if url not in seen:
+            if len(result) >= MAX_IMAGES_PER_URL:
+                raise ValueError(f"activity exceeds image sitemap limit: {activity_id}")
+            seen.add(url)
+            result.append(url)
+    return result
+
+
 def generate_sitemap(catalog: object) -> str:
-    """Emit only catalogue-backed canonical activity URLs; reject bad input."""
+    """Emit canonical activity URLs and their actual public preview images."""
     if not isinstance(catalog, list):
         raise ValueError("catalogue must be an array")
     if len(catalog) > MAX_URLS - len(STATIC_URLS):
         raise ValueError("catalogue exceeds single-sitemap URL limit")
 
-    ids: set[str] = set()
+    activities: dict[str, dict[str, object]] = {}
     for entry in catalog:
         if not isinstance(entry, dict):
             raise ValueError("catalogue contains a non-object entry")
         activity_id = entry.get("id")
         if not isinstance(activity_id, str) or not ID_PATTERN.fullmatch(activity_id):
             raise ValueError("catalogue contains an invalid activity ID")
-        if activity_id in ids:
+        if activity_id in activities:
             raise ValueError(f"catalogue contains duplicate ID: {activity_id}")
         if not is_renderable(entry):
             raise ValueError(f"catalogue entry is not renderable: {activity_id}")
-        ids.add(activity_id)
+        activities[activity_id] = entry
 
-    urls = [
-        *STATIC_URLS,
-        *(
-            f"{ORIGIN}/detail.html?id={quote(activity_id, safe='')}"
-            for activity_id in sorted(ids)
-        ),
-    ]
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        *(f"  <url><loc>{escape(url)}</loc></url>" for url in urls),
-        "</urlset>",
-        "",
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="{IMAGE_NAMESPACE}">',
+        *(f"  <url><loc>{escape(url)}</loc></url>" for url in STATIC_URLS),
     ]
-    result = "\n".join(lines)
-    if len(result.encode("utf-8")) > MAX_BYTES:
+    # Include the closing tag and final newline in the byte budget.
+    size = sum(len(line.encode("utf-8")) + 1 for line in lines) + len("</urlset>\n")
+    for activity_id in sorted(activities):
+        url = f"{ORIGIN}/detail.html?id={quote(activity_id, safe='')}"
+        images = preview_urls(activities[activity_id], activity_id)
+        tags = "".join(
+            f"<image:image><image:loc>{escape(image)}</image:loc></image:image>"
+            for image in images
+        )
+        line = f"  <url><loc>{escape(url)}</loc>{tags}</url>"
+        size += len(line.encode("utf-8")) + 1
+        if size > MAX_BYTES:
+            raise ValueError("sitemap exceeds uncompressed size limit")
+        lines.append(line)
+    if size > MAX_BYTES:
         raise ValueError("sitemap exceeds uncompressed size limit")
-    return result
+    lines.extend(("</urlset>", ""))
+    return "\n".join(lines)
 
 
 def main() -> int:

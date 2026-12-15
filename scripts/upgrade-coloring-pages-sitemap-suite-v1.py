@@ -23,16 +23,16 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Exact #1577 successor to the #1460/#1462 ten-static-URL release.
+# Exact #1631 image-sitemap successor to the #1577 eleven-static-URL release.
 OLD = {
-    OPERATOR: "3263845045f6d38f31ff359158be90ab59006240",
-    GENERATOR: "f4ffaa4293f9c46f475f96d4409f05ff347a7590",
-    INGEST: "c4e2f67e0154f705e2d46db9dcc87e6a69b108fd",
-}
-NEW = {
     OPERATOR: "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
     GENERATOR: "b9042eddb3beaab5f04c015e328d789b600ab5ca",
     INGEST: "9799119143bd961a340cac44c761bed124d9b58d",
+}
+NEW = {
+    OPERATOR: "94055489d4d9bec2621ede1c340f7598b1f4ae01",
+    GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
+    INGEST: "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
