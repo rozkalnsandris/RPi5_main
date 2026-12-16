@@ -454,6 +454,236 @@ class Tests(unittest.TestCase):
         self.assertNotIn('shutil.rmtree(ORIGINALS',source)
         self.assertNotIn('shutil.rmtree(INBOX',source)
 
+class MultiPageTests(unittest.TestCase):
+    def fixture(self, count):
+        import hashlib
+        files = [{"index": i, "staged_name": f"page-{i:03d}.png", "source_name": f"zahl-{i}.png",
+                  "sha256": hashlib.sha256(str(i).encode()).hexdigest(), "size_bytes": len(str(i))}
+                 for i in range(1, count + 1)]
+        return {"files": files, "count": count}, [
+            {key: item[key] for key in ("index", "sha256", "size_bytes")} for item in files]
+
+    def test_order_count_title_and_exact_identity(self):
+        for count in (2, 3, 12):
+            upload, order = self.fixture(count)
+            pages, titles = admin.validate_multi_page_selection(upload, order[::-1], [" Die Zahl 3 "])
+            self.assertEqual([x["index"] for x in pages], list(range(count, 0, -1)))
+            self.assertEqual(titles, ["Die Zahl 3"])
+        for count in (1, 13):
+            upload, order = self.fixture(count)
+            with self.assertRaises(admin.Stop):
+                admin.validate_multi_page_selection(upload, order, ["Titel"])
+        upload, order = self.fixture(3)
+        for invalid in (order[:2], [order[0], order[0], order[2]],
+                        [dict(order[0], index=True), *order[1:]],
+                        [dict(order[0], index=4), *order[1:]],
+                        [dict(order[0], sha256="0"*64), *order[1:]],
+                        [dict(order[0], size_bytes=True), *order[1:]],
+                        [dict(order[0], path="other"), *order[1:]]):
+            with self.assertRaises(admin.Stop):
+                admin.validate_multi_page_selection(upload, invalid, ["Titel"])
+        for titles in ([], [""], ["a", "b"], [2]):
+            with self.assertRaises(admin.Stop):
+                admin.validate_multi_page_selection(upload, order, titles)
+
+    def test_catalog_order_and_taxonomy_are_exact(self):
+        result = {"id": "1234567", "title": "Die Zahl 3", "page_count": 3,
+                  "categories": ["lernen"], "topics": []}
+        entry = admin.expected_activity_entry(result)
+        self.assertEqual(entry["pages"], [
+            {"preview": f"/media/1234567/preview-{i}.webp", "print": f"/media/1234567/print-{i}.png"}
+            for i in (1, 2, 3)])
+        admin.verify_activity_entry([entry], result)
+        for bad in (dict(entry, pages=entry["pages"][::-1]), dict(entry, topics=["bad"]),
+                    dict(entry, preview="bad"), dict(entry, category="tiere")):
+            with self.assertRaises(admin.Stop):
+                admin.verify_activity_entry([bad], result)
+        with self.assertRaises(admin.Stop):
+            admin.verify_activity_entry([entry, entry], result)
+
+    def test_staged_bytes_and_capability_fail_closed(self):
+        upload, order = self.fixture(3)
+        pages, _ = admin.validate_multi_page_selection(upload, order, ["Titel"])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pages").mkdir()
+            for item in pages:
+                (root / "pages" / item["staged_name"]).write_bytes(str(item["index"]).encode())
+            admin.verify_staged_activity(root, pages)
+            (root / "pages" / pages[1]["staged_name"]).write_bytes(b"X")
+            with self.assertRaises(admin.Stop):
+                admin.verify_staged_activity(root, pages)
+        with patch.object(admin, "docker_prefix", return_value=["docker", "run"]), \
+             patch.object(admin.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="source [source ...] --id")):
+            admin.require_multi_page_capability(1, 1)
+        with patch.object(admin, "docker_prefix", return_value=["docker", "run"]), \
+             patch.object(admin.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="source --id")):
+            with self.assertRaises(admin.Stop):
+                admin.require_multi_page_capability(1, 1)
+
+    def test_single_groups_remain_independent(self):
+        upload, _ = self.fixture(3)
+        groups = admin.import_groups(upload["files"], ["A", "B", "C"], ["1234567", "2345678", "3456789"],
+                                     [{"sha256": x["sha256"], "size_bytes": x["size_bytes"]} for x in upload["files"]], False)
+        self.assertEqual([len(g[0]) for g in groups], [1, 1, 1])
+        self.assertEqual(admin.activity_inbox_paths("1234567", 1), [admin.INBOX / "1234567.png"])
+
+    def exercise_worker(self, failure=None):
+        from contextlib import ExitStack
+        import shutil
+        upload, order = self.fixture(3)
+        order = [order[2], order[0], order[1]]
+        job_id, upload_id = "a"*32, "b"*32
+        job = {"job_id": job_id, "upload_id": upload_id, "mode": "multi-page",
+               "page_order": order, "titles": ["Die Zahl 3"], "category": "lernen",
+               "categories": ["lernen"], "topic": "", "topics": [],
+               "taxonomy_sha256": "version", "category_topic_links_sha256": None,
+               "status": "queued", "steps": [], "results": []}
+        published = []
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            jobs, inbox, originals, uploads = [root / x for x in ("jobs", "inbox", "originals", "uploads")]
+            for directory in (jobs, inbox, originals, uploads):
+                directory.mkdir()
+            (jobs / job_id).mkdir()
+            upload_dir = uploads / upload_id
+            (upload_dir / "pages").mkdir(parents=True)
+            for item in upload["files"]:
+                (upload_dir / "pages" / item["staged_name"]).write_bytes(str(item["index"]).encode())
+            lock = root / "lock"
+            lock.touch()
+            def update(_job_id, mutate):
+                mutate(job)
+                return job
+            def run(tool, args, uid, gid, **kw):
+                calls.append((tool, list(args)))
+                if tool == admin.PRINT_MASTER:
+                    if args[0] == "prepare":
+                        shutil.copyfile(args[1], args[2])
+                        return ""
+                    if failure == "validation" and kw["page_index"] == 2:
+                        return "VALIDATE_PRINT=FAIL"
+                    return "VALIDATE_PRINT=PASS"
+                self.assertEqual(tool, admin.IMPORTER)
+                self.assertEqual([Path(p).name for p in args[:3]],
+                                 ["1234567-1.png", "1234567-2.png", "1234567-3.png"])
+                self.assertEqual([Path(p).read_bytes() for p in args[:3]], [b"3", b"1", b"2"])
+                self.assertEqual(args[3:7], ["--id", "1234567", "--title", "Die Zahl 3"])
+                if failure == "import":
+                    return "ambiguous"
+                target = originals / "1234567"
+                target.mkdir()
+                for index, path in enumerate(args[:3], 1):
+                    shutil.copyfile(path, target / f"source-{index}.png")
+                published.append(admin.expected_activity_entry(job["planned_activity"]))
+                return "IMPORTED=1234567 PAGES=3"
+            patches = {
+                "JOBS": jobs, "UPLOADS": uploads, "INBOX": inbox, "ORIGINALS": originals,
+                "MEDIA": root / "media", "PUBLISH_LOCK": lock
+            }
+            for key, value in patches.items():
+                stack.enter_context(patch.object(admin, key, value))
+            mocks = {
+                "read_json": {"side_effect": lambda p: job if p.name == "job.json" else upload},
+                "existing_storage_dir": {"return_value": upload_dir}, "owner_ids": {"return_value": (1, 1)},
+                "load_taxonomy": {"return_value": {"version": "changed" if failure == "taxonomy" else "version"}},
+                "validated_categories": {"return_value": ["lernen"]}, "validated_topics": {"return_value": []},
+                "validate_linked_topics": {"return_value": None}, "require_category_capability": {},
+                "require_multi_category_capability": {}, "require_multi_topic_capability": {},
+                "require_multi_page_capability": {}, "audit": {}, "set_step": {},
+                "update_job": {"side_effect": update}, "run_tool": {"side_effect": run},
+                "allocate_ids": {"return_value": ["1234567"]}, "reserved_ids": {"return_value": set()},
+                "load_catalog": {"side_effect": lambda: (published, "digest")},
+                "sitemap_best_effort": {"return_value": ("skipped", None)},
+                "verify_public": {"return_value": "https://ausmalwiese.de/detail.html?id=1234567"},
+            }
+            active = {name: stack.enter_context(patch.object(admin, name, **options)) for name, options in mocks.items()}
+            admin.run_job(job_id)
+            if failure in ("validation", "taxonomy"):
+                self.assertEqual(job["status"], "failed")
+                active["allocate_ids"].assert_not_called()
+                self.assertFalse(any(tool == admin.IMPORTER for tool, _ in calls))
+                self.assertEqual(list(inbox.iterdir()), [])
+            elif failure == "import":
+                self.assertEqual(job["status"], "failed")
+                self.assertEqual(job["planned_activity"]["id"], "1234567")
+                self.assertEqual(len([1 for tool, _ in calls if tool == admin.IMPORTER]), 1)
+                active["verify_public"].assert_not_called()
+            else:
+                self.assertEqual(job["status"], "published", job.get("error"))
+                active["allocate_ids"].assert_called_once_with(1)
+                self.assertEqual(len(job["results"]), 1)
+                result = job["results"][0]
+                self.assertEqual(result["id"], "1234567")
+                self.assertEqual(result["page_count"], 3)
+                self.assertEqual([p["source_index"] for p in result["pages"]], [3, 1, 2])
+                self.assertEqual(result["url"], "https://ausmalwiese.de/detail.html?id=1234567")
+                self.assertEqual(len([1 for tool, _ in calls if tool == admin.IMPORTER]), 1)
+                active["verify_public"].assert_called_once()
+
+    def test_worker_one_id_one_import_and_one_result(self):
+        self.exercise_worker()
+
+    def test_worker_stops_on_validation_taxonomy_or_ambiguous_import(self):
+        for failure in ("validation", "taxonomy", "import"):
+            with self.subTest(failure=failure):
+                self.exercise_worker(failure)
+
+    def test_public_verification_all_indexed_derivatives_and_catalog(self):
+        result = {"id": "1234567", "title": "Die Zahl 3", "page_count": 3,
+                  "categories": ["lernen"], "topics": []}
+        entry = admin.expected_activity_entry(result)
+        class Response(BytesIO):
+            def getcode(self):
+                return 200
+        with tempfile.TemporaryDirectory() as tmp:
+            media = Path(tmp)
+            target = media / result["id"]
+            target.mkdir()
+            for name in ["thumb.webp", *[f"{kind}-{i}.{ext}" for i in (1, 2, 3)
+                                        for kind, ext in (("preview", "webp"), ("print", "png"))]]:
+                (target / name).write_bytes(b"synthetic")
+            urls = []
+            def fetch(request, **_kw):
+                urls.append(request.full_url)
+                return Response(json.dumps([entry]).encode() if request.full_url.endswith("/catalog.json") else b"x")
+            with patch.object(admin, "MEDIA", media), patch.object(admin, "urlopen", side_effect=fetch):
+                self.assertEqual(admin.verify_public(result["id"], result),
+                                 "https://ausmalwiese.de/detail.html?id=1234567")
+                self.assertEqual(len(urls), 9)
+                self.assertIn("https://ausmalwiese.de/media/1234567/print-3.png", urls)
+                entry["pages"].reverse()
+                with self.assertRaises(admin.Stop):
+                    admin.verify_public(result["id"], result)
+
+    def test_prior_activity_job_does_not_dispatch_second_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = Path(tmp)
+            first = jobs / ("a"*32)
+            first.mkdir()
+            record = {"mode": "multi-page", "upload_id": "b"*32, "status": "published"}
+            (first / "job.json").write_text(json.dumps(record))
+            with patch.object(admin, "JOBS", jobs):
+                self.assertEqual(admin.prior_multi_page_job("b"*32), record)
+                self.assertIsNone(admin.prior_multi_page_job("c"*32))
+                second = jobs / ("d"*32)
+                second.mkdir()
+                (second / "job.json").write_text(json.dumps(record))
+                with self.assertRaises(admin.Stop):
+                    admin.prior_multi_page_job("b"*32)
+
+    def test_contract_retains_pin_and_delete_guard(self):
+        c = json.loads((ROOT / "ops/contracts/coloring-pages-admin-publish-v1.json").read_text())
+        multi = c["publication"]["multi_page_activity"]
+        self.assertEqual((multi["min_pages"], multi["max_pages"]), (2, 12))
+        self.assertFalse(multi["image_pin_changed"])
+        src = MODULE.read_text()
+        guard = src.index("multi-page permanent deletion requires reviewed indexed inbox support")
+        self.assertLess(guard, src.index('state="delete-prepared"', guard))
+        self.assertIn('prior_multi_page_job(upload_id) if multi_page else None', src)
+
+
 class StaticTests(unittest.TestCase):
     def test_analytics_renderer(self):
         subprocess.run(["node", str(ROOT/"tests/test-coloring-pages-admin-analytics.cjs")], check=True, timeout=30)
