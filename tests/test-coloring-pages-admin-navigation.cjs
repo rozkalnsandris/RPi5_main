@@ -370,7 +370,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   ai.uploadMode.value="single";ai.uploadMode.onchange();
   assert.equal(ai.activityPanel.hidden,true);assert.equal(a.activityOrder.length,0);
   ai.uploadMode.value="multi-page";ai.uploadMode.onchange();
-  assert.equal(ai.activityTitle.value,"");assert.deepEqual(Array.from(a.activityOrder),[1,2,3]);
+  assert.equal(ai.activityTitle.value,"Die Zahl 3","manual activity title survives mode toggle within the same upload");assert.deepEqual(Array.from(a.activityOrder),[1,2,3]);
   ai.activityTitle.value="Die Zahl 3";ai.activityTitle.oninput();
   ai.previews.children[0].children[3].children[1].onclick();
   a.categoryInputs.lernen.checked=true;a.categoryInputs.lernen.onchange();
@@ -388,6 +388,74 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.equal(ai.results.children.length,1);assert.match(ai.results.children[0].innerHTML,/3 pages/);
   assert.match(html,/<label class="activity-mode" for="uploadMode">Publication type<\/label>/);
   assert.match(html,/\.activity-order button\{min-width:44px;min-height:44px/);
+
+
+  // #1635: deterministic title and conservative registry-backed suggestions for number sets.
+  const numbers=harness();await ready(numbers);
+  const ns=numbers.s,ni=numbers.ids,nt=numbers.state;
+  const words=["eins","zwei","drei","vier","fuenf","sechs","sieben","acht","neun","zehn"];
+  nt.taxonomy.topics.push({id:"zahlen-lernen",label:"Zahlen lernen",kind:"evergreen"});
+  nt.links.links.push({category:"lernen",topic:"zahlen-lernen"});
+  nt.managed={enabled:true,registry_sha256:nt.links.category_sha256,categories:nt.taxonomy.categories};
+  nt.managedTopics={enabled:true,registry_sha256:nt.links.topic_sha256,topics:nt.taxonomy.topics.map(t=>({...t,legacy_terms:[]}))};
+  await ns.loadCategories();
+  const numberFixture=(n)=>({upload_id:"a".repeat(32),count:3,files:activityFixture(3).files.map((f,i)=>({
+    ...f,title:"Die "+words[n-1]+" "+["Schreiben und Aepfel zaehlen","Ueben Blumen zaehlen","Entdecken Mengen vergleichen"][i],
+    source_name:"0"+(i+1)+"-die-"+words[n-1]+"-"+["schreiben-und-aepfel-zaehlen","ueben-blumen-zaehlen","entdecken-mengen-vergleichen"][i]+".png"
+  }))});
+  const numberZip=n=>"zahl-"+String(n).padStart(2,"0")+"-"+words[n-1]+".zip";
+  for(let n=1;n<=10;n++){
+    nt.uploadResponses=[numberFixture(n)];await ns.sendZip({name:numberZip(n)});
+    assert.equal(ni.uploadMode.value,"single","never automatically group");
+    ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+    assert.equal(ni.activityTitle.value,"Die Zahl "+n+" – Schreiben, zählen und üben");
+    assert.deepEqual(Array.from(ns.selectedCategories),["lernen"]);
+    assert.deepEqual(Array.from(ns.selectedTopics),["zahlen-lernen"]);
+    assert.equal(ni.publish.disabled,false);
+    ni.previews.children[0].children[3].children[1].onclick();
+    assert.equal(ni.activityTitle.value,"Die Zahl "+n+" – Schreiben, zählen und üben","reorder does not change title");
+  }
+  ni.activityTitle.value="Meine Zahl zehn";ni.activityTitle.oninput();
+  assert.equal(ns.selectedTopics.length,0);
+  ni.uploadMode.value="single";await ni.uploadMode.onchange();
+  ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+  assert.equal(ni.activityTitle.value,"Meine Zahl zehn");
+  nt.uploadResponses=[numberFixture(5)];await ns.sendZip({name:"zahl-05-fünf.zip"});
+  ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+  assert.equal(ni.activityTitle.value,"Die Zahl 5 – Schreiben, zählen und üben");
+  assert.deepEqual(Array.from(ns.selectedTopics),["zahlen-lernen"]);
+  for(const [name,fixture] of [["zahl-02-drei.zip",numberFixture(2)],[numberZip(2),numberFixture(3)],[numberZip(2),{...numberFixture(2),files:[...numberFixture(2).files.slice(0,2),numberFixture(3).files[2]]}]]){
+    nt.uploadResponses=[fixture];await ns.sendZip({name});
+    ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+    assert.equal(ni.activityTitle.value,"");assert.equal(ns.selectedTopics.length,0);assert.equal(ni.publish.disabled,true);
+    assert.match(ni.activityReason.textContent,/not unambiguous/);
+  }
+  nt.uploadResponses=[numberFixture(1)];await ns.sendZip({name:"Weihnachten-Bastelset.zip"});
+  ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+  assert.equal(ni.activityTitle.value,"Weihnachten Bastelset");
+  assert.ok(!ns.selectedTopics.includes("zahlen-lernen"));
+  nt.links.links=nt.links.links.filter(x=>x.topic!=="zahlen-lernen");await ns.loadCategories();
+  nt.uploadResponses=[numberFixture(1)];await ns.sendZip({name:numberZip(1)});
+  ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+  assert.equal(ns.selectedCategories.length,0);assert.match(ni.uploadSuggestionStatus.textContent,/requires the verified/);
+  nt.links.links.push({category:"lernen",topic:"zahlen-lernen"},{category:"tiere",topic:"zahlen-lernen"});
+  await ns.loadCategories();await ni.uploadSuggestionRecalc.onclick();
+  assert.equal(ns.selectedTopics.length,0);assert.match(ni.uploadSuggestionStatus.textContent,/requires the verified/);
+  nt.links.links=nt.links.links.filter(x=>!(x.topic==="zahlen-lernen"&&x.category==="tiere"));await ns.loadCategories();
+  // Taxonomy readiness can arrive after switching mode.
+  nt.uploadResponses=[numberFixture(2)];await ns.sendZip({name:numberZip(2)});
+  ns.topicReady=false;ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+  assert.equal(ns.selectedTopics.length,0);assert.equal(ns.uploadInitialPending,true);
+  await ns.loadCategories();assert.deepEqual(Array.from(ns.selectedTopics),["zahlen-lernen"]);
+  ns.categoryInputs.tiere.checked=true;ns.categoryInputs.tiere.onchange();
+  await ni.uploadSuggestionRecalc.onclick();assert.ok(ns.selectedCategories.includes("tiere"),"manual selection retained");
+  nt.uploadResponses=[numberFixture(3)];await ns.sendZip({name:numberZip(3)});
+  nt.managedTopics.registry_sha256="9".repeat(64);
+  ni.uploadMode.value="multi-page";await ni.uploadMode.onchange();
+  assert.equal(ns.selectedTopics.length,0);assert.match(ni.uploadSuggestionStatus.textContent,/Could not verify/);
+  nt.managedTopics.registry_sha256=nt.links.topic_sha256;
+  await ni.uploadSuggestionRecalc.onclick();assert.deepEqual(Array.from(ns.selectedTopics),["zahlen-lernen"]);
+  assert.equal(numbers.calls.filter(x=>x.url==="/api/jobs").length,0,"title and suggestions never publish");
 
   const h=harness();await ready(h);
   assert.equal(h.s.taxonomyVersion,"b".repeat(64));

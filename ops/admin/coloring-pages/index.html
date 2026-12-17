@@ -1064,7 +1064,43 @@ var uploadSuggestionStatus=document.getElementById("uploadSuggestionStatus"),upl
 var uploadZipName="",uploadSuggestionApply=document.getElementById("uploadSuggestionApply");
 var uploadMode=document.getElementById("uploadMode"),activityPanel=document.getElementById("activityPanel"),
  activityTitle=document.getElementById("activityTitle"),activityReason=document.getElementById("activityReason"),
- activityStatus=document.getElementById("activityStatus"),activityOrder=[],uploadMultiDispatched=false;
+ activityStatus=document.getElementById("activityStatus"),activityOrder=[],uploadMultiDispatched=false,activityDraft=null;
+// #1635: the ZIP name is only a title hint; number sets additionally require every page to agree.
+var activityNumberWords=["","eins","zwei","drei","vier","fuenf","sechs","sieben","acht","neun","zehn"];
+function activityNumberToken(token){
+ if(/^(?:0?[1-9]|10)$/.test(token||""))return Number(token);
+ var n=activityNumberWords.indexOf(token);return n>0?n:null;
+}
+function activityPageNumber(item){
+ var name=String(item.source_name||"").replace(/\.png$/i,"").replace(/^\s*\d+[-_. ]+/,"");
+ var phrase=uploadPhrase(name),match=phrase.match(/^(?:die )?(?:zahl )?(\S+)(?: (\S+))?/);
+ if(!match||! /^(?:die |zahl )/.test(phrase))return null;
+ var n=activityNumberToken(match[1]),second=activityNumberToken(match[2]);
+ return n&&(!second||second===n)?n:null;
+}
+function activityTitleCandidate(zip,files){
+ var stem=String(zip||"").split(/[\\/]/).pop().replace(/\.zip$/i,"");
+ var phrase=uploadPhrase(stem),tokens=phrase.split(" ");
+ if(tokens[0]==="zahl"){
+  var n=activityNumberToken(tokens[1]),word=activityNumberToken(tokens[2]);
+  var exact=tokens.length===3&&/^(?:0?[1-9]|10)$/.test(tokens[1])&&activityNumberWords.includes(tokens[2])&&n===word;
+  if(exact&&n&&files.length>=2&&files.length<=12&&files.every(function(item){return activityPageNumber(item)===n}))
+   return {title:"Die Zahl "+n+" – Schreiben, zählen und üben",number:n};
+  return {title:"",reason:"Number set not unambiguous. Check the ZIP and page names; enter a title manually."};
+ }
+ // Same separator/sequence normalization as the existing single-image filenames.
+ var title=stem.replace(/^\s*\d+\s*[-_. ]*/,"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
+ if(!/\p{L}/u.test(title)||/^(?:upload|images|bilder|set|activity|ausmalbilder|ausmalbild)(?: \d+)?$/i.test(title)||
+    /[\u0000-\u001f\u007f]/.test(title)||title.length>128)
+  return {title:"",reason:"Enter one title for the complete activity."};
+ return {title:title.charAt(0).toLocaleUpperCase("de-DE")+title.slice(1)};
+}
+function activityNumberSuggestion(index){
+ var t=index.topics.get("zahlen-lernen"),linked=index.assignments.get("zahlen-lernen")||[];
+ if(!t||t.kind!=="evergreen"||t.label!=="Zahlen lernen"||linked.length!==1||linked[0]!=="lernen"||categoryLabels.lernen!=="Lernen")
+  return {blocked:true,reason:"Zahlen lernen requires the verified Lernen category and one explicit Lernen / Zahlen lernen link. Choose manually or ask the owner to set up the Topic."};
+ return {category:"lernen",topic:"zahlen-lernen",reason:"Suggested: Lernen / Zahlen lernen (matching ZIP and page number). Verify every page."};
+}
 function isMultiPage(){return uploadMode.value==="multi-page"}
 function validActivityOrder(){
  if(!upload||!Array.isArray(upload.files)||upload.count<2||upload.count>12||
@@ -1081,17 +1117,24 @@ function activityPageOrder(){
 }
 function uploadBusy(){return uploadPending||uploadJobStarting||!!(job&&!isTerminal(job))}
 function resetActivityMode(){
- uploadMode.value="single";activityPanel.hidden=true;activityTitle.value="";activityOrder=[];uploadMultiDispatched=false;
+ uploadMode.value="single";activityPanel.hidden=true;activityTitle.value="";activityOrder=[];uploadMultiDispatched=false;activityDraft=null;
 }
-uploadMode.onchange=function(){
+uploadMode.onchange=async function(){
  if(!upload||uploadBusy()||uploadMultiDispatched)return;
- activityTitle.value="";activityOrder=isMultiPage()?upload.files.map(function(item){return item.index}):[];
- activityPanel.hidden=!isMultiPage();activityReason.textContent="Enter one title for the complete activity.";
+ var multi=isMultiPage(),candidate=multi?activityTitleCandidate(uploadZipName,upload.files):null;
+ if(multi&&activityDraft===null)activityDraft=candidate.title;
+ activityTitle.value=multi?activityDraft:"";
+ activityOrder=multi?upload.files.map(function(item){return item.index}):[];
+ activityPanel.hidden=!multi;
  selectedCategories.length=0;selectedTopics.length=0;uploadManual=false;uploadAuto=false;
- uploadInitialPending=false;renderPreviews();
- invalidateUploadSuggestions("Publication type changed. Review title and metadata.");refreshUploadChips();updateButton();
+ uploadInitialPending=multi&&validActivityOrder()&&!!activityTitle.value.trim();renderPreviews();
+ invalidateUploadSuggestions("Publication type changed. Review title and metadata.");
+ if(multi&&!activityTitle.value.trim())activityReason.textContent=candidate.reason||"Enter one title for the complete activity.";
+ refreshUploadChips();updateButton();
+ if(uploadInitialPending)await recalculateUploadSuggestions();
 };
 activityTitle.oninput=function(){
+ activityDraft=activityTitle.value;
  uploadInitialPending=false;invalidateUploadSuggestions("Activity title changed. Recalculate and review suggestions.");updateButton();
 };
 function clearUploadHint(){uploadSuggestionApply.hidden=true;uploadSuggestionApply.onclick=null}
@@ -1220,10 +1263,12 @@ async function recalculateUploadSuggestions(){
    adminFetch("/api/topics/manage",{cache:"no-store"}),adminFetch("/api/category-topics/manage",{cache:"no-store"})]);
   if(!current())return;
   var index=uploadSuggestionIndex(snapshots[0],snapshots[1],snapshots[2],localLinks);
-  var rows=values.map(function(title){return uploadTitleSuggestion(title,index)});
+  var candidate=isMultiPage()?activityTitleCandidate(zipName,upload.files):null;
+  var numberSet=candidate&&candidate.number&&candidate.title===values[0];
+  var rows=numberSet?[activityNumberSuggestion(index)]:values.map(function(title){return uploadTitleSuggestion(title,index)});
   rows.forEach(function(row,i){uploadReasonNodes[i].textContent=row.reason});
-  // ZIP basename is context, never proof about an individual image.
-  var hint=uploadTitleSuggestion(zipName.replace(/\.zip$/i,""),index,true);
+  // A verified number-set rule supersedes incidental worksheet motifs; other ZIP names remain hints only.
+  var hint=numberSet?{}:uploadTitleSuggestion(zipName.replace(/\.zip$/i,""),index,true);
   var known=rows.filter(function(r){return !!r.category}),unknown=rows.length-known.length;
   var category=known.length?known[0].category:null;
   var conflict=hint.blocked||rows.some(function(r){return r.blocked})||
@@ -1257,7 +1302,7 @@ async function recalculateUploadSuggestions(){
     };
    }
   }else{
-   uploadSuggestionStatus.textContent="No common unambiguous suggestion. Review each image, choose shared metadata manually or split this ZIP.";
+   uploadSuggestionStatus.textContent=numberSet&&rows[0].blocked?rows[0].reason:"No common unambiguous suggestion. Review each image, choose shared metadata manually or split this ZIP.";
   }
  }catch(e){
   if(!current())return;
