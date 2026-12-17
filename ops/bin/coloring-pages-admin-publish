@@ -1455,6 +1455,18 @@ def require_replacement_backend():
     return backend
 
 
+def media_path_version(path, stem, extension):
+    if type(path) is not str:
+        return None
+    if path == stem + extension:
+        return ''
+    prefix = stem + '-'
+    if not path.startswith(prefix) or not path.endswith(extension):
+        return None
+    version = path[len(prefix):-len(extension)]
+    return version if re.fullmatch(r'[0-9a-f]{64}', version) else None
+
+
 def activity_pages(entry):
     ident, pages = entry.get('id'), entry.get('pages')
     if (type(ident) is not str or not re.fullmatch(r'[0-9]{7}', ident)
@@ -1466,17 +1478,16 @@ def activity_pages(entry):
         versions = []
         for role, ext in (('preview', 'webp'), ('print', 'png')):
             path = page.get(role)
-            pattern = rf'/media/{ident}/{role}-{index}(?:-([0-9a-f]{{64}}))?\.{ext}'
-            match = re.fullmatch(pattern, path) if type(path) is str else None
-            if not match:
+            version = media_path_version(path, f'/media/{ident}/{role}-{index}', f'.{ext}')
+            if version is None:
                 return None
-            versions.append(bool(match[1]))
+            versions.append(bool(version))
         if versions[0] != versions[1]:
             return None
     if pages[0]['print'] != f'/media/{ident}/print-1.png':
         thumb = entry.get('thumb')
         if (any(entry.get(k) != pages[0][k] for k in ('preview', 'print'))
-                or type(thumb) is not str or not re.fullmatch(rf'/media/{ident}/thumb-[0-9a-f]{{64}}\.webp', thumb)):
+                or not media_path_version(thumb, f'/media/{ident}/thumb', '.webp')):
             return None
     return pages
 
@@ -1504,9 +1515,9 @@ def replacement_target(backend, ident, index, expected_sha):
     if any(entry.get(k) != pages[0][k] for k in ('preview', 'print')):
         stop('First-page aliases are invalid')
     thumb = entry.get('thumb')
-    match = re.fullmatch(rf'/media/{ident}/thumb(?:-([0-9a-f]{{64}}))?\.webp', thumb) if type(thumb) is str else None
+    version = media_path_version(thumb, f'/media/{ident}/thumb', '.webp')
     first_versioned = pages[0]['print'] != f'/media/{ident}/print-1.png'
-    if not match or bool(match[1]) != first_versioned:
+    if version is None or bool(version) != first_versioned:
         stop('Activity thumbnail is invalid')
     # The reviewed future backend must prove full eligibility, committed history,
     # exact private master and registry identities. No client-supplied identity.
@@ -1551,7 +1562,7 @@ def replacement_record(token):
             or type(index) is not int or not 1 <= index <= 12
             or type(sha) is not str or not re.fullmatch(r'[0-9a-f]{64}', sha)
             or type(record['old_preview']) is not str
-            or not re.fullmatch(rf'/media/{ident}/preview-{index}(?:-[0-9a-f]{{64}})?\.webp', record['old_preview'])):
+            or media_path_version(record['old_preview'], f'/media/{ident}/preview-{index}', '.webp') is None):
         stop('Replacement request binding is invalid')
     manifest = record['manifest']
     if record['state'] == 'PREPARING':

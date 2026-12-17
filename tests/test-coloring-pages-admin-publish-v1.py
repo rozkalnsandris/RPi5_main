@@ -104,6 +104,21 @@ class Tests(unittest.TestCase):
                 self.assertNotIn("pages",view)
         self.assertTrue(admin.catalog_view_entry(dict(entry,id="cp-000001",pages=valid))["activity_preview_error"])
 
+    def test_media_path_version_uses_literal_prefix_and_fixed_hash(self):
+        for stem, extension in (('/media/0123456/preview-1', '.webp'),
+                                ('/media/0123456/print-12', '.png'),
+                                ('/media/0123456/thumb', '.webp')):
+            version = 'a0' * 32
+            self.assertEqual(admin.media_path_version(stem + extension, stem, extension), '')
+            self.assertEqual(admin.media_path_version(stem + '-' + version + extension, stem, extension), version)
+            for path in (None, 42, stem + extension + '\n', stem + '-' + 'A' * 64 + extension,
+                         stem + '-' + 'a' * 63 + extension, stem + '-' + 'a' * 65 + extension,
+                         stem + '-../' + extension, stem + '-' + version + extension + '?x=1',
+                         stem.replace('0123456', '1234567') + extension, stem + '-' + version + '.jpg'):
+                with self.subTest(path=path):
+                    self.assertIsNone(admin.media_path_version(path, stem, extension))
+        self.assertIsNone(admin.media_path_version('/media/1234567/thumb.webp', '/media/123456./thumb', '.webp'))
+
     def test_replacement_source_fixture(self):
         from contextlib import ExitStack
         import hashlib, struct, zlib
