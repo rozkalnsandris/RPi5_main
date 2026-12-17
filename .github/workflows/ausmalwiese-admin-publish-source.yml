@@ -5,6 +5,9 @@ on:
       - "ops/bin/coloring-pages-admin-publish"
       - "ops/lib/coloring_pages_replacement_reservation_v1.py"
       - "ops/lib/coloring_pages_replacement_publication_v1.py"
+      - "ops/lib/coloring_pages_replacement_execution_v1.py"
+      - "tests/test-coloring-pages-replacement-execution-v1.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
       - "ops/lib/coloring_pages_replacement_history_candidate_v1.py"
       - "ops/lib/coloring_pages_replacement_lifecycle_v1.py"
       - "tests/test-coloring-pages-replacement-lifecycle-v1.py"
@@ -42,6 +45,9 @@ on:
       - "ops/bin/coloring-pages-admin-publish"
       - "ops/lib/coloring_pages_replacement_reservation_v1.py"
       - "ops/lib/coloring_pages_replacement_publication_v1.py"
+      - "ops/lib/coloring_pages_replacement_execution_v1.py"
+      - "tests/test-coloring-pages-replacement-execution-v1.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
       - "ops/lib/coloring_pages_replacement_history_candidate_v1.py"
       - "ops/lib/coloring_pages_replacement_lifecycle_v1.py"
       - "tests/test-coloring-pages-replacement-lifecycle-v1.py"
@@ -88,6 +94,7 @@ jobs:
           python3 tests/test-coloring-pages-replacement-reservation-v1.py
           python3 tests/test-coloring-pages-replacement-publication-v1.py
           python3 tests/test-coloring-pages-replacement-lifecycle-v1.py
+          python3 tests/test-coloring-pages-replacement-execution-v1.py
           python3 tests/test-coloring-pages-admin-publish-v1.py
           python3 tests/test-coloring-pages-admin-categories-1291.py
           python3 tests/test-ausmalwiese-goatcounter-report-v1.py
