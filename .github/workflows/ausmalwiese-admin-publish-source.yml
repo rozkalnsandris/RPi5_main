@@ -4,6 +4,12 @@ on:
     paths:
       - "ops/bin/coloring-pages-admin-publish"
       - "ops/lib/coloring_pages_replacement_reservation_v1.py"
+      - "ops/lib/coloring_pages_replacement_publication_v1.py"
+      - "ops/lib/coloring_pages_drive_ingest_candidate_v1.py"
+      - "ops/lib/coloring_pages_sitemap_candidate_v1.py"
+      - "ops/lib/coloring_pages_sitemap_generator_candidate_v1.py"
+      - "tests/test-coloring-pages-replacement-publication-v1.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_PUBLICATION_V1.md"
       - "tests/test-coloring-pages-replacement-reservation-v1.py"
       - "docs/COLORING_PAGES_REPLACEMENT_RESERVATION_V1.md"
       - "scripts/ausmalwiese_catalog_classification_apply_v1.py"
@@ -31,6 +37,12 @@ on:
     paths:
       - "ops/bin/coloring-pages-admin-publish"
       - "ops/lib/coloring_pages_replacement_reservation_v1.py"
+      - "ops/lib/coloring_pages_replacement_publication_v1.py"
+      - "ops/lib/coloring_pages_drive_ingest_candidate_v1.py"
+      - "ops/lib/coloring_pages_sitemap_candidate_v1.py"
+      - "ops/lib/coloring_pages_sitemap_generator_candidate_v1.py"
+      - "tests/test-coloring-pages-replacement-publication-v1.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_PUBLICATION_V1.md"
       - "tests/test-coloring-pages-replacement-reservation-v1.py"
       - "docs/COLORING_PAGES_REPLACEMENT_RESERVATION_V1.md"
       - "scripts/ausmalwiese_catalog_classification_apply_v1.py"
@@ -66,6 +78,7 @@ jobs:
       - name: Validate source
         run: |
           python3 tests/test-coloring-pages-replacement-reservation-v1.py
+          python3 tests/test-coloring-pages-replacement-publication-v1.py
           python3 tests/test-coloring-pages-admin-publish-v1.py
           python3 tests/test-coloring-pages-admin-categories-1291.py
           python3 tests/test-ausmalwiese-goatcounter-report-v1.py
