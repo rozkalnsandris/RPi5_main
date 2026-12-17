@@ -106,8 +106,11 @@ def verify_retained(root, files, dirs, all_entries, history):
     generator = stage('generator.py')
     prior_xml, xml = stage('prior.xml'), stage('candidate.xml')
     require(sitemap.generator_blob(generator) == pub.CANDIDATE_GENERATOR_BLOB, 'retained generator pin drift')
-    sitemap.validate_xml(prior_xml, sitemap.expected_previews(pub.parse_catalog(old_raw)))
-    sitemap.validate_xml(xml, sitemap.expected_previews(pub.parse_catalog(new_raw)))
+    try:
+        sitemap.validate_xml(prior_xml, sitemap.expected_previews(pub.parse_catalog(old_raw)))
+        sitemap.validate_xml(xml, sitemap.expected_previews(pub.parse_catalog(new_raw)))
+    except sitemap.Block as exc:
+        raise reservation.Block('retained sitemap validation failed') from exc
     require(raw(files, 'public/sitemap.xml') == xml, 'retained sitemap bytes drift')
     plan = dict(request_id=token, manifest_sha256=pub.sha(manifest_raw), confirmation_sha256=pub.sha(stage('confirmation.json')),
                 old_media={url: pub.fixture_identity(media[url]) for url in old_paths},
