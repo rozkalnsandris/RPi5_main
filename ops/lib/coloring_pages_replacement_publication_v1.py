@@ -163,11 +163,14 @@ def verify_inputs(root, store, binding, plan):
     validate_binding(binding)
     history = store.history()
     require(history[-1]['binding'] == binding and len(history) >= 3, 'reservation binding/phase')
-    require(type(plan) is dict and set(plan) == PLAN_KEYS and plan['request_id'] == binding['request_id']
+    require(type(plan) is dict and set(plan) in (PLAN_KEYS, PLAN_KEYS | {'confirmation_sha256'}) and plan['request_id'] == binding['request_id']
             and plan['manifest_sha256'] == binding['manifest_sha256']
-            and all(hex_value(plan[key], 64) for key in PLAN_KEYS - {'request_id', 'old_media'}), 'fixture plan schema')
+            and all(hex_value(plan[key], 64) for key in set(plan) - {'request_id', 'old_media'}), 'fixture plan schema')
     require(sha(canonical(plan)) == history[1]['evidence']['dispatch_sha256'], 'fixture dispatch plan drift')
     require(sha(read_fixed(root, 'staging/manifest.json', MAX_PLAN)) == binding['manifest_sha256'], 'manifest drift')
+    if 'confirmation_sha256' in plan:
+        from coloring_pages_replacement_execution_v1 import verify_execution_receipt
+        verify_execution_receipt(root, store, binding, plan)
     old_raw = read_fixed(root, 'staging/old-catalog.json')
     new_raw = read_fixed(root, 'public/catalog.json')
     local = history[2]['evidence']
