@@ -61,6 +61,14 @@ a{color:inherit}.container{width:min(calc(100% - 40px),var(--container));margin-
 .preview{border:1px solid var(--line);border-radius:14px;padding:8px;background:#fff}.preview img{display:block;width:100%;aspect-ratio:2/3;object-fit:contain;border:1px solid #edf1f6;border-radius:10px;background:#fff}
 .preview input{width:100%;margin-top:7px;padding:8px 9px;border:1px solid #cfdaea;border-radius:9px;color:var(--text);font-size:13px;font-weight:700;outline:none}
 .preview input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgb(20 116 212 / 12%)}
+.activity-mode{display:block;margin:12px 0 6px;font-weight:800;font-size:14px}
+.activity-panel{margin-bottom:12px;min-width:0}
+.activity-panel input{width:100%;min-height:44px;padding:8px 10px;border:1px solid #cfdaea;border-radius:9px;color:var(--text);font:inherit}
+.activity-panel input:focus-visible,.activity-order button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.activity-page-name{font-size:12px;overflow-wrap:anywhere;margin:5px 0}
+.activity-order{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.activity-order button{min-width:44px;min-height:44px;padding:4px 8px;flex:1}
+.activity-page-number{font-weight:800;font-size:14px;margin:0 0 5px}
 .action-section{padding:2px 0 48px;background:var(--bg)}
 .action-grid{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:18px}
 select{width:100%;min-height:44px;padding:9px 12px;border:1px solid #cfdaea;border-radius:12px;background:#fff;color:var(--text);font-size:14px;font-weight:700;outline:none}
@@ -461,11 +469,23 @@ html{overflow-y:scroll}
         </div>
         <div id="drop" class="drop" role="button" tabindex="0" aria-label="Choose a ZIP file"><div><span class="drop-icon" aria-hidden="true">↑</span><strong>Drop a ZIP file here</strong><small>or click to choose a file</small></div><input id="file" type="file" accept=".zip,application/zip" hidden></div>
         <div id="filebar" class="filebar"></div>
+        <label class="activity-mode" for="uploadMode">Publication type</label>
+        <select id="uploadMode" aria-describedby="uploadModeHelp" disabled>
+          <option value="single">Single pages — one item per PNG</option>
+          <option value="multi-page">Multi-page activity — one item for this ZIP</option>
+        </select>
+        <p id="uploadModeHelp" class="category-help">Choose multi-page only when all 2–12 PNGs belong to one ordered activity.</p>
       </article>
 
       <article class="admin-panel">
         <div class="panel-heading">
           <div class="panel-title"><span class="step-number">2</span><div><span class="panel-kicker">Review</span><h2>Image previews</h2></div></div>
+        </div>
+        <div id="activityPanel" class="activity-panel" hidden>
+          <label class="activity-mode" for="activityTitle">Activity title (German)</label>
+          <input id="activityTitle" type="text" maxlength="128" lang="de" aria-describedby="activityReason" autocomplete="off">
+          <p id="activityReason" class="category-help">Enter one title for the complete activity.</p>
+          <p id="activityStatus" class="category-help" role="status" aria-live="polite"></p>
         </div>
         <p id="uploadSuggestionStatus" class="category-help" role="status" aria-live="polite">Upload a ZIP to get title-based suggestions.</p>
         <div class="upload-suggestion-actions">
@@ -1042,6 +1062,38 @@ var uploadSequence=0,uploadCategoryLoad=0,uploadLinkLoad=0,uploadSuggestionRun=0
 var uploadManual=false,uploadAuto=false,uploadJobStarting=false,uploadInitialPending=false,uploadReasonNodes=[];
 var uploadSuggestionStatus=document.getElementById("uploadSuggestionStatus"),uploadSuggestionRecalc=document.getElementById("uploadSuggestionRecalc");
 var uploadZipName="",uploadSuggestionApply=document.getElementById("uploadSuggestionApply");
+var uploadMode=document.getElementById("uploadMode"),activityPanel=document.getElementById("activityPanel"),
+ activityTitle=document.getElementById("activityTitle"),activityReason=document.getElementById("activityReason"),
+ activityStatus=document.getElementById("activityStatus"),activityOrder=[],uploadMultiDispatched=false;
+function isMultiPage(){return uploadMode.value==="multi-page"}
+function validActivityOrder(){
+ if(!upload||!Array.isArray(upload.files)||upload.count<2||upload.count>12||
+    upload.count!==upload.files.length||activityOrder.length!==upload.count||
+    new Set(activityOrder).size!==upload.count)return false;
+ return activityOrder.every(function(index){
+  if(!Number.isInteger(index)||index<1||index>upload.count)return false;
+  var item=upload.files[index-1];
+  return item&&item.index===index&&uploadSha(item.sha256)&&Number.isInteger(item.size_bytes)&&item.size_bytes>0;
+ });
+}
+function activityPageOrder(){
+ return activityOrder.map(function(index){var item=upload.files[index-1];return {index:index,sha256:item.sha256,size_bytes:item.size_bytes}});
+}
+function uploadBusy(){return uploadPending||uploadJobStarting||!!(job&&!isTerminal(job))}
+function resetActivityMode(){
+ uploadMode.value="single";activityPanel.hidden=true;activityTitle.value="";activityOrder=[];uploadMultiDispatched=false;
+}
+uploadMode.onchange=function(){
+ if(!upload||uploadBusy()||uploadMultiDispatched)return;
+ activityTitle.value="";activityOrder=isMultiPage()?upload.files.map(function(item){return item.index}):[];
+ activityPanel.hidden=!isMultiPage();activityReason.textContent="Enter one title for the complete activity.";
+ selectedCategories.length=0;selectedTopics.length=0;uploadManual=false;uploadAuto=false;
+ uploadInitialPending=false;renderPreviews();
+ invalidateUploadSuggestions("Publication type changed. Review title and metadata.");refreshUploadChips();updateButton();
+};
+activityTitle.oninput=function(){
+ uploadInitialPending=false;invalidateUploadSuggestions("Activity title changed. Recalculate and review suggestions.");updateButton();
+};
 function clearUploadHint(){uploadSuggestionApply.hidden=true;uploadSuggestionApply.onclick=null}
 function uploadPhrase(v){
  return String(v||"").normalize("NFC").toLocaleLowerCase("de-DE")
@@ -1154,6 +1206,7 @@ function invalidateUploadSuggestions(message){
 }
 async function recalculateUploadSuggestions(){
  if(!upload||uploadPending||uploadJobStarting||(job&&!isTerminal(job)))return;
+ if(isMultiPage()&&!titles()[0]){invalidateUploadSuggestions("Enter the activity title before recalculating suggestions.");updateButton();return}
  invalidateUploadSuggestions("Checking current taxonomy…");
  var run=uploadSuggestionRun,sequence=uploadSequence,version=taxonomyVersion,localLinks=topicLinks,values=titles(),zipName=uploadZipName;
  function current(){return run===uploadSuggestionRun&&sequence===uploadSequence&&upload&&version===taxonomyVersion
@@ -1218,7 +1271,7 @@ async function sendZip(f){
  var sequence=++uploadSequence;
  ++uploadSuggestionRun;uploadAuto=false;uploadZipName="";clearUploadHint();
  if(sequence>1){selectedCategories.length=0;selectedTopics.length=0;uploadManual=false}
- upload=null;uploadPending=true;uploadInitialPending=false;uploadReasonNodes=[];previews.replaceChildren();
+ upload=null;uploadPending=true;uploadInitialPending=false;uploadReasonNodes=[];resetActivityMode();previews.replaceChildren();
  uploadSuggestionRecalc.disabled=true;uploadSuggestionStatus.textContent="Uploading ZIP…";
  clearPublicationErr();filebar.style.display="none";success.style.display="none";process.style.display="none";refreshUploadChips();
  try{
@@ -1232,8 +1285,37 @@ async function sendZip(f){
   publicationErr(e.message);updateButton();
  }
 }
-function renderPreviews(){
+function renderPreviews(focusIndex,focusDirection){
  previews.innerHTML="";uploadReasonNodes=[];
+ if(isMultiPage()){
+  activityPanel.hidden=false;uploadReasonNodes=[activityReason];
+  activityStatus.textContent=upload.count+" PNG pages · "+(validActivityOrder()?"one activity":"requires 2–12 valid pages");
+  if(!validActivityOrder())return;
+  activityOrder.forEach(function(index,i){
+   var item=upload.files[index-1],c=document.createElement("div");c.className="preview";
+   var number=document.createElement("p");number.className="activity-page-number";number.textContent="Page "+(i+1)+" of "+activityOrder.length;
+   var img=document.createElement("img");img.src="/api/uploads/"+upload.upload_id+"/preview/"+index;img.alt="Activity page "+(i+1);
+   var name=document.createElement("p");name.className="activity-page-name";name.textContent=item.source_name||("PNG "+index);
+   var controls=document.createElement("div");controls.className="activity-order";
+   var buttons=[-1,1].map(function(delta){
+    var button=document.createElement("button");button.type="button";button.className="secondary";
+    button.textContent=delta<0?"↑":"↓";button.setAttribute("aria-label","Move page "+(i+1)+(delta<0?" up":" down"));
+    button.disabled=uploadBusy()||uploadMultiDispatched||i+delta<0||i+delta>=activityOrder.length;
+    button.onclick=function(){
+     if(button.disabled||uploadBusy()||uploadMultiDispatched)return;
+     var position=activityOrder.indexOf(index),target=position+delta;
+     if(position<0||target<0||target>=activityOrder.length)return;
+     var other=activityOrder[target];activityOrder[target]=index;activityOrder[position]=other;
+     renderPreviews(index,delta);updateButton();
+    };
+    return button;
+   });
+   controls.append(...buttons);c.append(number,img,name,controls);previews.appendChild(c);
+   if(index===focusIndex){var next=buttons[focusDirection<0?0:1];if(next.disabled)next=buttons[focusDirection<0?1:0];if(!next.disabled)next.focus()}
+  });
+  return;
+ }
+ activityPanel.hidden=true;
  upload.files.forEach(function(item,i){
   var c=document.createElement("div");c.className="preview";var img=document.createElement("img");
   img.src="/api/uploads/"+upload.upload_id+"/preview/"+(i+1);img.alt="Preview "+(i+1);
@@ -1246,12 +1328,30 @@ function renderPreviews(){
   c.append(img,input,reason);previews.appendChild(c);
  });
 }
-function titles(){return Array.from(previews.querySelectorAll("input")).map(function(x){return x.value.trim()})}
-function updateButton(){document.getElementById("activeJobLink").hidden=!(job&&!isTerminal(job));publish.disabled=uploadPending||uploadJobStarting||!!(job&&!isTerminal(job))||!(upload&&taxonomyVersion&&selectedCategories.length&&topicReady&&topicLinksEnabled&&!invalidTopics(selectedTopics,selectedCategories,false)&&titles().length===upload.count&&titles().every(Boolean))}
-publish.onclick=async function(){if(!selectedCategories.length||publish.disabled)return;clearPublicationErr();uploadJobStarting=true;publish.disabled=true;success.style.display="none";try{var created=await adminFetch("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({upload_id:upload.upload_id,category:selectedCategories[0],categories:selectedCategories.slice(),topic:selectedTopics[0]||"",topics:selectedTopics.slice(),taxonomy_sha256:taxonomyVersion,titles:titles()})});startTracking(created,created.restored===true)}catch(e){publicationErr(e.message)}finally{uploadJobStarting=false;updateButton()}}
+function titles(){return isMultiPage()?[activityTitle.value.trim()]:Array.from(previews.querySelectorAll("input")).map(function(x){return x.value.trim()})}
+function updateButton(){
+ document.getElementById("activeJobLink").hidden=!(job&&!isTerminal(job));
+ var busy=uploadBusy(),multi=isMultiPage(),values=titles();
+ uploadMode.disabled=!upload||busy||uploadMultiDispatched;activityTitle.disabled=busy||uploadMultiDispatched;
+ publish.disabled=busy||uploadMultiDispatched||!(upload&&taxonomyVersion&&selectedCategories.length&&topicReady&&topicLinksEnabled&&
+   !invalidTopics(selectedTopics,selectedCategories,false)&&values.every(Boolean)&&
+   (multi?validActivityOrder()&&values.length===1:values.length===upload.count));
+}
+publish.onclick=async function(){
+ if(!selectedCategories.length||publish.disabled)return;
+ var multi=isMultiPage();
+ if(multi&&(!validActivityOrder()||!window.confirm("Publish "+upload.count+" ordered pages as one activity: "+titles()[0]+"?")))return;
+ var payload={upload_id:upload.upload_id,category:selectedCategories[0],categories:selectedCategories.slice(),topic:selectedTopics[0]||"",topics:selectedTopics.slice(),taxonomy_sha256:taxonomyVersion,titles:titles()};
+ if(multi){payload.mode="multi-page";payload.page_order=activityPageOrder();uploadMultiDispatched=true}
+ clearPublicationErr();uploadJobStarting=true;updateButton();success.style.display="none";
+ if(multi)renderPreviews();
+ try{var created=await adminFetch("/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});startTracking(created,created.restored===true)}
+ catch(e){publicationErr(e.message+(multi?" — inspect the publication status before starting a new upload.":""))}
+ finally{uploadJobStarting=false;updateButton()}
+}
 async function refresh(){if(!job||pollBusy||isTerminal(job))return;pollBusy=true;try{var latest=await adminFetch("/api/jobs/"+job.job_id);job=latest;pollFailures=0;clearPublicationErr();renderJob(job);if(isTerminal(job)){finishJob(job)}else{scheduleRefresh(1500)}}catch(e){pollFailures=Math.min(pollFailures+1,4);publicationErr("The connection to publishing status was interrupted. Retrying…");scheduleRefresh(Math.min(10000,1500*Math.pow(2,pollFailures)))}finally{pollBusy=false}}
 function renderJob(j){steps.innerHTML="";j.steps.forEach(function(s,i){var row=document.createElement("div");row.className="row "+s.status;var dur="";if(s.started_at){var end=s.finished_at||Math.floor(Date.now()/1000);dur=(end-s.started_at)+" s"}var label=(stepLabels[s.label]||s.label)+(s.detail?" — "+s.detail:"");row.innerHTML="<span class=dot>"+(s.status==="done"?"✓":(i+1))+"</span><span>"+escapeHtml(label)+"</span><span class=status>"+escapeHtml(statusLabels[s.status]||s.status)+"</span><span class=duration>"+dur+"</span>";steps.appendChild(row)})}
-function renderResults(items,partial){if(!items||!items.length)return;success.style.display="block";resultTitle.textContent=partial?"Partially complete — processed pages":"✓ Published successfully!";results.innerHTML="";items.forEach(function(x){var d=document.createElement("div");d.className="result";var status=x.status==="published"?"Published":"Imported";var link=x.url?"<br><a target=_blank rel=noopener href='"+x.url+"'>Open published page ↗</a>":"";d.innerHTML="<strong>"+escapeHtml(x.title)+"</strong><br><small>ID: "+escapeHtml(x.id)+" · "+status+"</small>"+link;results.appendChild(d)})}
+function renderResults(items,partial){if(!items||!items.length)return;success.style.display="block";resultTitle.textContent=partial?"Partially complete — processed pages":"✓ Published successfully!";results.innerHTML="";items.forEach(function(x){var d=document.createElement("div");d.className="result";var status=x.status==="published"?"Published":"Imported";var link=x.url?"<br><a target=_blank rel=noopener href='"+x.url+"'>Open published page ↗</a>":"";d.innerHTML="<strong>"+escapeHtml(x.title)+"</strong><br><small>ID: "+escapeHtml(x.id)+" · "+status+(Number.isInteger(x.page_count)&&x.page_count>1?" · "+x.page_count+" pages":"")+"</small>"+link;results.appendChild(d)})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showCatalogFeedback(m){clearTimeout(feedbackTimer);catalogFeedback.textContent=m;catalogFeedback.style.display="block";feedbackTimer=setTimeout(function(){catalogFeedback.style.display="none"},6000)}
 async function loadCatalog(){if(window.AdminClassification)window.AdminClassification.invalidate("Catalog refreshed. Analyze again.");catalogCount.textContent="Loading catalog…";try{var r=await fetch("/api/catalog",{headers:{"X-Ausmalwiese-Admin":"1"},cache:"no-store"});var d=await r.json();if(!r.ok)throw new Error(d.error||("HTTP "+r.status));catalogData=d;catalogEtag=catalogValidator(d.catalog_sha256);updateCatalogTopicFilter();renderCatalog();document.getElementById("overviewCatalog").textContent=d.count;if(currentRoute.startsWith("edit/")&&!editBaseline)populateEdit()}catch(e){catalogData=null;catalogEtag="";updateCatalogTopicFilter();document.getElementById("overviewCatalog").textContent="—";if(currentRoute.startsWith("edit/")){document.getElementById("editMissing").textContent="Could not load the catalog. Return to Catalog and select Refresh."}catalogCount.textContent="Could not load the catalog.";catalogGrid.innerHTML='<p class="catalog-empty">'+escapeHtml(e.message)+'</p>'}}

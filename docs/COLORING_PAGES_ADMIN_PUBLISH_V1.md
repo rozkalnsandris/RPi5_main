@@ -1,5 +1,15 @@
 # Ausmalwiese admin ZIP publisher v1
 
+## Ordered multi-page ZIP activity (#1633) — source-only
+
+Upload one ZIP containing 2–12 top-level PNG drafts, select **Multi-page activity — one item for this ZIP**, enter one German title, review every page and adjust the order using the labelled Up/Down buttons. Choose the shared existing Categories/Topics and explicitly confirm one activity. Example: one ZIP with three worksheets for `Die Zahl 3` produces one card/detail ID and three printable pages; the next number is a separate ZIP. The default **Single pages** behavior remains unchanged. ZIP member order is the initial order; grouping is never inferred from filenames, and nested ZIPs and manifests remain forbidden.
+
+The optional `POST /api/jobs` payload adds exactly `mode: "multi-page"` and `page_order` (complete unique permutation of the selected upload's `index`, `sha256`, `size_bytes`). `titles` has exactly one value. The protected backend validates those identities against the staged files, checks the pinned importer positional multi-source capability and taxonomy before job creation and again under the existing lock, and verifies all staged bytes and all prepared A4 masters before allocating one ID. The persisted job binds ordered prepared hashes/bytes and the planned activity ID before materializing any indexed inbox file. One importer invocation uses ordered `<id>-<index>.png` paths and explicit ID, preserving the existing image pin and all taxonomy flags. Success requires matching indexed original hashes/bytes, the exact one ordered `pages[]` entry locally and in the public catalogue, every preview/print derivative, thumbnail and detail HTTP check. An exact repeated multi-page job request restores the same persisted job, including terminal state; a conflicting request fails closed. No automatic import retry, rollback, cleanup or overwrite.
+
+**Lifecycle limitation:** the existing permanent-delete contract names only the single `<id>.png` inbox file. Where an archived multi-page entry still has indexed inbox files, ADMIN refuses permanent deletion before any deletion state/file mutation. Archive/restore remain available; extending physical deletion to indexed inbox files is a separate reviewed lifecycle decision, not authority supplied by #1633. Do not silently report complete deletion or broaden the destructive allowlist.
+
+**Release gate:** source and synthetic tests only; exact reviewed merge and separately owner-authorized guarded **full** ADMIN installation/restart, fresh pinned capability and sanitized verification required. No image repin, real ZIP upload or LIVE verification in this source lane. The consumer README's historical single-only ADMIN statement must not be used as evidence of deployment; cross-repository documentation synchronization is separate. Design references: [W3C WAI grouping related controls](https://www.w3.org/WAI/tutorials/forms/grouping/), [MDN file input](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file), [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
 ## Compact Upload and Catalog/Edit controls (#1584) — source-only
 
 Upload suggestion actions wrap in a compact flex row with 8px spacing, 13px labels and 36px minimum button height. The shared Category/Topic selectors in Upload and Catalog/Edit have 40px minimum summary height, 36px typical chip height and 32×32px remove buttons with a 17px icon. Long labels can wrap without clipping; native controls, focus styling, hidden/disabled states and 44px checkbox rows remain intact. Global primary/destructive action sizing, all suggestion JavaScript, registry checks, payloads and publication confirmations are unchanged.
@@ -184,7 +194,7 @@ The upload is raw `application/zip`. ZIPs contain 1–20 top-level PNG files onl
 
 The ZIP is a **draft handoff**, not a print-master package. It contains no JSON manifest, category metadata, publication ID, preview, thumbnail, checksum file, PDF or other member. Filenames provide only the editable initial title shown in ADMIN. The owner chooses the canonical category in the protected UI.
 
-PNG geometry follows the existing Coloring Pages authoring contract (portrait/landscape, short side >=800 px, long side >=1100 px, accepted A4-like/2:3 ratio). Each PNG in ADMIN v1 is one independent single-page activity; the ZIP does not encode ordered multi-page activity identity.
+PNG geometry follows the existing Coloring Pages authoring contract (portrait/landscape, short side >=800 px, long side >=1100 px, accepted A4-like/2:3 ratio). By default each PNG in ADMIN v1 is one independent single-page activity. The explicit #1633 multi-page mode binds one ordered activity in the job request; the ZIP itself remains only a PNG handoff.
 
 ## Publication boundary
 

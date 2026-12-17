@@ -342,6 +342,53 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.deepEqual(JSON.parse(simple.calls.find(x=>x.url==="/api/jobs").options.body),{upload_id:"a".repeat(32),category:"jahreszeiten",categories:["jahreszeiten"],topic:"weihnachten",topics:["weihnachten"],taxonomy_sha256:zstate.taxonomy.version,titles:screenshotTitles});
   }
 
+
+  // #1633: one ZIP, explicit mode, one title, exact ordered identities and one confirmation.
+  const activity=harness();await ready(activity);
+  const a=activity.s,ai=activity.ids,astate=activity.state;
+  const activityFixture=(n)=>({upload_id:"e".repeat(32),count:n,files:Array.from({length:n},(_,i)=>({
+    index:i+1,title:"Zahl "+(i+1),source_name:"zahl-"+(i+1)+".png",
+    sha256:String(i+1).padStart(64,"0"),size_bytes:100+i
+  }))});
+  for(const n of [1,13]){
+    astate.uploadResponses=[activityFixture(n)];await a.sendZip({name:"invalid.zip"});
+    ai.uploadMode.value="multi-page";ai.uploadMode.onchange();
+    assert.equal(ai.publish.disabled,true);assert.match(ai.activityStatus.textContent,/requires 2/);
+  }
+  astate.uploadResponses=[activityFixture(3)];await a.sendZip({name:"zahl-drei.zip"});
+  assert.equal(ai.uploadMode.value,"single");
+  ai.uploadMode.value="multi-page";ai.uploadMode.onchange();
+  assert.equal(ai.activityPanel.hidden,false);assert.equal(ai.activityTitle.value,"");
+  assert.deepEqual(Array.from(a.activityOrder),[1,2,3]);
+  ai.activityTitle.value="Die Zahl 3";ai.activityTitle.oninput();
+  const firstControls=ai.previews.children[0].children[3];
+  assert.equal(firstControls.children[0].disabled,true);
+  firstControls.children[1].onclick();
+  assert.deepEqual(Array.from(a.activityOrder),[2,1,3]);
+  assert.equal(ai.previews.children[1].children[1].src,"/api/uploads/"+"e".repeat(32)+"/preview/1");
+  assert.equal(ai.previews.children[1].children[3].children[1].focused,true);
+  ai.uploadMode.value="single";ai.uploadMode.onchange();
+  assert.equal(ai.activityPanel.hidden,true);assert.equal(a.activityOrder.length,0);
+  ai.uploadMode.value="multi-page";ai.uploadMode.onchange();
+  assert.equal(ai.activityTitle.value,"");assert.deepEqual(Array.from(a.activityOrder),[1,2,3]);
+  ai.activityTitle.value="Die Zahl 3";ai.activityTitle.oninput();
+  ai.previews.children[0].children[3].children[1].onclick();
+  a.categoryInputs.lernen.checked=true;a.categoryInputs.lernen.onchange();
+  assert.equal(ai.publish.disabled,false);
+  await ai.publish.onclick();assert.equal(activity.calls.filter(x=>x.url==="/api/jobs").length,0);
+  astate.confirm=true;await ai.publish.onclick();
+  const request=JSON.parse(activity.calls.find(x=>x.url==="/api/jobs").options.body);
+  assert.equal(request.mode,"multi-page");
+  assert.deepEqual(request.titles,["Die Zahl 3"]);
+  assert.deepEqual(request.page_order,[2,1,3].map(i=>({index:i,sha256:String(i).padStart(64,"0"),size_bytes:99+i})));
+  assert.match(astate.confirmText,/3 ordered pages as one activity/);
+  assert.equal(ai.publish.disabled,true);assert.equal(ai.uploadMode.disabled,true);
+  await ai.publish.onclick();assert.equal(activity.calls.filter(x=>x.url==="/api/jobs").length,1);
+  a.renderResults([{id:"1234567",title:"Die Zahl 3",page_count:3,status:"published",url:"https://ausmalwiese.de/detail.html?id=1234567"}],false);
+  assert.equal(ai.results.children.length,1);assert.match(ai.results.children[0].innerHTML,/3 pages/);
+  assert.match(html,/<label class="activity-mode" for="uploadMode">Publication type<\/label>/);
+  assert.match(html,/\.activity-order button\{min-width:44px;min-height:44px/);
+
   const h=harness();await ready(h);
   assert.equal(h.s.taxonomyVersion,"b".repeat(64));
   assert.equal(h.s.topicReady,true);

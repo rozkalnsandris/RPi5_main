@@ -1847,6 +1847,91 @@ def stage_zip(archive: Path, upload_dir: Path) -> dict:
     return {"count": len(items), "files": items}
 
 
+def validate_multi_page_selection(upload: dict, order, titles_raw) -> tuple[list[dict], list[str]]:
+    files = upload.get("files")
+    if (type(files) is not list or not 2 <= len(files) <= 12 or
+        upload.get("count") != len(files) or type(order) is not list or len(order) != len(files) or
+        type(titles_raw) is not list or len(titles_raw) != 1):
+        stop("multi-page activity requires 2-12 PNGs and one title")
+    by_index = {}
+    for index, item in enumerate(files, 1):
+        if (type(item) is not dict or type(item.get("index")) is not int or item["index"] != index or
+            item.get("staged_name") != f"page-{index:03d}.png" or
+            type(item.get("sha256")) is not str or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) or
+            type(item.get("size_bytes")) is not int or not 0 < item["size_bytes"] <= MAX_MEMBER):
+            stop("uploaded page identity is invalid")
+        by_index[index] = item
+    selected = []
+    for identity in order:
+        if (type(identity) is not dict or set(identity) != {"index", "sha256", "size_bytes"} or
+            type(identity["index"]) is not int or type(identity["size_bytes"]) is not int):
+            stop("ordered page identity is invalid")
+        item = by_index.pop(identity["index"], None)
+        if item is None or any(identity[key] != item[key] for key in identity):
+            stop("ordered page is duplicate, foreign or changed")
+        selected.append(item)
+    if by_index:
+        stop("ordered page selection is incomplete")
+    return selected, [validate_title(titles_raw[0])]
+
+
+def verify_staged_activity(upload_dir: Path, pages: list[dict]) -> None:
+    for item in pages:
+        data = read_existing_regular_file(upload_dir / "pages", item["staged_name"], MAX_MEMBER)
+        if len(data) != item["size_bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+            stop("staged activity page changed")
+
+
+def expected_activity_entry(result: dict) -> dict:
+    root = f"/media/{result['id']}"
+    pages = [{"preview": f"{root}/preview-{index}.webp", "print": f"{root}/print-{index}.png"}
+             for index in range(1, result["page_count"] + 1)]
+    return {"id": result["id"], "title": result["title"], "category": result["categories"][0],
+            "thumb": f"{root}/thumb.webp", "preview": pages[0]["preview"], "print": pages[0]["print"],
+            "pages": pages, "age": "3-6", "difficulty": "easy", "language": "de", "character": ""}
+
+
+def verify_activity_entry(entries: list[dict], result: dict) -> None:
+    expected = expected_activity_entry(result)
+    matches = [entry for entry in entries if type(entry) is dict and entry.get("id") == result["id"]]
+    if len(matches) != 1 or any(matches[0].get(key) != value for key, value in expected.items()):
+        stop("ordered activity catalog metadata mismatch")
+    if (matches[0].get("categories", [matches[0]["category"]]) != result["categories"] or
+        matches[0].get("topics", []) != result["topics"]):
+        stop("activity taxonomy mismatch")
+
+
+def verify_activity_originals(result: dict) -> None:
+    root = ORIGINALS / result["id"]
+    if os.path.lexists(root / "source.png"):
+        stop("unexpected single-page original")
+    for index, meta in enumerate(result["pages"], 1):
+        data = read_existing_regular_file(root, f"source-{index}.png", MAX_MEMBER)
+        if len(data) != meta["size_bytes"] or hashlib.sha256(data).hexdigest() != meta["sha256"]:
+            stop("activity original hash or size mismatch")
+
+
+def import_groups(pages, titles, ids, prepared_meta, multi_page):
+    if multi_page:
+        return [(pages, titles[0], ids[0], prepared_meta)]
+    return [([item], title, page_id, [meta])
+            for item, title, page_id, meta in zip(pages, titles, ids, prepared_meta, strict=True)]
+
+
+def activity_inbox_paths(page_id, count):
+    return [INBOX / (f"{page_id}.png" if count == 1 else f"{page_id}-{index}.png")
+            for index in range(1, count + 1)]
+
+
+def activity_result(page_id, title, group, metas, categories, topics):
+    return {"id": page_id, "title": title, "page_count": len(group),
+            "categories": categories, "topics": topics,
+            "pages": [{"index": index, "source_index": item["index"], "source_name": item["source_name"],
+                       "sha256": meta["sha256"], "size_bytes": meta["size_bytes"]}
+                      for index, (item, meta) in enumerate(zip(group, metas, strict=True), 1)],
+            "status": "imported"}
+
+
 def catalog_ids() -> set[str]:
     data, _ = load_catalog()
     return {entry["id"] for entry in data}
@@ -1929,6 +2014,19 @@ def require_topic_capability(uid: int, gid: int) -> None:
         stop("immutable importer topic preflight unavailable")
     if proc.returncode != 0 or "--topic" not in proc.stdout:
         stop("immutable importer lacks reviewed topic support")
+
+
+def require_multi_page_capability(uid: int, gid: int) -> None:
+    """Check the existing pinned positional multi-source importer; never pull or repin."""
+    try:
+        proc = subprocess.run(
+            [*docker_prefix(uid, gid), "--entrypoint", IMPORTER, IMAGE, "--help"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=30, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        stop("pinned multi-page importer preflight unavailable")
+    if proc.returncode != 0 or "source [source ...]" not in proc.stdout or "--id" not in proc.stdout:
+        stop("pinned importer lacks reviewed multi-page capability")
 
 
 def require_multi_category_capability(uid: int, gid: int, categories: list[str], registry: dict) -> None:
@@ -2015,9 +2113,13 @@ def hardlink_to_inbox(source: Path, destination: Path) -> None:
     os.chmod(destination, 0o600)
 
 
-def verify_public(page_id: str) -> str:
+def verify_public(page_id: str, activity: dict | None = None) -> str:
     media = MEDIA / page_id
-    for name in ("thumb.webp", "preview.webp", "print.png"):
+    names = ["thumb.webp", "preview.webp", "print.png"]
+    if activity is not None:
+        names = ["thumb.webp"] + [name for index in range(1, activity["page_count"] + 1)
+                                  for name in (f"preview-{index}.webp", f"print-{index}.png")]
+    for name in names:
         path = media / name
         try:
             st = path.lstat()
@@ -2026,18 +2128,23 @@ def verify_public(page_id: str) -> str:
         if not stat.S_ISREG(st.st_mode) or path.is_symlink() or st.st_size <= 0:
             stop("published derivative is invalid")
     detail = f"{ORIGIN}/detail.html?id={page_id}"
-    for url in (
-        f"{ORIGIN}/catalog.json",
-        f"{ORIGIN}/media/{page_id}/thumb.webp",
-        f"{ORIGIN}/media/{page_id}/preview.webp",
-        f"{ORIGIN}/media/{page_id}/print.png",
-        detail,
-    ):
+    for url in [f"{ORIGIN}/catalog.json", *[f"{ORIGIN}/media/{page_id}/{name}" for name in names], detail]:
         try:
             request = Request(url, headers={"User-Agent": "ausmalwiese-admin-publish/1", "Cache-Control": "no-cache"})
             with urlopen(request, timeout=15) as response:
                 code = response.getcode()
-                response.read(1)
+                if activity is not None and url == f"{ORIGIN}/catalog.json":
+                    body = response.read(MAX_CATALOG + 1)
+                    if len(body) > MAX_CATALOG:
+                        stop("public activity catalog size is invalid")
+                    entries = json.loads(body)
+                    if type(entries) is not list:
+                        stop("public activity catalog is invalid")
+                    verify_activity_entry(entries, activity)
+                else:
+                    response.read(1)
+        except Stop:
+            raise
         except Exception:
             stop("public web verification failed")
         if code != 200:
@@ -2168,14 +2275,32 @@ def reconcile_interrupted_jobs() -> int:
     return reconciled
 
 
+def prior_multi_page_job(upload_id: str) -> dict | None:
+    found = []
+    for path in sorted(JOBS.glob("*/job.json")):
+        payload = read_json(path)
+        if not isinstance(payload, dict):
+            stop("publication history is invalid")
+        if payload.get("upload_id") == upload_id and payload.get("mode") == "multi-page":
+            found.append(payload)
+    if len(found) > 1:
+        stop("multiple jobs bind the same activity upload")
+    return found[0] if found else None
+
+
 def run_job(job_id: str) -> None:
     job_path = JOBS / job_id / "job.json"
     try:
         job = read_json(job_path)
         upload_dir = existing_storage_dir(UPLOADS, job["upload_id"])
         upload = read_json(upload_dir / "upload.json")
+        multi_page = job.get("mode") == "multi-page"
         pages = upload["files"]
         titles = job["titles"]
+        if multi_page:
+            pages, titles = validate_multi_page_selection(upload, job.get("page_order"), titles)
+        elif "mode" in job or "page_order" in job:
+            stop("persisted publication mode is invalid")
         uid, gid = owner_ids()
         with PUBLISH_LOCK.open("r+b", buffering=0) as lock:
             try:
@@ -2202,6 +2327,9 @@ def run_job(job_id: str) -> None:
             require_multi_topic_capability(uid, gid, job_topics, registry)
             if registry.get("topic_schema") == TOPICS_SCHEMA and not topics_runtime_ready(registry):
                 stop("managed Topics importer not activated")
+            if multi_page:
+                require_multi_page_capability(uid, gid)
+                verify_staged_activity(upload_dir, pages)
             audit("job_started", job_id=job_id, upload_id=job["upload_id"], page_count=len(pages))
             update_job(job_id, lambda p: p.update(status="running", started_at=int(time.time())))
             set_step(job_id, 0, "done")
@@ -2233,20 +2361,37 @@ def run_job(job_id: str) -> None:
             set_step(job_id, 3, "done")
 
             set_step(job_id, 4, "running")
-            ids = allocate_ids(len(pages))
+            if multi_page:
+                # Bind every validated master to its original upload index before allocating an ID.
+                frozen = [{"index": index, "source_index": item["index"],
+                           "sha256": meta["sha256"], "size_bytes": meta["size_bytes"]}
+                          for index, (item, meta) in enumerate(zip(pages, prepared_meta, strict=True), 1)]
+                for meta in prepared_meta:
+                    data = read_existing_regular_file(prepared_dir, meta["path"].name, MAX_MEMBER)
+                    if len(data) != meta["size_bytes"] or hashlib.sha256(data).hexdigest() != meta["sha256"]:
+                        stop("prepared activity page changed")
+                update_job(job_id, lambda p: p.update(prepared_pages=frozen))
+            ids = allocate_ids(1 if multi_page else len(pages))
             for page_index, page_id in enumerate(ids, 1):
                 audit("page_id_allocated", job_id=job_id, page_index=page_index, page_id=page_id)
             set_step(job_id, 4, "done")
 
             results = []
             set_step(job_id, 5, "running")
-            for page_index, (item, title, page_id, meta) in enumerate(zip(pages, titles, ids, prepared_meta, strict=True), 1):
+            groups = import_groups(pages, titles, ids, prepared_meta, multi_page)
+            for page_index, (group, title, page_id, metas) in enumerate(groups, 1):
                 if page_id in reserved_ids() or os.path.lexists(ORIGINALS / page_id) or os.path.lexists(MEDIA / page_id):
                     stop("allocated ID collided before import")
-                inbox = INBOX / f"{page_id}.png"
-                hardlink_to_inbox(meta["path"], inbox)
+                inboxes = activity_inbox_paths(page_id, len(group))
+                if any(os.path.lexists(path) for path in inboxes):
+                    stop("activity inbox destination already exists")
+                if multi_page:
+                    result = activity_result(page_id, title, group, metas, job_categories, job_topics)
+                    update_job(job_id, lambda p: p.update(planned_activity=dict(result, status="planned")))
+                for meta, inbox in zip(metas, inboxes, strict=True):
+                    hardlink_to_inbox(meta["path"], inbox)
                 output = run_tool(IMPORTER, [
-                    str(inbox), "--id", page_id, "--title", title, "--character", "",
+                    *[str(inbox) for inbox in inboxes], "--id", page_id, "--title", title, "--character", "",
                     "--category", job["category"], "--age", "3-6", "--difficulty", "easy", "--language", "de",
                     *([] if registry.get("category_schema") != MANAGED_SCHEMA else
                       ["--categories-sha256", registry["category_sha256"]]),
@@ -2256,9 +2401,13 @@ def run_job(job_id: str) -> None:
                     *([arg for i, t in enumerate(job_topics) for arg in
                        (("--topic" if i == 0 else "--additional-topic"), t)]),
                 ], uid, gid, job_id=job_id, page_index=page_index)
-                if f"IMPORTED={page_id} PAGES=1" not in output.splitlines():
+                if f"IMPORTED={page_id} PAGES={len(group)}" not in output.splitlines():
                     stop("immutable importer result is ambiguous")
-                if job_topics or len(job_categories) > 1:
+                if multi_page:
+                    verify_activity_originals(result)
+                    published, _ = load_catalog()
+                    verify_activity_entry(published, result)
+                elif job_topics or len(job_categories) > 1:
                     published, _ = load_catalog()
                     matches = [entry for entry in published if entry.get("id") == page_id]
                     if len(matches) != 1:
@@ -2270,10 +2419,13 @@ def run_job(job_id: str) -> None:
                         matches[0].get("categories") != job_categories
                     ):
                         stop("importer did not persist selected categories")
-                results.append({
-                    "id": page_id, "title": title, "source_name": item["source_name"],
-                    "sha256": meta["sha256"], "size_bytes": meta["size_bytes"], "status": "imported",
-                })
+                if multi_page:
+                    results.append(result)
+                else:
+                    results.append({
+                        "id": page_id, "title": title, "source_name": group[0]["source_name"],
+                        "sha256": metas[0]["sha256"], "size_bytes": metas[0]["size_bytes"], "status": "imported",
+                    })
                 update_job(job_id, lambda p, r=list(results): p.update(results=r))
                 audit("page_imported", job_id=job_id, page_index=page_index, page_id=page_id, partial_result_count=len(results))
             set_step(job_id, 5, "done")
@@ -2287,7 +2439,7 @@ def run_job(job_id: str) -> None:
 
         set_step(job_id, 9, "running")
         for page_index, result in enumerate(results, 1):
-            result["url"] = verify_public(result["id"])
+            result["url"] = verify_public(result["id"], result) if multi_page else verify_public(result["id"])
             result["status"] = "published"
             update_job(job_id, lambda p, r=list(results): p.update(results=r))
             audit("public_verified", job_id=job_id, page_index=page_index, page_id=result["id"])
@@ -3342,6 +3494,13 @@ class Handler(BaseHTTPRequestHandler):
             if record["state"] != "archived":
                 stop("only a fully archived item can be permanently deleted")
 
+            # The legacy delete contract does not authorize indexed inbox deletion.
+            # Refuse before any delete-prepared record or file write if such files remain.
+            if record["entry"].get("pages") and any(
+                select_existing_child(INBOX, f"{page_id}-{index}.png", directory=False) is not None
+                for index in range(1, 13)
+            ):
+                stop("multi-page permanent deletion requires reviewed indexed inbox support")
             original_inventory = inspect_delete_directory(ORIGINALS, page_id)
             media_inventory = inspect_delete_directory(MEDIA, page_id)
             inbox_inventory = inspect_delete_inbox(page_id)
@@ -3456,9 +3615,13 @@ class Handler(BaseHTTPRequestHandler):
         legacy_keys = {"upload_id", "category", "topic", "taxonomy_sha256", "titles"}
         valid_keys = (legacy_keys, legacy_keys | {"categories"},
                       legacy_keys | {"topics"}, legacy_keys | {"categories", "topics"})
-        if (not isinstance(raw, dict) or set(raw) not in valid_keys or
+        multi_keys = tuple(keys | {"mode", "page_order"} for keys in valid_keys)
+        if (not isinstance(raw, dict) or set(raw) not in (*valid_keys, *multi_keys) or
             ("categories" in raw and raw["categories"] is None)):
             stop("job request keys are invalid")
+        multi_page = set(raw) in multi_keys
+        if multi_page and raw["mode"] != "multi-page":
+            stop("publication mode is invalid")
         upload_dir = existing_storage_dir(UPLOADS, raw["upload_id"])
         upload_id = upload_dir.name
         upload = read_json(upload_dir / "upload.json")
@@ -3474,22 +3637,38 @@ class Handler(BaseHTTPRequestHandler):
         if type(version) is not str or version != registry["version"]:
             stop("category/topic or taxonomy version invalid")
         titles_raw = raw["titles"]
-        if not isinstance(titles_raw, list) or len(titles_raw) != len(upload["files"]):
-            stop("titles must match uploaded PNG count")
-        titles = [validate_title(value) for value in titles_raw]
+        if multi_page:
+            pages, titles = validate_multi_page_selection(upload, raw["page_order"], titles_raw)
+            verify_staged_activity(upload_dir, pages)
+        else:
+            if not isinstance(titles_raw, list) or len(titles_raw) != len(upload["files"]):
+                stop("titles must match uploaded PNG count")
+            titles = [validate_title(value) for value in titles_raw]
         with CREATE_LOCK:
-            existing = active_job()
+            existing = prior_multi_page_job(upload_id) if multi_page else None
+            if existing is None:
+                existing = active_job()
             if existing is not None:
+                if multi_page and (
+                    existing.get("mode") != "multi-page" or existing.get("upload_id") != upload_id or
+                    existing.get("page_order") != raw["page_order"] or existing.get("titles") != titles or
+                    existing.get("categories", [existing.get("category")]) != selected or
+                    existing.get("topics", [existing["topic"]] if existing.get("topic") else []) != topics or
+                    existing.get("taxonomy_sha256") != version
+                ):
+                    stop("an existing publication job does not match this activity")
                 restored = dict(existing)
                 restored["restored"] = True
                 self.send_json(200, restored)
                 return
             if validate_linked_topics(topics, selected, registry) != link_sha:
                 stop("category-topic links changed before queue")
-            if len(selected) > 1 or len(topics) > 1:
+            if len(selected) > 1 or len(topics) > 1 or multi_page:
                 uid, gid = owner_ids()
                 require_multi_category_capability(uid, gid, selected, registry)
                 require_multi_topic_capability(uid, gid, topics, registry)
+                if multi_page:
+                    require_multi_page_capability(uid, gid)
             job_id = secrets.token_hex(16)
             job_dir = JOBS / job_id
             job_dir.mkdir(mode=0o700)
@@ -3501,6 +3680,7 @@ class Handler(BaseHTTPRequestHandler):
                 "topic": topic, **({"topics": topics} if "topics" in raw else {}),
                 "taxonomy_sha256": version,
                 "category_topic_links_sha256": link_sha,
+                **({"mode": "multi-page", "page_order": raw["page_order"]} if multi_page else {}),
                 "titles": titles, "status": "queued", "created_at": int(time.time()),
                 "updated_at": int(time.time()), "steps": initial_steps(), "results": [],
             }
