@@ -1804,6 +1804,63 @@ def reserved_ids() -> set[str]:
     return {entry["id"] for entry in live} | archive_reserved_ids()
 
 
+def require_legacy_lifecycle(entry):
+    """The installed ADMIN contract cannot yet interpret a revision ledger."""
+    page_id = validate_catalog_id(entry.get('id'))
+    ledger = PUBLISH_LOCK.parent.parent / 'activity-page-replacement'
+    try:
+        ledger.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        # Even an empty or malformed ledger needs reviewed runtime alignment.
+        stop('page revision ledger requires reviewed lifecycle integration')
+    if 'pages' in entry:
+        pages = activity_pages(entry)
+        if pages is None:
+            stop('ambiguous activity pointers require reviewed lifecycle integration')
+        for index, page in enumerate(pages, 1):
+            if any(page.get(role) != f'/media/{page_id}/{role}-{index}.{ext}'
+                   for role, ext in (('print', 'png'), ('preview', 'webp'))):
+                stop('revised activity requires reviewed lifecycle integration')
+        aliases = {'print': pages[0]['print'], 'preview': pages[0]['preview'],
+                   'thumb': f'/media/{page_id}/thumb.webp'}
+    else:
+        aliases = {role: f'/media/{page_id}/{role}.{ext}' for role, ext in
+                   (('print', 'png'), ('preview', 'webp'), ('thumb', 'webp'))}
+    if any(entry.get(role) not in (None, path) for role, path in aliases.items()):
+        stop('ambiguous or revised media alias requires reviewed lifecycle integration')
+
+
+def require_legacy_delete_inventory(entry, originals, media):
+    """Reject orphan revision evidence even when its private ledger is missing."""
+    page_id = validate_catalog_id(entry.get('id'))
+    count = len(entry['pages']) if 'pages' in entry else 1
+    suffixes = [''] if count == 1 else [f'-{i}' for i in range(1, count + 1)]
+    original_names = {f'source{s}.png' for s in suffixes}
+    media_names = {'thumb.webp'} | {f'{role}{s}.{ext}' for s in suffixes for role, ext in
+                                  (('print', 'png'), ('preview', 'webp'))}
+    if ({item['name'] for item in originals['files']} != original_names
+            or {item['name'] for item in media['files']} != media_names):
+        stop('unknown or revised delete inventory requires reviewed lifecycle integration')
+    try:
+        fd = os.open(INBOX, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return
+    try:
+        with os.scandir(fd) as entries:
+            for i, item in enumerate(entries):
+                if i >= 100000:
+                    stop('delete inbox revision inventory exceeds safe bound')
+                if item.name.startswith('replacement-') and f'-{page_id}-' in item.name:
+                    stop('replacement inbox history requires reviewed lifecycle integration')
+        current, held = INBOX.lstat(), os.fstat(fd)
+        if (current.st_dev, current.st_ino) != (held.st_dev, held.st_ino):
+            stop('delete inbox revision inventory changed')
+    finally:
+        os.close(fd)
+
+
 def inspect_delete_directory(root: Path, page_id: str) -> dict:
     page_id = validate_catalog_id(page_id)
     flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -3805,6 +3862,7 @@ class Handler(BaseHTTPRequestHandler):
             if archive_record_exists(page_id):
                 stop("archive record already exists for id")
             entry = validate_catalog_entry(catalog[indexes[0]])
+            require_legacy_lifecycle(entry)
             archived_at = int(time.time())
             prepared = {
                 "schema": "rozkalns.rpi5-main.coloring-pages-admin-archive.v1",
@@ -3862,6 +3920,7 @@ class Handler(BaseHTTPRequestHandler):
             if record["state"] not in {"prepared", "archived"}:
                 stop("archive record is not restorable")
             entry = validate_catalog_entry(record["entry"])
+            require_legacy_lifecycle(entry)
             catalog.append(entry)
             new_sha256 = write_catalog(catalog, current_sha256)
             record.update(
@@ -3912,6 +3971,7 @@ class Handler(BaseHTTPRequestHandler):
             record = load_archive_record(page_id)
             if record["state"] != "archived":
                 stop("only a fully archived item can be permanently deleted")
+            require_legacy_lifecycle(record["entry"])
 
             # The legacy delete contract does not authorize indexed inbox deletion.
             # Refuse before any delete-prepared record or file write if such files remain.
@@ -3922,6 +3982,7 @@ class Handler(BaseHTTPRequestHandler):
                 stop("multi-page permanent deletion requires reviewed indexed inbox support")
             original_inventory = inspect_delete_directory(ORIGINALS, page_id)
             media_inventory = inspect_delete_directory(MEDIA, page_id)
+            require_legacy_delete_inventory(record["entry"], original_inventory, media_inventory)
             inbox_inventory = inspect_delete_inbox(page_id)
             deleted_file_count = (
                 original_inventory["file_count"]
