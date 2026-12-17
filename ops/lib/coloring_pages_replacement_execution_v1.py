@@ -121,6 +121,7 @@ def confirm(root, manifest, inventory, expected_executor, eligible_ids):
     require(all(stat.S_IMODE((root / directory / name).lstat().st_mode) == 0o600 for name in ('request.json', 'prepared.png')), 'private request file mode')
     record = writer.decode(pub.read_fixed(root, directory + '/request.json', writer.MAX_MANIFEST))
     raw, entry, slots, registries, history = state_snapshot(root, manifest)
+    require(not history, 'single coordinated execution fixture requires empty prior history')
     index = manifest['page_index']
     expected = {k: manifest[k] for k in ('request_id', 'activity_id', 'page_index', 'catalog_sha256')}
     expected.update(state='DISPATCHING', old_preview=entry['pages'][index-1]['preview'], manifest=manifest)
@@ -237,7 +238,10 @@ def worker(lock, binding, plan, evidence, eligible_ids, fault):
                 and pub.sha(pub.canonical(confirmation)) == plan['confirmation_sha256'], 'worker confirmation drift')
         staged, inbox = stage_paths(manifest)
         require(pub.read_fixed(root, staged) == manifest_raw and pub.read_fixed(root, inbox) == prepared
-                and pub.read_fixed(root, 'staging/old-catalog.json') == old_raw, 'worker staged input drift')
+                and pub.read_fixed(root, 'staging/old-catalog.json') == old_raw
+                and pub.read_fixed(root, 'staging/plan.json', pub.MAX_PLAN) == pub.canonical(plan)
+                and pub.read_fixed(root, 'staging/prior.xml') == pub.read_fixed(root, 'public/sitemap.xml')
+                and pub.sha(pub.read_fixed(root, 'staging/prior.xml')) == plan['prior_sitemap_sha256'], 'worker staged input drift')
         require(store.root == root / RESERVATION, 'reservation layout mismatch')
         pub.write_once(root / 'staging/worker-start.json', pub.canonical({'binding': binding, 'plan_sha256': pub.sha(pub.canonical(plan))}))
         receipt = child_commit(root, store, binding, manifest, prepared, fault)
@@ -292,6 +296,10 @@ def verify_execution_receipt(root, store, binding, plan):
     require(layout(store.path) == root, 'fixture layout drift')
     source_pins()
     local = store.history()[2]['evidence']
+    require(pub.read_fixed(root, 'staging/plan.json', pub.MAX_PLAN) == pub.canonical(plan)
+            and pub.sha(pub.read_fixed(root, 'staging/prior.xml')) == plan['prior_sitemap_sha256']
+            and pub.read_fixed(root, 'staging/result-catalog.json') == pub.read_fixed(root, 'public/catalog.json'),
+            'retained execution inputs drift')
     confirmation_raw = pub.read_fixed(root, 'staging/confirmation.json', pub.MAX_PLAN)
     confirmation = writer.decode(confirmation_raw)
     result_raw = pub.read_fixed(root, 'staging/worker-result.json', writer.MAX_MANIFEST)
@@ -337,21 +345,24 @@ class FixtureCoordinator:
             confirmation_raw = pub.canonical(confirmation)
             staged, inbox = stage_paths(manifest)
             paths = [staged, inbox, 'staging/manifest.json', 'staging/old-catalog.json', 'staging/confirmation.json',
-                     'staging/worker-start.json', 'staging/worker-result.json', 'staging/termination.json']
+                     'staging/worker-start.json', 'staging/worker-result.json', 'staging/termination.json',
+                     'staging/plan.json', 'staging/prior.xml', 'staging/result-catalog.json']
             require(all(missing(root / path) for path in paths), 'prior dispatch evidence')
             for path in paths:
                 fixture_directory(root, Path(path).parent)
             old_media = {url: pub.fixture_identity(pub.read_fixed(root, 'public' + url, writer.MAX_FILE)) for url in pub.slot_paths(entry)}
+            prior_xml = pub.read_fixed(root, 'public/sitemap.xml')
             plan = dict(request_id=binding['request_id'], manifest_sha256=binding['manifest_sha256'],
                         confirmation_sha256=pub.sha(confirmation_raw), old_media=old_media,
-                        prior_sitemap_sha256=pub.sha(pub.read_fixed(root, 'public/sitemap.xml')),
+                        prior_sitemap_sha256=pub.sha(prior_xml),
                         candidate_sitemap_sha256=pub.sha(pub.read_fixed(root, 'staging/candidate.xml')),
                         generator_sha256=pub.sha(pub.read_fixed(root, 'staging/generator.py')),
                         sitemap_executor_sha256=pub.sha(Path(self.candidate_module.__file__).read_bytes()))
             require(store.root == root / RESERVATION, 'reservation layout mismatch')
             store.reserve(binding, inventory)
             for path, raw in ((staged, manifest_raw), (inbox, prepared), ('staging/manifest.json', manifest_raw),
-                              ('staging/old-catalog.json', old_raw), ('staging/confirmation.json', confirmation_raw)):
+                              ('staging/old-catalog.json', old_raw), ('staging/confirmation.json', confirmation_raw),
+                              ('staging/plan.json', pub.canonical(plan)), ('staging/prior.xml', prior_xml)):
                 pub.write_once(root / path, raw)
             store.advance(binding, 'RESERVED', 'DISPATCH_INTENT', {'dispatch_sha256': pub.sha(pub.canonical(plan))})
         process = multiprocessing.get_context('spawn').Process(target=worker, args=(self.lock, binding, plan, self.evidence, self.eligible_ids, self.fault))
@@ -367,6 +378,9 @@ class FixtureCoordinator:
                                          'plan_sha256': pub.sha(pub.canonical(plan)), 'receipt_sha256': pub.sha(result_raw)})
             require(store.load()['phase'] == 'DISPATCH_INTENT', 'dispatch phase drift')
             local = reconcile(root, store, binding, plan, confirmation, manifest, receipt)
+            result_catalog = pub.read_fixed(root, 'public/catalog.json')
+            require(pub.sha(result_catalog) == local['catalog_sha256'], 'result catalogue drift')
+            pub.write_once(root / 'staging/result-catalog.json', result_catalog)
             pub.write_once(root / 'staging/termination.json', termination)
             store.advance(binding, 'DISPATCH_INTENT', 'LOCAL_VERIFIED', dict(local, writer_receipt_sha256=pub.sha(result_raw), termination_sha256=pub.sha(termination)))
         process.close()

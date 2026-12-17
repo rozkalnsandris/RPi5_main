@@ -13,7 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'ops/lib'))
 import coloring_pages_replacement_lifecycle_v1 as model
-from coloring_pages_replacement_lifecycle_v1 import writer, Block, CAT, ARCH, LEDGER, LOCK, RES, BACKUP_LOCK
+from coloring_pages_replacement_lifecycle_v1 import writer, Block, CAT, ARCH, LEDGER, LOCK, RES, BACKUP_LOCK, MAINTENANCE_LOCK
 
 ID = '1234567'
 
@@ -29,6 +29,7 @@ class Tests(unittest.TestCase):
         self.lock = self.root / LOCK
         self.lock.touch(mode=0o600)
         (self.root / BACKUP_LOCK).touch(mode=0o600)
+        (self.root / MAINTENANCE_LOCK).touch(mode=0o600)
         self.entry = {'id': ID, 'title': 'Fixture', 'category': 'lernen', 'pages': []}
         for i in range(1, 4):
             page = {role: f'/media/{ID}/{role}-{i}.{ext}' for role, ext in (('print', 'png'), ('preview', 'webp'))}
@@ -218,9 +219,10 @@ class Tests(unittest.TestCase):
                           {'catalog_sha256': 'c' * 64, 'sitemap_sha256': 'b' * 64,
                            'public_evidence_sha256': 'a' * 64})
             store.release(binding, {'terminal_evidence_sha256': 'a' * 64})
-        snapshot = self.snapshot()
+        # A structurally complete chain without bound coordinator evidence is an orphan.
+        with self.assertRaises((Block, ValueError)):
+            self.snapshot()
         path = f'{RES}/{binding["request_id"]}/current.json'
-        self.assertIn(path, snapshot[0])
         self.put(path, b'{}')
         with self.assertRaises((Block, ValueError)):
             self.snapshot()
