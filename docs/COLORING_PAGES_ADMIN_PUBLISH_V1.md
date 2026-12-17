@@ -1,5 +1,11 @@
 # Ausmalwiese admin ZIP publisher v1
 
+## Multi-page title and number-set suggestions (#1635)
+
+After explicitly selecting Multi-page activity, the editable German title is prefilled from a meaningful ZIP name. For number sets `zahl-01-eins.zip` through `zahl-10-zehn.zip`, the ZIP digit and German word and every numbered worksheet filename must agree. The title is `Die Zahl N – Schreiben, zählen und üben`; conflicting or ambiguous number identifiers require manual input. Reordering does not change the title; manual title edits survive mode switches within the current upload and a new ZIP resets the draft. No grouping is inferred.
+
+The current verified managed taxonomy and category-topic links determine suggestions; the number-set rule selects Lernen / Zahlen lernen only for the exact existing evergreen Topic and sole explicit link to Lernen. Missing, stale or conflicting metadata leaves a manual review requirement. No Topic or link is created by Upload. Separate owner-authorized setup in the existing Categories management UI: create managed v2 Topic ID `zahlen-lernen`, label `Zahlen lernen`, kind `evergreen`, icon `🔢`, legacy terms `zahlen lernen`, `zahl schreiben`; then explicitly link it under `lernen`. Fresh registry SHA/If-Match, verified importer capability, shared lock and operator authorization are required for each mutation. No automatic reclassification or publication. This UI-only change requires separately authorized guarded UI-only deployment after merge; the existing backend and immutable importer pin are unchanged.
+
 ## Ordered multi-page ZIP activity (#1633) — source-only
 
 Upload one ZIP containing 2–12 top-level PNG drafts, select **Multi-page activity — one item for this ZIP**, enter one German title, review every page and adjust the order using the labelled Up/Down buttons. Choose the shared existing Categories/Topics and explicitly confirm one activity. Example: one ZIP with three worksheets for `Die Zahl 3` produces one card/detail ID and three printable pages; the next number is a separate ZIP. The default **Single pages** behavior remains unchanged. ZIP member order is the initial order; grouping is never inferred from filenames, and nested ZIPs and manifests remain forbidden.
