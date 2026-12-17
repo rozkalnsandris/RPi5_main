@@ -425,15 +425,67 @@ def assert_idle() -> None:
             stop("interrupted catalog/taxonomy staging requires manual review")
 
 
-def acquire_lock():
+def guard_ordinary_writer(path, fd, uid, gid):
+    """Embedded in standalone writers; call on their held publication lock."""
+    path = Path(path).absolute()
+    parent = path.parent
+    before = parent.lstat()
+    if (parent.resolve(strict=True) != parent or not stat.S_ISDIR(before.st_mode)
+            or (before.st_uid, before.st_gid) != (uid, gid)
+            or stat.S_IMODE(before.st_mode) & 0o022):
+        raise RuntimeError('unsafe publication lock directory')
+    held = os.fstat(fd)
+
+    def verify_lock():
+        current = path.lstat()
+        ancestor = parent.lstat()
+        if (parent.resolve(strict=True) != parent
+                or (ancestor.st_dev, ancestor.st_ino, ancestor.st_mode, ancestor.st_uid, ancestor.st_gid)
+                != (before.st_dev, before.st_ino, before.st_mode, before.st_uid, before.st_gid)
+                or (current.st_dev, current.st_ino) != (held.st_dev, held.st_ino)
+                or not stat.S_ISREG(current.st_mode) or current.st_nlink != 1
+                or stat.S_IMODE(current.st_mode) != 0o600
+                or (current.st_uid, current.st_gid) != (uid, gid)):
+            raise RuntimeError('unsafe publication lock identity')
+
+    verify_lock()
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    root = parent / '.page-replacement-reservations'
     try:
-        handle = LOCK.open("r+b", buffering=0)
+        info = root.lstat()
+    except FileNotFoundError:
+        info = None
+    if info is not None:
+        if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
+                or (info.st_uid, info.st_gid) != (uid, gid)):
+            raise RuntimeError('unsafe replacement reservation storage')
+        try:
+            (root / 'active').lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise RuntimeError('replacement reservation active')
+        again = root.lstat()
+        if (again.st_dev, again.st_ino, again.st_mode, again.st_uid, again.st_gid) != (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid):
+            raise RuntimeError('replacement reservation storage changed')
+    verify_lock()
+
+
+def acquire_lock():
+    handle = None
+    try:
+        handle = os.fdopen(os.open(LOCK, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC), "r+b", buffering=0)
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return handle
+        guard_ordinary_writer(LOCK, handle.fileno(), os.geteuid(), os.getegid())
     except BlockingIOError:
+        if handle is not None:
+            handle.close()
         stop("shared publication lock busy")
-    except OSError:
-        stop("shared publication lock unavailable")
+    except (OSError, RuntimeError):
+        if handle is not None:
+            handle.close()
+        stop("shared publication lock or replacement reservation blocked")
+    return handle
 
 
 def write_catalog_once(plan_result: dict[str, Any]) -> str:

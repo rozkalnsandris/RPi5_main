@@ -14,7 +14,24 @@ PHASES = ('RESERVED', 'DISPATCH_INTENT', 'LOCAL_VERIFIED', 'SITEMAP_READY',
           'PUBLIC_VERIFIED', 'RELEASED')
 MAX_RECORD = 4096
 BINDING = {'request_id', 'manifest_sha256', 'catalog_sha256', 'activity_id',
-           'page_index', 'prepared_sha256', 'prepared_bytes', 'executor_digest'}
+           'page_index', 'prepared_sha256', 'prepared_bytes', 'executor_digest', 'inventory_sha256'}
+
+# Legacy release pins stay immutable; these paths must be proven unavailable.
+PARTICIPANTS = {
+    'admin': 'GUARDED',
+    'classification': 'GUARDED',
+    'category-topic-projection': 'GUARDED',
+    'taxonomy-expansion': 'GUARDED',
+    'bulk-links': 'GUARDED',
+    'drive-ingest-pinned': 'EXCLUDED',
+    'sitemap-publish-pinned': 'EXCLUDED',
+    'sitemap-writer-gate-pinned': 'EXCLUDED',
+    'catalog-hide-pinned': 'EXCLUDED',
+    'catalog-hide-alphabet-pinned': 'EXCLUDED',
+    'catalog-hide-alphabet-stale-sitemap-pinned': 'EXCLUDED',
+    'direct-importer-and-other-writers': 'EXCLUDED',
+    'backup-and-restore': 'EXCLUDED',
+}
 
 
 class Block(RuntimeError):
@@ -33,7 +50,7 @@ def hex_value(value, length):
 def validate_binding(value):
     require(type(value) is dict and set(value) == BINDING, 'binding schema')
     require(hex_value(value['request_id'], 32), 'request identity')
-    require(all(hex_value(value[k], 64) for k in ('manifest_sha256', 'catalog_sha256', 'prepared_sha256')), 'digest identity')
+    require(all(hex_value(value[k], 64) for k in ('manifest_sha256', 'catalog_sha256', 'prepared_sha256', 'inventory_sha256')), 'digest identity')
     require(type(value['activity_id']) is str and re.fullmatch(r'[0-9]{7}', value['activity_id']) is not None, 'activity identity')
     require(type(value['page_index']) is int and 1 <= value['page_index'] <= 12, 'page index')
     require(type(value['prepared_bytes']) is int and 1 <= value['prepared_bytes'] <= 50 * 1024 * 1024, 'prepared size')
@@ -66,6 +83,17 @@ def decode(raw):
 
 def digest_record(record):
     return hashlib.sha256(encode(record)).hexdigest()
+
+
+def validate_inventory(inventory, expected_sha256):
+    """Fixture admission only; digests do not prove installed runtime exclusion."""
+    require(type(inventory) is dict and set(inventory) == set(PARTICIPANTS), 'participant inventory incomplete')
+    for name, required_status in PARTICIPANTS.items():
+        entry = inventory[name]
+        require(type(entry) is dict and set(entry) == {'status', 'evidence_sha256'}
+                and entry['status'] == required_status
+                and hex_value(entry['evidence_sha256'], 64), 'participant not proven safe')
+    require(digest_record(inventory) == expected_sha256, 'participant inventory drift')
 
 
 def validate_record(record, binding, index, history):
@@ -222,12 +250,13 @@ class LockedStore:
         validate_binding(current['binding'])
         require(current['phase'] in PHASES, 'record phase')
         n = PHASES.index(current['phase'])
-        expected = {'current.json'} | {f'{i}.json' for i in range(n + 1)}
+        expected = {'current.json', 'inventory.json'} | {f'{i}.json' for i in range(n + 1)}
         with os.scandir(self.active) as entries:
             for i, item in enumerate(entries):
-                require(i < len(PHASES) + 1 and item.name in expected, 'interrupted transition')
+                require(i < len(PHASES) + 2 and item.name in expected, 'interrupted transition')
                 expected.remove(item.name)
         require(not expected, 'missing transition evidence')
+        validate_inventory(self.read(self.active / 'inventory.json'), current['binding']['inventory_sha256'])
         history = []
         for i in range(n + 1):
             record = self.read(self.active / f'{i}.json')
@@ -239,8 +268,9 @@ class LockedStore:
     def load(self):
         return self.history()[-1]
 
-    def reserve(self, binding):
+    def reserve(self, binding, inventory):
         validate_binding(binding)
+        validate_inventory(inventory, binding['inventory_sha256'])
         self.ordinary_guard()
         if missing(self.root):
             self.root.mkdir(mode=0o700)
@@ -254,6 +284,7 @@ class LockedStore:
         fsync_dir(self.root)
         current = {'schema': 'page-replacement-reservation-v1', 'binding': binding,
                    'phase': PHASES[0], 'previous_sha256': None, 'evidence': {}}
+        self.write_new(self.active / 'inventory.json', inventory)
         self.write_new(self.active / '0.json', current)
         self.write_new(self.active / 'current.json', current)
         return current
