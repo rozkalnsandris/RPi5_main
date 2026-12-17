@@ -1,6 +1,7 @@
 import copy
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'ops/lib'))
 import coloring_pages_replacement_execution_v1 as model
+import coloring_pages_replacement_lifecycle_v1 as lifecycle
 from coloring_pages_replacement_execution_v1 import pub, writer, reservation
 
 ID = '0123456'
@@ -33,15 +35,18 @@ class Fixture:
         self.index = index
         for path in ('public/media/' + ID, 'originals/' + ID, 'inbox', 'state/drive-ingest',
                      model.LEDGER, model.LEDGER + '/requests', model.LEDGER + '/staged', 'state/admin-publish/archive',
-                     model.ADMIN, model.ADMIN + '/' + TOKEN, 'staging'):
+                     model.ADMIN, model.ADMIN + '/' + TOKEN, 'staging', 'state/backup'):
             (self.root / path).mkdir(parents=True, mode=0o700)
         self.lock.touch(mode=0o600)
+        for path in (lifecycle.MAINTENANCE_LOCK, lifecycle.BACKUP_LOCK):
+            (self.root / path).touch(mode=0o600)
         self.old = {'id': ID, 'title': 'Fixture', 'category': 'lernen', 'pages': []}
         self.media = {}
         for i in range(1, count+1):
             master = f'old master {i}'.encode()
             payload = model.fixture_derivatives(master, i)
             self.put(f'originals/{ID}/source-{i}.png', master)
+            self.put(f'inbox/{ID}-{i}.png', master)
             page = {role: f'/media/{ID}/{role}-{i}.{ext}' for role, ext in (('print', 'png'), ('preview', 'webp'))}
             self.old['pages'].append(page)
             for role, url in page.items():
@@ -86,9 +91,11 @@ class Fixture:
             import coloring_pages_sitemap_candidate_v1 as candidate
             self.candidate = candidate
             generator = self.put('staging/generator.py', (ROOT / 'ops/lib/coloring_pages_sitemap_generator_candidate_v1.py').read_bytes())
-            next_cat = self.put('staging/expected.json', self.after)
             self.prior = candidate.invoke_generator(generator, self.root / 'public/catalog.json', pub.sha(self.before))
-            xml = candidate.invoke_generator(generator, next_cat, pub.sha(self.after))
+            with tempfile.TemporaryDirectory(prefix='cp-sitemap-input-') as name:
+                next_cat = Path(name) / 'catalog.json'
+                next_cat.write_bytes(self.after)
+                xml = candidate.invoke_generator(generator, next_cat, pub.sha(self.after))
         else:
             self.candidate = model
             self.put('staging/generator.py', b'local fixture stand-in')
@@ -198,6 +205,10 @@ class Tests(unittest.TestCase):
                 self.assertEqual(f.phase(), 'DISPATCH_INTENT')
                 self.assertEqual((f.root / 'public/catalog.json').read_bytes(), f.before if fault == 'BEFORE_COMMIT' else f.after)
                 self.assertFalse((f.root / 'staging/termination.json').exists())
+                with self.assertRaises((reservation.Block, ValueError, OSError)):
+                    lifecycle.backup_snapshot(f.lock)
+                with self.assertRaises((reservation.Block, ValueError, OSError)):
+                    lifecycle.lifecycle(f.lock, 'archive', ID, pub.sha((f.root / 'public/catalog.json').read_bytes()))
                 with self.assertRaises(reservation.Block):
                     with pub.ordinary_lock(f.lock, os.geteuid(), os.getegid()):
                         pass
@@ -217,8 +228,7 @@ class Tests(unittest.TestCase):
             self.assertEqual(f.phase(), 'LOCAL_VERIFIED')
             self.assertEqual((f.root / 'public/sitemap.xml').read_bytes(), f.prior)
 
-    def test_admin_confirmation_calls_backend(self):
-        f = self.fixture()
+    def confirm_admin(self, f):
         loader = SourceFileLoader('admin_execution_fixture', str(ROOT / 'ops/bin/coloring-pages-admin-publish'))
         spec = importlib.util.spec_from_loader(loader.name, loader)
         admin = importlib.util.module_from_spec(spec)
@@ -237,9 +247,97 @@ class Tests(unittest.TestCase):
             backend = f.backend()
             approval = {'activity_id': ID, 'page_index': f.index, 'prepared_sha256': f.manifest['prepared']['sha256']}
             with self.assertRaises(admin.Stop):
-                admin.confirm_replacement(backend, TOKEN, pub.sha(f.before), dict(approval, page_index=1))
-            self.assertEqual(admin.confirm_replacement(backend, TOKEN, pub.sha(f.before), approval)['state'], 'VERIFIED')
+                admin.confirm_replacement(backend, TOKEN, pub.sha(f.before), dict(approval, page_index=2 if f.index == 1 else 1))
+            result = admin.confirm_replacement(backend, TOKEN, pub.sha(f.before), approval)['state']
             self.assertEqual((f.root / 'public/catalog.json').read_bytes(), f.after)
+            return result
+
+    def test_admin_confirmation_calls_backend(self):
+        f = self.fixture()
+        self.assertEqual(self.confirm_admin(f), 'VERIFIED')
+
+    def test_coordinated_lifecycle_backup_restore(self):
+        for count, index, no_change in ((2, 1, False), (3, 2, False), (12, 12, False), (2, 1, True)):
+            with self.subTest(count=count, index=index, no_change=no_change):
+                f = self.fixture(count, index, no_change)
+                self.assertEqual(self.confirm_admin(f), 'NO_CHANGE' if no_change else 'VERIFIED')
+                before = lifecycle.backup_snapshot(f.lock)
+                archived_sha = lifecycle.lifecycle(f.lock, 'archive', ID, pub.sha(f.after))
+                archived = lifecycle.backup_snapshot(f.lock)
+                self.assertEqual(writer.decode(archived[0][lifecycle.CAT][1]), [])
+                for path, evidence in before[0].items():
+                    if path != lifecycle.CAT:
+                        self.assertEqual(archived[0][path], evidence)
+                self.assertEqual(before[1], archived[1])
+                with tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX) as name:
+                    restored_root = Path(name)
+                    shutil.copytree(f.root, restored_root, dirs_exist_ok=True)
+                    restored_lock = restored_root / lifecycle.LOCK
+                    self.assertTrue(lifecycle.verify_restored(restored_lock, archived))
+                    self.assertEqual(lifecycle.lifecycle(restored_lock, 'restore', ID, archived_sha), pub.sha(f.after))
+                    restored = lifecycle.backup_snapshot(restored_lock)
+                    for path, evidence in before[0].items():
+                        self.assertEqual(restored[0][path], evidence)
+                    self.assertEqual(before[1], restored[1])
+                    with self.assertRaises((reservation.Block, ValueError, OSError)):
+                        lifecycle.lifecycle(restored_lock, 'archive', ID, pub.sha(f.after))
+                self.assertEqual(lifecycle.lifecycle(f.lock, 'restore', ID, archived_sha), pub.sha(f.after))
+                with self.assertRaises(reservation.Block):
+                    lifecycle.lifecycle(f.lock, 'delete', ID, pub.sha(f.after))
+
+    def test_retained_evidence_and_restore_drift_refused(self):
+        f = self.fixture()
+        self.assertEqual(self.confirm_admin(f), 'VERIFIED')
+        expected = lifecycle.backup_snapshot(f.lock)
+        cases = ('staging/plan.json', 'staging/confirmation.json', 'staging/worker-start.json',
+                 'staging/worker-result.json', 'staging/termination.json', 'staging/prior.xml',
+                 'staging/result-catalog.json', 'staging/sitemap-apply-receipt.json',
+                 f'{model.ADMIN}/{TOKEN}/prepared.png', f'{model.ADMIN}/{TOKEN}/request.json',
+                 f'{model.RESERVATION}/{TOKEN}/inventory.json', f'{model.RESERVATION}/{TOKEN}/5.json')
+        for path in cases + ('staging/unknown.json',):
+            with self.subTest(path=path), tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX) as name:
+                other = Path(name)
+                shutil.copytree(f.root, other, dirs_exist_ok=True)
+                bad = other / path
+                bad.write_bytes(b'drift')
+                bad.chmod(0o600)
+                lock = other / lifecycle.LOCK
+                with self.assertRaises((reservation.Block, ValueError, OSError)):
+                    lifecycle.verify_restored(lock, expected)
+                with self.assertRaises((reservation.Block, ValueError, OSError)):
+                    lifecycle.lifecycle(lock, 'archive', ID, pub.sha(f.after))
+                self.assertEqual((other / lifecycle.CAT).read_bytes(), f.after)
+        with tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX) as name:
+            other = Path(name)
+            shutil.copytree(f.root, other, dirs_exist_ok=True)
+            (other / 'staging/plan.json').unlink()
+            with self.assertRaises((reservation.Block, ValueError, OSError)):
+                lifecycle.verify_restored(other / lifecycle.LOCK, expected)
+        with tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX) as name:
+            other = Path(name)
+            shutil.copytree(f.root, other, dirs_exist_ok=True)
+            (other / 'staging/plan.json').chmod(0o644)
+            with self.assertRaises(reservation.Block):
+                lifecycle.verify_restored(other / lifecycle.LOCK, expected)
+
+    def test_unresolved_admin_result_and_maintenance_contention(self):
+        unresolved = self.fixture()
+        self.assertEqual(unresolved.execute(), 'VERIFIED')
+        with self.assertRaises(reservation.Block):
+            lifecycle.backup_snapshot(unresolved.lock)
+        f = self.fixture()
+        self.assertEqual(self.confirm_admin(f), 'VERIFIED')
+        for lock in (lifecycle.MAINTENANCE_LOCK, lifecycle.BACKUP_LOCK, lifecycle.LOCK):
+            process = subprocess.Popen([sys.executable, '-c',
+                'import fcntl,sys; f=open(sys.argv[1],"r+b"); fcntl.flock(f,fcntl.LOCK_EX); print("locked",flush=True); sys.stdin.read()',
+                str(f.root / lock)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            try:
+                self.assertEqual(process.stdout.readline().strip(), 'locked')
+                with self.assertRaises(BlockingIOError):
+                    lifecycle.backup_snapshot(f.lock)
+            finally:
+                process.communicate(timeout=5)
+        self.assertTrue(lifecycle.backup_snapshot(f.lock))
 
 
 if __name__ == '__main__':

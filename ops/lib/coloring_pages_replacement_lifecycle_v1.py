@@ -13,6 +13,7 @@ from coloring_pages_replacement_reservation_v1 import (
     require, validate_binding, validate_inventory, validate_record,
 )
 import coloring_pages_replacement_history_candidate_v1 as writer
+from coloring_pages_replacement_retained_v1 import archive_paths, verify_retained
 
 CAT = 'public/catalog.json'
 ARCH = 'state/admin-publish/archive'
@@ -20,6 +21,8 @@ LEDGER = 'state/activity-page-replacement'
 RES = 'state/drive-ingest/.page-replacement-reservations'
 LOCK = 'state/drive-ingest/.lock'
 BACKUP_LOCK = 'state/backup/.lock'
+MAINTENANCE_LOCK = 'state/backup/.maintenance-lock'
+LOCKS = frozenset({LOCK, BACKUP_LOCK, MAINTENANCE_LOCK})
 SCHEMA = 'rozkalns.rpi5-main.coloring-pages-admin-archive.v1'
 MAX_FILES = 4096
 MAX_TOTAL = 512 * 1024 * 1024
@@ -33,6 +36,7 @@ def digest(raw):
 def scan(root):
     """Complete bounded fixture inventory, including empty directories and raw bytes."""
     files, dirs = {}, {}
+    locks = set()
     count, total = 0, 0
     def visit(path):
         nonlocal count, total
@@ -54,7 +58,10 @@ def scan(root):
                     visit(path / item.name)
         else:
             require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1, 'unsafe inventory file')
-            if relative not in (LOCK, BACKUP_LOCK):
+            if relative in LOCKS:
+                require(mode == 0o600 and before.st_size == 0, 'fixture lock file identity')
+                locks.add(relative)
+            else:
                 raw = read_fixed(root, relative, min(MAX_FILE, MAX_TOTAL - total))
                 total += len(raw)
                 files[relative] = (mode, raw)
@@ -63,6 +70,7 @@ def scan(root):
                 == (after.st_dev, after.st_ino, after.st_mode, after.st_mtime_ns, after.st_ctime_ns),
                 'inventory changed while reading')
     visit(root)
+    require(locks == LOCKS, 'required fixture lock missing')
     return files, dirs
 
 
@@ -121,6 +129,7 @@ def preserved_digest(files, ident, history):
             request = record['request_id']
             prefixes.append(f'{LEDGER}/requests/{request}/')
             exact |= {f'{LEDGER}/staged/{request}.json', f'inbox/replacement-{request}-{ident}-{index}.png'}
+    exact |= archive_paths(files, ident)
     bound = {path: {'mode': mode, 'sha256': digest(raw), 'size_bytes': len(raw)}
              for path, (mode, raw) in files.items() if path in exact or path.startswith(tuple(prefixes))}
     return digest(writer.encoded(dict(sorted(bound.items()))))
@@ -204,6 +213,7 @@ def validate(root, files, dirs):
             require(len(tips) <= 1 and page['print'] == (tips[0] if tips else f'/media/{ident}/print-{i}.png'),
                     'current pointer is not unique committed tip')
         require(all(n <= len(entry['pages']) for a, n, _ in history if a == ident), 'history slot outside activity')
+    expected |= verify_retained(root, files, dirs, all_entries, history)
     for ident, record in archives.items():
         require(record['fixture_preserved_sha256'] == preserved_digest(files, ident, history), 'archive preserved bytes drift')
     require(set(files) == expected, 'missing or unknown fixture inventory file')
@@ -224,20 +234,26 @@ def checked_snapshot(root, store):
 
 
 @contextlib.contextmanager
-def backup_serialization(root):
-    """Fixture lock order: backup serialization, then publication; never inverse."""
-    path = root / BACKUP_LOCK
+def fixture_serialization(root, relative):
+    """Existing empty private lock inode; never create or replace it."""
+    require(relative in (MAINTENANCE_LOCK, BACKUP_LOCK), 'fixture serialization role')
+    path = root / relative
     require(path.resolve(strict=True) == path, 'unsafe backup serialization path')
     before = path.lstat()
-    require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1
+    require(stat.S_ISREG(before.st_mode) and before.st_nlink == 1 and before.st_size == 0
             and stat.S_IMODE(before.st_mode) == 0o600
             and (before.st_uid, before.st_gid) == (os.geteuid(), os.getegid()), 'unsafe backup serialization lock')
+    def identity(info):
+        return info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid, info.st_nlink
+    parents = {p: identity(p.lstat()) for p in (root, path.parent.parent, path.parent)}
+    require(all(stat.S_ISDIR(p.lstat().st_mode) and not stat.S_IMODE(p.lstat().st_mode) & 0o022
+                and (p.lstat().st_uid, p.lstat().st_gid) == (os.geteuid(), os.getegid()) for p in parents),
+            'unsafe backup serialization ancestors')
     fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
     def check():
-        def identity(info):
-            return info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid, info.st_nlink
         require(path.resolve(strict=True) == path and identity(path.lstat()) == identity(before)
-                and identity(os.fstat(fd)) == identity(before), 'backup serialization inode drift')
+                and identity(os.fstat(fd)) == identity(before) and os.fstat(fd).st_size == 0
+                and all(identity(p.lstat()) == expected for p, expected in parents.items()), 'backup serialization inode drift')
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         check()
@@ -245,6 +261,20 @@ def backup_serialization(root):
         check()
     finally:
         os.close(fd)
+
+
+@contextlib.contextmanager
+def backup_serialization(root):
+    """Model the host wrapper -> backup core -> publication order in a fixture."""
+    require(fixture_root_for_lock(root / LOCK) == root, 'fixture serialization root')
+    with fixture_serialization(root, MAINTENANCE_LOCK) as maintenance:
+        with fixture_serialization(root, BACKUP_LOCK) as backup:
+            def check():
+                maintenance()
+                backup()
+            check()
+            yield check
+            check()
 
 
 def backup_snapshot(lock):
