@@ -104,6 +104,123 @@ class Tests(unittest.TestCase):
                 self.assertNotIn("pages",view)
         self.assertTrue(admin.catalog_view_entry(dict(entry,id="cp-000001",pages=valid))["activity_preview_error"])
 
+    def test_replacement_source_fixture(self):
+        from contextlib import ExitStack
+        import hashlib, struct, zlib
+        def image(w, h):
+            def chunk(kind, raw):
+                return struct.pack('>I', len(raw)) + kind + raw + struct.pack('>I', zlib.crc32(kind + raw))
+            return (admin.PNG_SIG + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0))
+                    + chunk(b'IDAT', zlib.compress(bytes((w + 1) * h))) + chunk(b'IEND', b''))
+        raw, master = image(1024, 1536), image(2480, 3508)
+        root = Path(self.tmp.name)
+        state, media, originals = [root / name for name in ('state', 'media', 'originals')]
+        for path in (state, media, originals): path.mkdir()
+        lock = state / '.lock'; lock.touch()
+        catalog = root / 'catalog.json'
+        ident = '0123456'
+        for path in (media / ident, originals / ident): path.mkdir()
+        pages = [{'print': f'/media/{ident}/print-{i}.png', 'preview': f'/media/{ident}/preview-{i}.webp'} for i in range(1, 4)]
+        for i, page in enumerate(pages, 1):
+            (originals / ident / f'source-{i}.png').write_bytes(raw)
+            for role, pointer in page.items():
+                (media / ident / Path(pointer).name).write_bytes((role + str(i)).encode())
+        entry = {'id': ident, 'pages': pages, **pages[0], 'thumb': f'/media/{ident}/thumb.webp', 'title': 'Unchanged'}
+        catalog.write_text(json.dumps([entry])); before = catalog.read_bytes()
+        sha = hashlib.sha256(before).hexdigest()
+        dispatched, tool_calls = [], []
+        def snapshot(entry, index):
+            page = entry['pages'][index - 1]
+            return {'old': {'master': admin.replacement_identity((originals / ident / f'source-{index}.png').read_bytes()),
+                            **{role: admin.replacement_identity((media / ident / Path(page[role]).name).read_bytes()) for role in ('print', 'preview')}},
+                    'categories_sha256': 'a' * 64, 'topics_sha256': 'b' * 64}
+        def execute(manifest, path):
+            self.assertEqual(admin.replacement_identity(path.read_bytes()), manifest['prepared'])
+            dispatched.append(manifest)
+            return 'VERIFIED'
+        backend = SimpleNamespace(snapshot=snapshot, execute=execute)
+        def pinned_tool(tool, args, uid, gid):
+            self.assertEqual(tool, admin.PRINT_MASTER)
+            tool_calls.append(args[0])
+            if args[0] == 'prepare':
+                self.assertEqual(Path(args[1]).read_bytes(), raw)
+                Path(args[2]).write_bytes(master)
+                return ''
+            self.assertEqual(Path(args[1]).read_bytes(), master)
+            return 'VALIDATE_PRINT=PASS'
+        with ExitStack() as stack:
+            for key, value in {'CONTENT':root, 'STATE':state, 'MEDIA':media, 'ORIGINALS':originals, 'CATALOG':catalog, 'PUBLISH_LOCK':lock}.items():
+                stack.enter_context(patch.object(admin, key, value))
+            stack.enter_context(patch.object(admin, 'active_job', return_value=None))
+            stack.enter_context(patch.object(admin, 'archive_record_exists', return_value=False))
+            stack.enter_context(patch.object(admin, 'owner_ids', return_value=(1, 1)))
+            stack.enter_context(patch.object(admin, 'run_tool', side_effect=pinned_tool))
+            self.assertFalse(admin.replacement_available())
+            with self.assertRaises(admin.ReplacementHTTP) as disabled: admin.require_replacement_backend()
+            self.assertEqual(disabled.exception.status, 503)
+            stack.enter_context(patch.object(admin, 'replacement_backend', return_value=backend))
+            self.assertTrue(admin.replacement_available())
+            for invalid in (b'not PNG', raw + b'x', raw[:-1], image(10, 10)):
+                with self.assertRaises(admin.Stop): admin.prepare_replacement(backend, ident, 1, sha, invalid)
+            with self.assertRaises(admin.ReplacementHTTP) as stale: admin.prepare_replacement(backend, ident, 2, '0' * 64, raw)
+            self.assertEqual(stale.exception.status, 412)
+            self.assertFalse(admin.replacement_root().exists())
+            for index in (1, 2, 3):
+                record = admin.prepare_replacement(backend, ident, index, sha, raw)
+                token = record['request_id']; self.assertEqual(record['state'], 'PREPARED')
+                directory, stored = admin.replacement_record(token)
+                self.assertEqual(admin.replacement_prepared_bytes(directory, stored), master)
+                self.assertEqual(admin.replacement_active()['request_id'], token)
+                with self.assertRaises(admin.ReplacementHTTP) as busy: admin.prepare_replacement(backend, ident, index, sha, raw)
+                self.assertEqual(busy.exception.status, 409)
+                if index == 1:
+                    self.assertEqual(admin.cancel_replacement(token)['state'], 'CANCELLED')
+                    continue
+                approve = {'activity_id': ident, 'page_index': index, 'prepared_sha256': record['prepared']['sha256']}
+                with self.assertRaises(admin.Stop): admin.confirm_replacement(backend, token, sha, dict(approve, page_index=1))
+                with self.assertRaises(admin.ReplacementHTTP) as stale: admin.confirm_replacement(backend, token, '0' * 64, approve)
+                self.assertEqual(stale.exception.status, 412)
+                self.assertEqual(admin.confirm_replacement(backend, token, sha, approve)['state'], 'VERIFIED')
+                with self.assertRaises(admin.ReplacementHTTP) as replay: admin.confirm_replacement(backend, token, sha, approve)
+                self.assertEqual(replay.exception.status, 409)
+                self.assertIsNone(admin.replacement_active())
+            self.assertEqual([x['page_index'] for x in dispatched], [2, 3])
+            self.assertEqual(tool_calls, ['prepare', 'validate'] * 3)
+            self.assertEqual(catalog.read_bytes(), before)
+            # Current versioned paths must be exact per-slot hashes; no generic URL acceptance.
+            for role in ('print', 'preview'):
+                previous = Path(pages[1][role]); data = (media / ident / previous.name).read_bytes()
+                name = previous.stem + '-' + hashlib.sha256(data).hexdigest() + previous.suffix
+                (media / ident / name).write_bytes(data); pages[1][role] = f'/media/{ident}/{name}'
+            catalog.write_text(json.dumps([entry])); sha = hashlib.sha256(catalog.read_bytes()).hexdigest()
+            self.assertEqual(admin.catalog_view_entry(entry)['pages'][1]['preview'], pages[1]['preview'])
+            record = admin.prepare_replacement(backend, ident, 2, sha, raw)
+            token = record['request_id']; directory, _ = admin.replacement_record(token)
+            (directory / 'prepared.png').write_bytes(b'changed')
+            approve = {'activity_id': ident, 'page_index': 2, 'prepared_sha256': record['prepared']['sha256']}
+            with self.assertRaises(admin.ReplacementHTTP) as drift: admin.confirm_replacement(backend, token, sha, approve)
+            self.assertEqual(drift.exception.status, 412)
+            self.assertEqual(len(dispatched), 2)
+
+    def test_replacement_http_guards(self):
+        def handler(method, headers):
+            h = object.__new__(admin.Handler); h.path = '/api/catalog/replacement/0123456/1/prepare'
+            h.headers = Message()
+            for key, value in headers.items(): h.headers[key] = value
+            h.rfile = BytesIO(b'never read'); replies = []
+            h.send_error_json = lambda status, message: replies.append((status, message))
+            getattr(h, method)()
+            self.assertEqual(h.rfile.tell(), 0)
+            return replies[0][0]
+        marker = {'X-Ausmalwiese-Admin': '1', 'X-Ausmalwiese-CSRF': admin.CSRF_TOKEN}
+        self.assertEqual(handler('do_POST', {}), 403)
+        self.assertEqual(handler('do_POST', {'X-Ausmalwiese-Admin': '1'}), 403)
+        self.assertEqual(handler('do_POST', dict(marker, **{'Sec-Fetch-Site': 'cross-site'})), 403)
+        self.assertEqual(handler('do_POST', dict(marker, **{'Origin': 'https://evil.invalid'})), 403)
+        self.assertEqual(handler('do_POST', marker), 503)
+        self.assertEqual(handler('do_GET', {}), 403)
+        self.assertEqual(handler('do_GET', marker), 503)
+
     def test_catalog_validators(self):
         self.assertEqual(admin.validate_catalog_id("cp-000001"),"cp-000001")
         self.assertEqual(admin.validate_catalog_id("1234567"),"1234567")

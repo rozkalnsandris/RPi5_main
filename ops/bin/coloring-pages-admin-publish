@@ -26,6 +26,7 @@ import subprocess
 import threading
 import time
 import zipfile
+import zlib
 import unicodedata
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1422,27 +1423,300 @@ def validate_catalog_entry(entry: dict, *, require_current_category: bool = True
 def catalog_view_entry(entry: dict) -> dict:
     keys = ("id", "title", "category", "topics", "age", "difficulty", "language", "thumb", "preview", "print", "categories")
     view = {key: entry.get(key) for key in keys if key != "categories" or key in entry}
-    # Missing pages is the legacy single-page shape; invalid activity data
-    # must not silently look like a single page.
+    # Missing pages is the legacy single-page shape.
     if "pages" in entry:
-        pages = entry["pages"]
-        ident = entry.get("id")
-        valid = (type(ident) is str and re.fullmatch(r"[0-9]{7}", ident)
-                 and type(pages) is list and 2 <= len(pages) <= 12)
-        if valid:
-            for index, page in enumerate(pages, 1):
-                root = f"/media/{ident}"
-                if (type(page) is not dict
-                        or page.get("preview") != f"{root}/preview-{index}.webp"
-                        or page.get("print") != f"{root}/print-{index}.png"):
-                    valid = False
-                    break
-        if valid:
+        pages = activity_pages(entry)
+        if pages is not None:
             view["pages"] = [{"preview": page["preview"]} for page in pages]
         else:
             view["activity_preview_error"] = True
     return view
 
+
+class ReplacementHTTP(Stop):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+def replacement_backend():
+    """No production adapter in this slice. Tests inject an isolated executor."""
+    return None
+
+
+def replacement_available():
+    return replacement_backend() is not None and CONTENT.resolve() != Path('/srv/coloring-pages-content')
+
+
+def require_replacement_backend():
+    backend = replacement_backend()
+    if backend is None or CONTENT.resolve() == Path('/srv/coloring-pages-content'):
+        raise ReplacementHTTP(503, 'Page replacement is not activated')
+    return backend
+
+
+def activity_pages(entry):
+    ident, pages = entry.get('id'), entry.get('pages')
+    if (type(ident) is not str or not re.fullmatch(r'[0-9]{7}', ident)
+            or type(pages) is not list or not 2 <= len(pages) <= 12):
+        return None
+    for index, page in enumerate(pages, 1):
+        if type(page) is not dict:
+            return None
+        versions = []
+        for role, ext in (('preview', 'webp'), ('print', 'png')):
+            path = page.get(role)
+            pattern = rf'/media/{ident}/{role}-{index}(?:-([0-9a-f]{{64}}))?\.{ext}'
+            match = re.fullmatch(pattern, path) if type(path) is str else None
+            if not match:
+                return None
+            versions.append(bool(match[1]))
+        if versions[0] != versions[1]:
+            return None
+    if pages[0]['print'] != f'/media/{ident}/print-1.png':
+        thumb = entry.get('thumb')
+        if (any(entry.get(k) != pages[0][k] for k in ('preview', 'print'))
+                or type(thumb) is not str or not re.fullmatch(rf'/media/{ident}/thumb-[0-9a-f]{{64}}\.webp', thumb)):
+            return None
+    return pages
+
+
+def replacement_identity(raw):
+    return {'sha256': hashlib.sha256(raw).hexdigest(), 'size_bytes': len(raw)}
+
+
+def replacement_valid_identity(value):
+    return (type(value) is dict and set(value) == {'sha256', 'size_bytes'}
+            and type(value['sha256']) is str and re.fullmatch(r'[0-9a-f]{64}', value['sha256'])
+            and type(value['size_bytes']) is int and 0 < value['size_bytes'] <= 32 * 1024 * 1024)
+
+
+def replacement_target(backend, ident, index, expected_sha):
+    entries, current = load_catalog()
+    if current != expected_sha:
+        raise ReplacementHTTP(412, 'Catalog changed; reopen the entry')
+    entry = next((e for e in entries if e['id'] == ident), None)
+    pages = activity_pages(entry) if entry else None
+    if not pages or type(index) is not int or not 1 <= index <= len(pages):
+        stop('Replacement target is not an eligible activity page')
+    if archive_record_exists(ident):
+        stop('Archived activity history requires separate review')
+    if any(entry.get(k) != pages[0][k] for k in ('preview', 'print')):
+        stop('First-page aliases are invalid')
+    thumb = entry.get('thumb')
+    match = re.fullmatch(rf'/media/{ident}/thumb(?:-([0-9a-f]{{64}}))?\.webp', thumb) if type(thumb) is str else None
+    first_versioned = pages[0]['print'] != f'/media/{ident}/print-1.png'
+    if not match or bool(match[1]) != first_versioned:
+        stop('Activity thumbnail is invalid')
+    # The reviewed future backend must prove full eligibility, committed history,
+    # exact private master and registry identities. No client-supplied identity.
+    snap = backend.snapshot(entry, index)
+    if (type(snap) is not dict or set(snap) != {'old', 'categories_sha256', 'topics_sha256'}
+            or any(type(snap[k]) is not str or not re.fullmatch(r'[0-9a-f]{64}', snap[k])
+                   for k in ('categories_sha256', 'topics_sha256'))
+            or type(snap['old']) is not dict or set(snap['old']) != {'master', 'print', 'preview'}
+            or not all(replacement_valid_identity(v) for v in snap['old'].values())):
+        stop('Replacement backend identity is invalid')
+    page = pages[index - 1]
+    for role in ('print', 'preview'):
+        raw = read_existing_regular_file(MEDIA / ident, Path(page[role]).name, 32 * 1024 * 1024)
+        identity = replacement_identity(raw)
+        if identity != snap['old'][role]:
+            raise ReplacementHTTP(412, 'Old page bytes changed')
+        stem = f'{role}-{index}'
+        if Path(page[role]).stem != stem and Path(page[role]).stem != stem + '-' + identity['sha256']:
+            stop('Versioned page hash is invalid')
+    return snap, page['preview']
+
+
+def replacement_root(create=False):
+    root = STATE / 'page-replacements'
+    if create:
+        root.mkdir(mode=0o700, exist_ok=True)
+    if os.path.lexists(root):
+        info = root.lstat()
+        if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700 or root.resolve() != root.absolute():
+            stop('Replacement storage is unsafe')
+    return root
+
+
+def replacement_record(token):
+    directory = existing_storage_dir(replacement_root(), token)
+    record = read_json_child(directory, 'request.json', required_mode=0o600)
+    if (type(record) is not dict or set(record) != {'request_id', 'activity_id', 'page_index', 'catalog_sha256', 'old_preview', 'state', 'manifest'}
+            or record['request_id'] != token or record['state'] not in {'PREPARING', 'PREPARED', 'DISPATCHING', 'VERIFIED', 'NO_CHANGE', 'CANCELLED'}):
+        stop('Replacement request state is invalid')
+    ident, index, sha = record['activity_id'], record['page_index'], record['catalog_sha256']
+    if (type(ident) is not str or not re.fullmatch(r'[0-9]{7}', ident)
+            or type(index) is not int or not 1 <= index <= 12
+            or type(sha) is not str or not re.fullmatch(r'[0-9a-f]{64}', sha)
+            or type(record['old_preview']) is not str
+            or not re.fullmatch(rf'/media/{ident}/preview-{index}(?:-[0-9a-f]{{64}})?\.webp', record['old_preview'])):
+        stop('Replacement request binding is invalid')
+    manifest = record['manifest']
+    if record['state'] == 'PREPARING':
+        if manifest is not None:
+            stop('Replacement preparation state is invalid')
+    elif (type(manifest) is not dict or set(manifest) != {'schema', 'request_id', 'activity_id', 'page_index', 'catalog_sha256', 'categories_sha256', 'topics_sha256', 'old', 'prepared'}
+            or manifest['schema'] != 'replace-activity-page-v1'
+            or any(manifest[k] != record[k] for k in ('request_id', 'activity_id', 'page_index', 'catalog_sha256'))
+            or type(manifest['page_index']) is not int
+            or any(type(manifest[k]) is not str or not re.fullmatch(r'[0-9a-f]{64}', manifest[k]) for k in ('categories_sha256', 'topics_sha256'))
+            or type(manifest['old']) is not dict or set(manifest['old']) != {'master', 'print', 'preview'}
+            or not all(replacement_valid_identity(v) for v in manifest['old'].values())
+            or not replacement_valid_identity(manifest['prepared'])):
+        stop('Replacement manifest is invalid')
+    return directory, record
+
+
+def replacement_active():
+    root = replacement_root()
+    if not root.exists():
+        return None
+    active = None
+    with os.scandir(root) as entries:
+        for count, item in enumerate(entries, 1):
+            if count > 64 or not TOKEN.fullmatch(item.name) or not item.is_dir(follow_symlinks=False):
+                stop('Replacement storage requires review')
+            _, record = replacement_record(item.name)
+            if record['state'] in {'PREPARING', 'PREPARED', 'DISPATCHING'}:
+                if active is not None:
+                    stop('Conflicting replacement requests')
+                active = record
+    return active
+
+
+def replacement_view(record):
+    manifest = record['manifest']
+    return {k: record[k] for k in ('request_id', 'activity_id', 'page_index', 'catalog_sha256', 'old_preview', 'state')} | {
+        'prepared': manifest['prepared'] if manifest else None,
+    }
+
+
+def replacement_save(directory, record):
+    write_json_child(directory, 'request.json', record, trusted_root=replacement_root())
+
+
+def replacement_png(raw):
+    # Bound chunks, reject animation/trailing data; pinned Pillow prepare/validate
+    # performs the actual full decode and canonical A4 checks.
+    if not 33 <= len(raw) <= MAX_MEMBER or raw[:8] != PNG_SIG or raw[8:16] != b'\x00\x00\x00\rIHDR':
+        stop('Upload must be one PNG')
+    width, height = struct.unpack_from('>II', raw, 16)
+    short, long = sorted((width, height))
+    if (not short or width * height > MAX_PIXELS or width == height or short < 800 or long < 1100
+            or not 2 / 3 <= short / long <= 210 / 297 + 0.04):
+        stop('PNG dimensions are invalid')
+    offset = 8
+    has_data = False
+    for _ in range(4096):
+        if offset + 12 > len(raw):
+            break
+        size = struct.unpack_from('>I', raw, offset)[0]
+        kind = raw[offset + 4:offset + 8]
+        end = offset + 12 + size
+        if (end > len(raw) or kind in {b'acTL', b'fcTL', b'fdAT'}
+                or (offset != 8 and kind == b'IHDR')
+                or zlib.crc32(memoryview(raw)[offset + 4:end - 4]) != struct.unpack_from('>I', raw, end - 4)[0]):
+            break
+        if kind == b'IDAT':
+            has_data = True
+        if kind == b'IEND':
+            if has_data and size == 0 and end == len(raw):
+                return
+            break
+        offset = end
+    stop('PNG must be a complete single image')
+
+
+def prepare_replacement(backend, ident, index, expected_sha, raw):
+    replacement_png(raw)
+    with CREATE_LOCK, acquire_catalog_lock():
+        if active_job() or replacement_active():
+            raise ReplacementHTTP(409, 'Another publication or replacement is active')
+        snapshot, old_preview = replacement_target(backend, ident, index, expected_sha)
+        root = replacement_root(create=True)
+        # Bounded retained fixture staging; no automatic deletion or pruning.
+        with os.scandir(root) as entries:
+            for count, _ in enumerate(entries, 1):
+                if count >= 64:
+                    stop('Replacement storage requires review')
+        token = secrets.token_hex(16)
+        directory = root / token
+        directory.mkdir(mode=0o700)
+        record = {'request_id': token, 'activity_id': ident, 'page_index': index,
+                  'catalog_sha256': expected_sha, 'old_preview': old_preview,
+                  'state': 'PREPARING', 'manifest': None}
+        replacement_save(directory, record)
+        source, prepared = directory / 'upload.png', directory / 'prepared.png'
+        fd = os.open(source, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, 'wb') as handle:
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        png_dimensions(source)
+        uid, gid = owner_ids()
+        run_tool(PRINT_MASTER, ['prepare', str(source), str(prepared)], uid, gid)
+        result = run_tool(PRINT_MASTER, ['validate', str(prepared)], uid, gid)
+        if 'VALIDATE_PRINT=PASS' not in result.splitlines():
+            stop('Print-master validation is ambiguous')
+        prepared_raw = read_existing_regular_file(directory, 'prepared.png', MAX_MEMBER)
+        replacement_png(prepared_raw)
+        if (read_existing_regular_file(directory, 'upload.png', MAX_MEMBER) != raw
+                or replacement_target(backend, ident, index, expected_sha) != (snapshot, old_preview)):
+            raise ReplacementHTTP(412, 'Replacement target or upload changed')
+        manifest = {'schema': 'replace-activity-page-v1', 'request_id': token,
+                    'activity_id': ident, 'page_index': index, 'catalog_sha256': expected_sha,
+                    **snapshot, 'prepared': replacement_identity(prepared_raw)}
+        record.update(state='PREPARED', manifest=manifest)
+        replacement_save(directory, record)
+        return replacement_view(record)
+
+
+def replacement_prepared_bytes(directory, record):
+    raw = read_existing_regular_file(directory, 'prepared.png', MAX_MEMBER)
+    if replacement_identity(raw) != record['manifest']['prepared']:
+        raise ReplacementHTTP(412, 'Prepared page changed')
+    return raw
+
+
+def confirm_replacement(backend, token, expected_sha, approved):
+    with CREATE_LOCK:
+        with acquire_catalog_lock():
+            directory, record = replacement_record(token)
+            if record['state'] != 'PREPARED' or active_job() or replacement_active() != record:
+                raise ReplacementHTTP(409, 'Replacement cannot be dispatched again')
+            manifest = record['manifest']
+            if (type(approved) is not dict or set(approved) != {'activity_id', 'page_index', 'prepared_sha256'}
+                    or type(approved['page_index']) is not int or approved['activity_id'] != record['activity_id']
+                    or approved['page_index'] != record['page_index'] or approved['prepared_sha256'] != manifest['prepared']['sha256']):
+                stop('Exact page confirmation is required')
+            if expected_sha != record['catalog_sha256']:
+                raise ReplacementHTTP(412, 'Catalog changed; reopen the entry')
+            snap, preview = replacement_target(backend, record['activity_id'], record['page_index'], expected_sha)
+            if preview != record['old_preview'] or any(manifest[k] != v for k, v in snap.items()):
+                raise ReplacementHTTP(412, 'Replacement identity changed')
+            replacement_prepared_bytes(directory, record)
+            record['state'] = 'DISPATCHING'
+            replacement_save(directory, record)
+        # Only a synthetic executor is reachable. A real adapter must first
+        # implement the reviewed durable reservation/lock and verification protocol.
+        result = backend.execute(manifest, directory / 'prepared.png')
+        if result not in ('VERIFIED', 'NO_CHANGE'):
+            stop('Replacement result is unresolved; reconcile without retry')
+        record['state'] = result
+        replacement_save(directory, record)
+        return replacement_view(record)
+
+
+def cancel_replacement(token):
+    with CREATE_LOCK:
+        directory, record = replacement_record(token)
+        if record['state'] != 'PREPARED' or replacement_active() != record:
+            raise ReplacementHTTP(409, 'Replacement cannot be cancelled')
+        record['state'] = 'CANCELLED'
+        replacement_save(directory, record)
+        return replacement_view(record)
 
 def archive_path(page_id: str) -> Path:
     page_id = validate_catalog_id(page_id)
@@ -3067,6 +3341,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
         try:
+            if path.startswith("/api/catalog/replacement/"):
+                return self.handle_replacement_get(path)
             if path in ("/", "/index.html"):
                 return self.static("index.html", "text/html; charset=utf-8")
             if self.path == "/api/analytics/capabilities":
@@ -3140,6 +3416,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "catalog_sha256": catalog_sha256,
                         "count": len(catalog),
+                        "replacement_enabled": replacement_available(),
                         "entries": [catalog_view_entry(entry) for entry in catalog],
                     },
                     {"ETag": catalog_etag(catalog_sha256)},
@@ -3185,6 +3462,8 @@ class Handler(BaseHTTPRequestHandler):
                 job_dir = existing_storage_dir(JOBS, match.group(1))
                 return self.send_json(200, read_json(job_dir / "job.json"))
             self.send_error_json(404, "not found")
+        except ReplacementHTTP as exc:
+            self.send_error_json(exc.status, str(exc))
         except Stop as exc:
             self.send_error_json(400, str(exc))
         except Exception:
@@ -3227,11 +3506,68 @@ class Handler(BaseHTTPRequestHandler):
         except (UnicodeError, json.JSONDecodeError):
             stop("request JSON is invalid")
 
+    def handle_replacement_get(self, path):
+        if not self.admin_marker():
+            return
+        if (self.path != path or self.headers.get('Sec-Fetch-Site') not in (None, 'same-origin', 'none')
+                or self.headers.get('Origin') not in (None, ADMIN_ORIGIN, f'http://{HOST}:{PORT}')):
+            return self.send_error_json(403, 'Cross-site admin request rejected')
+        require_replacement_backend()
+        if path == '/api/catalog/replacement/active':
+            record = replacement_active()
+            return self.send_json(200, {'active': replacement_view(record) if record else None})
+        match = re.fullmatch(r'/api/catalog/replacement/([0-9a-f]{32})(/preview)?', path)
+        if not match:
+            return self.send_error_json(404, 'Replacement request not found')
+        directory, record = replacement_record(match[1])
+        if not match[2]:
+            return self.send_json(200, replacement_view(record))
+        if record['state'] != 'PREPARED':
+            raise ReplacementHTTP(409, 'Prepared preview is unavailable')
+        raw = replacement_prepared_bytes(directory, record)
+        self.send_response(200)
+        self.send_header('Content-Type', 'image/png')
+        self.send_header('Cache-Control', 'no-store')
+        self.security_headers()
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def handle_replacement_post(self, path):
+        backend = require_replacement_backend()
+        if self.path != path or self.headers.get('Transfer-Encoding') is not None:
+            stop('Replacement request is invalid')
+        match = re.fullmatch(r'/api/catalog/replacement/([0-9]{7})/([1-9]|1[0-2])/prepare', path)
+        if match:
+            expected = self.expected_catalog_sha256()
+            length = self.headers.get('Content-Length')
+            if (self.headers.get_content_type() != 'image/png' or not length or not length.isascii()
+                    or not length.isdigit() or len(length) > 8 or not 0 < int(length) <= MAX_MEMBER):
+                stop('Upload must be one PNG up to 25 MiB')
+            raw = self.rfile.read(int(length))
+            if len(raw) != int(length):
+                stop('PNG upload ended early')
+            return self.send_json(201, prepare_replacement(backend, match[1], int(match[2]), expected, raw))
+        match = re.fullmatch(r'/api/catalog/replacement/([0-9a-f]{32})/(confirm|cancel)', path)
+        if not match:
+            return self.send_error_json(404, 'Replacement request not found')
+        if self.headers.get_content_type() != 'application/json':
+            stop('Replacement confirmation must be JSON')
+        raw = self.read_request_json()
+        if match[2] == 'cancel':
+            if raw != {}:
+                stop('Replacement cancellation is invalid')
+            return self.send_json(200, cancel_replacement(match[1]))
+        expected = self.expected_catalog_sha256()
+        return self.send_json(200, confirm_replacement(backend, match[1], expected, raw))
+
     def do_POST(self):
         if not self.mutation_guard():
             return
         try:
             path = urlparse(self.path).path
+            if path.startswith("/api/catalog/replacement/"):
+                return self.handle_replacement_post(path)
             if path == "/api/category-topics/manage":
                 return self.handle_category_topic_links_manage()
             if path == "/api/categories/manage":
@@ -3251,6 +3587,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/archive/delete":
                 return self.handle_archive_delete()
             self.send_error_json(404, "not found")
+        except ReplacementHTTP as exc:
+            self.send_error_json(exc.status, str(exc))
         except Stop as exc:
             self.send_error_json(400, str(exc))
         except Exception:
