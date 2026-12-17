@@ -240,6 +240,10 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(store.load()['phase'], 'PUBLIC_VERIFIED')
 
     def test_source_pins_and_disabled_cli(self):
+        source = Path(self.drive.__file__).read_text(encoding='utf-8')
+        self.assertNotIn('hashlib.sha1(', source)
+        self.assertFalse(hasattr(self.drive, '_trusted_git_blob'))
+        self.assertFalse(hasattr(self.drive, 'refresh_sitemap_after_new_ingest'))
         for path, digest in [('ops/bin/coloring-pages-drive-ingest', '8efae4cb66ddb4569686a7b0d4126ac4c01f42b6'), ('ops/bin/coloring-pages-sitemap-publish', '94055489d4d9bec2621ede1c340f7598b1f4ae01'), ('ops/vendor/coloring-pages-sitemap', '8865756682465d8dd2f0831e0b8479be310facb7'), ('ops/lib/coloring_pages_sitemap_generator_candidate_v1.py', publication.CANDIDATE_GENERATOR_BLOB)]:
             raw = (ROOT / path).read_bytes()
             self.assertEqual(hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest(), digest)
