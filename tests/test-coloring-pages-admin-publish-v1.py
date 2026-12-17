@@ -910,7 +910,7 @@ class StaticTests(unittest.TestCase):
         self.assertIn('"X-Ausmalwiese-CSRF"',html)
         self.assertIn('"If-Match":catalogEtag',html)
         self.assertIn("catalogEtag=catalogValidator(d.catalog_sha256)",html)
-        self.assertIn("if(changed)clearErr()",html)
+        self.assertIn("if(changed){clearErr();clearEditPreviews()}",html)
         self.assertNotIn('catalogEtag=r.headers.get("ETag")',html)
         self.assertIn('The image and original files are kept',html)
         self.assertIn("state/admin-publish/logs",installer)
