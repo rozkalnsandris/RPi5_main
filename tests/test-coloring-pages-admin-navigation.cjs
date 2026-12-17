@@ -943,5 +943,40 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     assert.match(html,/\.activity-preview-grid\{[^}]*minmax\(min\(100%,72px\),1fr\)/);
     assert.match(html,/\.edit-preview \.activity-preview-grid\{[^}]*minmax\(min\(100%,110px\),1fr\)/);
   }
+  // #1639: fixture-only replacement controls and exact confirmation binding.
+  {
+    const flow=harness(),token="a".repeat(32),prepared="c".repeat(64),requests=[];
+    const id=flow.state.entries[1].id,old="/media/"+id+"/preview-2-"+"d".repeat(64)+".webp";
+    flow.state.entries[1].pages=[{preview:"/media/"+id+"/preview-1.webp"},{preview:old}];
+    await ready(flow);flow.go("edit/"+id);
+    let button=flow.ids.editActivityPreviews.children[0].children[1].children[2];
+    assert.equal(button.textContent,"Replace page");assert.equal(button.disabled,true);
+    assert.equal(flow.ids.editActivityPreviews.children[0].children[1].children[0].src,"https://ausmalwiese.de"+old);
+    flow.s.catalogData.replacement_enabled=true;flow.s.populateEdit();
+    button=flow.ids.editActivityPreviews.children[0].children[1].children[2];assert.equal(button.disabled,false);
+    let active=null;
+    flow.s.adminFetch=async(url,opt)=>{
+      requests.push({url,opt});
+      if(url.endsWith("/active"))return {active};
+      if(url.endsWith("/prepare"))return active={request_id:token,activity_id:id,page_index:2,old_preview:old,catalog_sha256:flow.state.catalogSha,state:"PREPARED",prepared:{sha256:prepared,size_bytes:100}};
+      if(url.endsWith("/confirm")){active=null;return {state:"VERIFIED"}}
+      if(url.endsWith("/cancel")){active=null;return {state:"CANCELLED"}}
+      throw Error(url);
+    };
+    const originalFetch=flow.s.fetch;
+    flow.s.fetch=async(url,opt)=>url.endsWith("/preview")?{ok:true,blob:async()=>({})}:originalFetch(url,opt);
+    flow.s.FileReader=class{readAsDataURL(){this.result="data:image/png;base64,AA==";this.onload()}};
+    await button.onclick();assert.equal(flow.ids.replaceDialog.open,true);flow.ids.replaceOld.onload();
+    flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];await flow.ids.replacePrepare.onclick();
+    assert.equal(flow.ids.replaceConfirm.disabled,true);flow.ids.replaceNew.onload();assert.equal(flow.ids.replaceConfirm.disabled,false);
+    await flow.ids.replaceConfirm.onclick();assert.equal(flow.ids.replaceDialog.open,false);
+    const confirm=requests.find(x=>x.url.endsWith("/confirm"));
+    assert.equal(confirm.opt.headers["If-Match"],'"'+flow.state.catalogSha+'"');
+    assert.deepEqual(JSON.parse(confirm.opt.body),{activity_id:id,page_index:2,prepared_sha256:prepared});
+    flow.s.catalogData.replacement_enabled=true;flow.s.populateEdit();
+    await flow.ids.editActivityPreviews.children[0].children[1].children[2].onclick();
+    flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];await flow.ids.replacePrepare.onclick();await flow.ids.replaceCancel.onclick();
+    assert.equal(flow.ids.replaceDialog.open,false);assert.equal(requests.filter(x=>x.url.endsWith("/confirm")).length,1);assert.equal(requests.filter(x=>x.url.endsWith("/cancel")).length,1);
+  }
   console.log("Admin navigation, pagination, deep links, dirty guard, save and stale-write regressions: PASS");
 })().catch(error=>{console.error(error);process.exitCode=1});
