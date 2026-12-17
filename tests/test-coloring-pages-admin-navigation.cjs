@@ -903,5 +903,45 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   h.go("catalog");h.go("edit/0000002");assert.equal(h.ids.editSave.disabled,false);
   const reload=harness();reload.s.location.hash="#edit/0000003";reload.s.routePage();await ready(reload);
   assert.equal(reload.ids.editTitle.value,"Page 3");
+  // #1637: one activity card/entry, every ordered page and shared edit metadata.
+  {
+    const multi=harness();
+    const makePages=(id,n)=>Array.from({length:n},(_,i)=>({preview:"/media/"+id+"/preview-"+(i+1)+".webp"}));
+    for(const [index,count] of [[1,2],[2,3],[3,12]])multi.state.entries[index].pages=makePages(multi.state.entries[index].id,count);
+    multi.state.entries[4].activity_preview_error=true;
+    multi.state.entries[5].pages=[{preview:"https://evil.invalid/x"},{preview:"/media/0000005/preview-2.webp"}];
+    await ready(multi);multi.go("catalog");
+    assert.equal(multi.ids.catalogGrid.children.length,24,"activities still occupy one pagination slot");
+    const cards=multi.ids.catalogGrid.children;
+    assert.equal(cards[0].children[0].tag,"img","legacy cover unchanged");
+    for(const [index,count] of [[1,2],[2,3],[3,12]]){
+      const card=cards[index],group=card.children[0];
+      assert.match(card.className,/activity-card/);
+      assert.equal(group.children.length,count);
+      assert.equal(card.children[2].textContent,"ID: "+multi.state.entries[index].id+" · "+count+" pages");
+      for(let i=0;i<count;i++){
+        const [img,caption]=group.children[i].children;
+        assert.equal(img.src,"https://ausmalwiese.de"+multi.state.entries[index].pages[i].preview);
+        assert.equal(img.loading,"lazy");
+        assert.equal(caption.textContent,"Page "+(i+1)+" of "+count);
+        assert.match(img.alt,/Page /);
+      }
+    }
+    for(const i of [4,5]){assert.match(cards[i].children[0].textContent,/unavailable/);assert.equal(cards[i].children[0].children.length,0)}
+    multi.go("edit/0000002");
+    assert.equal(multi.ids.editPreview.hidden,true);
+    assert.equal(multi.ids.editActivityPreviews.hidden,false);
+    assert.equal(multi.ids.editActivityPreviews.children[0].children.length,3);
+    assert.match(multi.ids.editPreviewCaption.textContent,/3 pages/);
+    const values=multi.s.editValues();
+    assert.equal(values.id,"0000002");assert.equal(values.title,"Page 2");assert.ok(!("pages" in values));
+    multi.go("edit/0000003");assert.equal(multi.ids.editActivityPreviews.children[0].children.length,12);
+    multi.go("edit/0000004");assert.match(multi.ids.editActivityPreviews.children[0].textContent,/unavailable/);
+    multi.go("edit/0000000");assert.equal(multi.ids.editActivityPreviews.hidden,true);assert.equal(multi.ids.editActivityPreviews.children.length,0);assert.equal(multi.ids.editPreview.hidden,false);
+    multi.go("edit/missing");assert.equal(multi.ids.editPreview.hidden,true);assert.equal(multi.ids.editActivityPreviews.children.length,0);
+    multi.go("catalog");multi.ids.catalogNext.onclick();assert.equal(multi.ids.catalogGrid.children.length,24);
+    assert.match(html,/\.activity-preview-grid\{[^}]*minmax\(min\(100%,72px\),1fr\)/);
+    assert.match(html,/\.edit-preview \.activity-preview-grid\{[^}]*minmax\(min\(100%,110px\),1fr\)/);
+  }
   console.log("Admin navigation, pagination, deep links, dirty guard, save and stale-write regressions: PASS");
 })().catch(error=>{console.error(error);process.exitCode=1});
