@@ -1421,7 +1421,27 @@ def validate_catalog_entry(entry: dict, *, require_current_category: bool = True
 
 def catalog_view_entry(entry: dict) -> dict:
     keys = ("id", "title", "category", "topics", "age", "difficulty", "language", "thumb", "preview", "print", "categories")
-    return {key: entry.get(key) for key in keys if key != "categories" or key in entry}
+    view = {key: entry.get(key) for key in keys if key != "categories" or key in entry}
+    # Missing pages is the legacy single-page shape; invalid activity data
+    # must not silently look like a single page.
+    if "pages" in entry:
+        pages = entry["pages"]
+        ident = entry.get("id")
+        valid = (type(ident) is str and re.fullmatch(r"[0-9]{7}", ident)
+                 and type(pages) is list and 2 <= len(pages) <= 12)
+        if valid:
+            for index, page in enumerate(pages, 1):
+                root = f"/media/{ident}"
+                if (type(page) is not dict
+                        or page.get("preview") != f"{root}/preview-{index}.webp"
+                        or page.get("print") != f"{root}/print-{index}.png"):
+                    valid = False
+                    break
+        if valid:
+            view["pages"] = [{"preview": page["preview"]} for page in pages]
+        else:
+            view["activity_preview_error"] = True
+    return view
 
 
 def archive_path(page_id: str) -> Path:

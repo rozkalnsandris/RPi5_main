@@ -155,6 +155,16 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .topic-option:has(input:disabled){opacity:.45;cursor:not-allowed}
 @media(max-width:900px){.overview-grid{gap:12px}.overview-card{padding:20px}.catalog-grid,.archive-grid{grid-template-columns:1fr}.edit-layout{grid-template-columns:220px minmax(0,1fr)}.catalog-toolbar .secondary{grid-column:auto}}
 @media(max-width:620px){.overview-intro,.overview-footer{align-items:stretch;flex-direction:column}.overview-intro{padding:24px}.overview-grid,.edit-layout{grid-template-columns:1fr}.overview-card{padding:24px}.overview-intro h2{font-size:29px}.catalog-toolbar{grid-template-columns:1fr}.activity-item{grid-template-columns:1fr}.activity-item small{grid-row:2}.activity-meta{grid-row:3}.catalog-card{grid-template-columns:64px minmax(0,1fr);padding:12px;column-gap:12px}.catalog-card img{height:90px}.pagination{flex-wrap:wrap}.edit-preview img{max-height:230px}.dialog-actions a{width:100%}.overview-footer .catalog-actions{margin:0}}
+/* Ordered activity previews; the existing single-page card stays unchanged. */
+.catalog-card.activity-card{grid-template-columns:minmax(0,1fr)}
+.catalog-card.activity-card h3,.catalog-card.activity-card small,.catalog-card.activity-card .catalog-tags,.catalog-card.activity-card .catalog-actions{grid-column:1}
+.activity-preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,72px),1fr));gap:8px;min-width:0;margin:0 0 8px}
+.activity-preview-grid figure{margin:0;min-width:0;text-align:center}
+.catalog-card .activity-preview-grid img,.edit-preview .activity-preview-grid img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:contain;max-height:160px;grid-row:auto}
+.activity-preview-grid figcaption{font-size:11px;font-weight:700;color:var(--muted);overflow-wrap:anywhere}
+.edit-preview .activity-preview-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,110px),1fr));gap:12px}
+.edit-preview .activity-preview-grid img{max-height:240px}
+.activity-preview-error{color:#9c2424;font-size:13px;font-weight:700;overflow-wrap:anywhere}
 /* One navigation for every admin screen and the related dashboards. */
 .primary-nav{display:flex;align-items:center;gap:4px;min-width:0}
 .primary-nav a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border-radius:12px;text-decoration:none;font-size:14px;font-weight:800;white-space:nowrap;color:var(--muted)}
@@ -670,7 +680,7 @@ html{overflow-y:scroll}
   <a class="back-link" href="#catalog">← Back to catalog</a>
   <div id="editMissing" class="notice" hidden></div>
   <div class="edit-layout">
-  <div class="admin-panel edit-preview"><img id="editPreview" alt=""><p id="editPreviewCaption"></p><a id="editPublicLink" class="secondary" target="_blank" rel="noopener">Open on website ↗</a></div>
+  <div class="admin-panel edit-preview"><img id="editPreview" alt=""><div id="editActivityPreviews" hidden></div><p id="editPreviewCaption"></p><a id="editPublicLink" class="secondary" target="_blank" rel="noopener">Open on website ↗</a></div>
   <form id="editForm" class="admin-panel">
     <div class="dialog-head"><div><span class="panel-kicker">Catalog entry</span><h2 id="editDialogTitle">Edit</h2></div></div>
     <input id="editId" type="hidden">
@@ -1439,10 +1449,45 @@ function updateCatalogTopicFilter(){
 function resetCatalogFilters(){catalogSearch.value="";catalogFilter.value="";catalogTopicFilter.value="";catalogPage=1;updateCatalogTopicFilter();renderCatalog()}
 
 function filteredCatalog(){if(!catalogData)return[];var q=catalogSearch.value.trim().toLocaleLowerCase("de-DE"),cat=catalogFilter.value,topic=catalogTopicFilter.value;return catalogData.entries.filter(function(x){return(!cat||categoryMembership(x).includes(cat))&&(!topic||catalogEntryTopics(x).includes(topic))&&(!q||String(x.id).toLowerCase().includes(q)||String(x.title||"").toLocaleLowerCase("de-DE").includes(q))})}
-function renderCatalog(){if(!catalogData)return;var matches=filteredCatalog(),pages=Math.max(1,Math.ceil(matches.length/PAGE_SIZE));catalogPage=Math.min(catalogPage,pages);var start=(catalogPage-1)*PAGE_SIZE,items=matches.slice(start,start+PAGE_SIZE);catalogCount.textContent=matches.length?"Showing "+(start+1)+"–"+(start+items.length)+" of "+matches.length+" entries":"No matching pages found.";document.getElementById("catalogPageStatus").textContent=catalogPage+" / "+pages;document.getElementById("catalogPrevious").disabled=catalogPage===1;document.getElementById("catalogNext").disabled=catalogPage===pages;catalogGrid.innerHTML="";if(!items.length){catalogGrid.innerHTML='<p class="catalog-empty">No matching pages found.</p>';return}items.forEach(function(x){var card=document.createElement("article");card.className="catalog-card";var img=document.createElement("img");img.loading="lazy";img.alt="";img.src="https://ausmalwiese.de"+x.thumb;var h=document.createElement("h3");h.textContent=x.title||x.id;var meta=document.createElement("small");meta.textContent="ID: "+x.id;var tags=document.createElement("div");tags.className="catalog-tags";[...categoryMembership(x).map(categoryText),...(Array.isArray(x.topics)?x.topics.map(function(t){return topicLabels[t]||t}):[]),x.age+" years",({easy:"Easy",normal:"Medium",detailed:"Detailed"}[x.difficulty]||x.difficulty)].forEach(function(t){var s=document.createElement("span");s.className="catalog-tag";s.textContent=t;tags.appendChild(s)});var actions=document.createElement("div");actions.className="catalog-actions";var edit=document.createElement("a");edit.className="secondary";edit.textContent="Edit";edit.href="#edit/"+encodeURIComponent(x.id);edit.setAttribute("aria-label","Edit: "+(x.title||x.id));var open=document.createElement("a");open.className="secondary";open.target="_blank";open.rel="noopener";open.href="https://ausmalwiese.de/detail.html?id="+encodeURIComponent(x.id);open.textContent="Open ↗";var archive=document.createElement("button");archive.className="danger";archive.type="button";archive.textContent="Archive";archive.onclick=function(){archiveCatalogEntry(x)};actions.append(edit,open,archive);card.append(img,h,meta,tags,actions);catalogGrid.appendChild(card)})}
+// null = legacy; [] = invalid activity; otherwise exact ordered preview paths.
+function activityPreviewPaths(entry){
+  if(entry.activity_preview_error===true)return [];
+  if(!Object.prototype.hasOwnProperty.call(entry,"pages"))return null;
+  if(typeof entry.id!=="string"||!/^\d{7}$/.test(entry.id)||!Array.isArray(entry.pages)||entry.pages.length<2||entry.pages.length>12)return [];
+  var paths=[];
+  for(var i=0;i<entry.pages.length;i++){
+    var page=entry.pages[i],expected="/media/"+entry.id+"/preview-"+(i+1)+".webp";
+    if(!page||page.preview!==expected)return [];
+    paths.push(expected);
+  }
+  return paths;
+}
+function buildActivityPreviews(entry,paths){
+  var group=document.createElement("div");
+  if(!paths.length){group.className="activity-preview-error";group.textContent="Activity previews unavailable. Review the catalog metadata.";return group}
+  group.className="activity-preview-grid";
+  group.setAttribute("role","group");
+  group.setAttribute("aria-label",paths.length+" ordered activity pages");
+  paths.forEach(function(src,index){
+    var figure=document.createElement("figure"),img=document.createElement("img"),caption=document.createElement("figcaption");
+    var label="Page "+(index+1)+" of "+paths.length;
+    img.loading="lazy";img.decoding="async";img.alt=(entry.title||entry.id)+" – "+label;
+    img.src="https://ausmalwiese.de"+src;
+    caption.textContent=label;figure.append(img,caption);group.appendChild(figure);
+  });
+  return group;
+}
+function clearEditPreviews(){
+  var img=document.getElementById("editPreview"),group=document.getElementById("editActivityPreviews");
+  img.hidden=true;img.removeAttribute("src");img.alt="";
+  group.hidden=true;group.replaceChildren();
+  document.getElementById("editPreviewCaption").textContent="";
+}
+function renderCatalog(){if(!catalogData)return;var matches=filteredCatalog(),pages=Math.max(1,Math.ceil(matches.length/PAGE_SIZE));catalogPage=Math.min(catalogPage,pages);var start=(catalogPage-1)*PAGE_SIZE,items=matches.slice(start,start+PAGE_SIZE);catalogCount.textContent=matches.length?"Showing "+(start+1)+"–"+(start+items.length)+" of "+matches.length+" entries":"No matching pages found.";document.getElementById("catalogPageStatus").textContent=catalogPage+" / "+pages;document.getElementById("catalogPrevious").disabled=catalogPage===1;document.getElementById("catalogNext").disabled=catalogPage===pages;catalogGrid.innerHTML="";if(!items.length){catalogGrid.innerHTML='<p class="catalog-empty">No matching pages found.</p>';return}items.forEach(function(x){var card=document.createElement("article");card.className="catalog-card";var paths=activityPreviewPaths(x),media;if(paths===null){media=document.createElement("img");media.loading="lazy";media.alt="";media.src="https://ausmalwiese.de"+x.thumb}else{card.className+=" activity-card";media=buildActivityPreviews(x,paths)}var h=document.createElement("h3");h.textContent=x.title||x.id;var meta=document.createElement("small");meta.textContent="ID: "+x.id+(paths===null?"":paths.length?" · "+paths.length+" pages":" · Previews unavailable");var tags=document.createElement("div");tags.className="catalog-tags";[...categoryMembership(x).map(categoryText),...(Array.isArray(x.topics)?x.topics.map(function(t){return topicLabels[t]||t}):[]),x.age+" years",({easy:"Easy",normal:"Medium",detailed:"Detailed"}[x.difficulty]||x.difficulty)].forEach(function(t){var s=document.createElement("span");s.className="catalog-tag";s.textContent=t;tags.appendChild(s)});var actions=document.createElement("div");actions.className="catalog-actions";var edit=document.createElement("a");edit.className="secondary";edit.textContent="Edit";edit.href="#edit/"+encodeURIComponent(x.id);edit.setAttribute("aria-label","Edit: "+(x.title||x.id));var open=document.createElement("a");open.className="secondary";open.target="_blank";open.rel="noopener";open.href="https://ausmalwiese.de/detail.html?id="+encodeURIComponent(x.id);open.textContent="Open ↗";var archive=document.createElement("button");archive.className="danger";archive.type="button";archive.textContent="Archive";archive.onclick=function(){archiveCatalogEntry(x)};actions.append(edit,open,archive);card.append(media,h,meta,tags,actions);catalogGrid.appendChild(card)})}
 function editValues(){return {id:editId.value,title:editTitle.value.trim(),category:editSelectedCategories[0]||"",categories:editSelectedCategories.slice(),topic:editSelectedTopics[0]||"",topics:editSelectedTopics.slice(),taxonomy_sha256:taxonomyVersion,age:editAge.value,difficulty:editDifficulty.value}}
 function editDirty(){return !!editBaseline&&JSON.stringify(editValues())!==editBaseline}
 function populateEdit(){
+  clearEditPreviews();
   if(!catalogData||!categoriesReady)return;
   var id;try{id=decodeURIComponent(currentRoute.slice(5))}catch(_e){id=""}
   var x=catalogData.entries.find(function(entry){return entry.id===id});
@@ -1451,9 +1496,10 @@ function populateEdit(){
   if(!x){missing.textContent="This entry is no longer in the catalog. Return to Catalog and choose another page.";editBaseline="";return}
   editId.value=x.id;editTitle.value=x.title||"";editSelectedCategories.splice(0,editSelectedCategories.length,...categoryMembership(x));editSelectedTopics.splice(0,editSelectedTopics.length,...(Array.isArray(x.topics)?x.topics:[]));editAge.value=x.age;editDifficulty.value=x.difficulty;editOriginalCategories=categoryMembership(x);editOriginalTopics=editSelectedTopics.slice();refreshEditChips();
   
-  editDialogTitle.textContent="Page information";document.getElementById("editPreviewCaption").textContent="ID: "+x.id;
-  document.getElementById("editPreview").src="https://ausmalwiese.de"+x.thumb;
-  document.getElementById("editPreview").alt=x.title||"Page preview";
+  var paths=activityPreviewPaths(x),preview=document.getElementById("editPreview"),group=document.getElementById("editActivityPreviews");
+  editDialogTitle.textContent="Page information";document.getElementById("editPreviewCaption").textContent="ID: "+x.id+(paths===null?"":paths.length?" · "+paths.length+" pages":" · Previews unavailable");
+  if(paths===null){preview.src="https://ausmalwiese.de"+x.thumb;preview.alt=x.title||"Page preview";preview.hidden=false}
+  else{group.replaceChildren(buildActivityPreviews(x,paths));group.hidden=false}
   document.getElementById("editPublicLink").href="https://ausmalwiese.de/detail.html?id="+encodeURIComponent(x.id);
   editEtag=catalogEtag;editStale=false;refreshEditChips();editBaseline=JSON.stringify(editValues());
 }
@@ -1929,7 +1975,7 @@ function routePage(){
     editBaseline="";
   }
   var changed=currentRoute!==next;currentRoute=next;
-  if(changed)clearErr();
+  if(changed){clearErr();clearEditPreviews()}
   setMenuOpen(false);
   document.querySelectorAll("[data-page]").forEach(function(el){el.hidden=el.dataset.page!==page});
   document.querySelectorAll("[data-nav]").forEach(function(link){if(link.dataset.nav===(page==="edit"?"catalog":page))link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")});

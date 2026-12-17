@@ -78,6 +78,32 @@ class Tests(unittest.TestCase):
         finally:
             admin.CATALOG=old_catalog
 
+    def test_catalog_activity_preview_projection(self):
+        from copy import deepcopy
+        entry = {"id":"6828876","title":"Die Zahl 2","category":"lernen","age":"3-6","difficulty":"easy",
+                 "thumb":"/media/6828876/thumb.webp"}
+        single = admin.catalog_view_entry(entry)
+        self.assertNotIn("pages",single)
+        self.assertNotIn("activity_preview_error",single)
+        for count in (2,3,12):
+            activity = dict(entry, pages=[{"preview":f"/media/6828876/preview-{i}.webp",
+                                          "print":f"/media/6828876/print-{i}.png"} for i in range(1,count+1)])
+            before = deepcopy(activity)
+            self.assertEqual(admin.catalog_view_entry(activity)["pages"],[{"preview":p["preview"]} for p in activity["pages"]])
+            self.assertEqual(activity,before)
+        valid = deepcopy(activity["pages"][:3])
+        bad = [None, [], valid[:1], valid*5, list(reversed(valid)), [valid[0],valid[0]],
+               [valid[0],{"preview":"/media/1111111/preview-2.webp","print":"/media/6828876/print-2.png"}],
+               [valid[0],{"preview":"/media/6828876/preview-2.webp"}],
+               [valid[0],{"preview":"https://evil.invalid/x","print":"/media/6828876/print-2.png"}],
+               [valid[0],{"preview":"/media/6828876/preview-2.webp","print":"/media/1111111/print-2.png"}]]
+        for pages in bad:
+            with self.subTest(pages=pages):
+                view = admin.catalog_view_entry(dict(entry,pages=pages))
+                self.assertIs(view["activity_preview_error"],True)
+                self.assertNotIn("pages",view)
+        self.assertTrue(admin.catalog_view_entry(dict(entry,id="cp-000001",pages=valid))["activity_preview_error"])
+
     def test_catalog_validators(self):
         self.assertEqual(admin.validate_catalog_id("cp-000001"),"cp-000001")
         self.assertEqual(admin.validate_catalog_id("1234567"),"1234567")
