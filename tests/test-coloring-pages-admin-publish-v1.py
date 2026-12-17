@@ -131,7 +131,7 @@ class Tests(unittest.TestCase):
         root = Path(self.tmp.name)
         state, media, originals = [root / name for name in ('state', 'media', 'originals')]
         for path in (state, media, originals): path.mkdir()
-        lock = state / '.lock'; lock.touch()
+        lock = state / '.lock'; lock.touch(mode=0o600)
         catalog = root / 'catalog.json'
         ident = '0123456'
         for path in (media / ident, originals / ident): path.mkdir()
@@ -168,7 +168,7 @@ class Tests(unittest.TestCase):
                 stack.enter_context(patch.object(admin, key, value))
             stack.enter_context(patch.object(admin, 'active_job', return_value=None))
             stack.enter_context(patch.object(admin, 'archive_record_exists', return_value=False))
-            stack.enter_context(patch.object(admin, 'owner_ids', return_value=(1, 1)))
+            stack.enter_context(patch.object(admin, 'owner_ids', return_value=(os.geteuid(), os.getegid())))
             stack.enter_context(patch.object(admin, 'run_tool', side_effect=pinned_tool))
             self.assertFalse(admin.replacement_available())
             with self.assertRaises(admin.ReplacementHTTP) as disabled: admin.require_replacement_backend()
@@ -710,7 +710,7 @@ class MultiPageTests(unittest.TestCase):
             for item in upload["files"]:
                 (upload_dir / "pages" / item["staged_name"]).write_bytes(str(item["index"]).encode())
             lock = root / "lock"
-            lock.touch()
+            lock.touch(mode=0o600)
             def update(_job_id, mutate):
                 mutate(job)
                 return job
@@ -744,7 +744,7 @@ class MultiPageTests(unittest.TestCase):
                 stack.enter_context(patch.object(admin, key, value))
             mocks = {
                 "read_json": {"side_effect": lambda p: job if p.name == "job.json" else upload},
-                "existing_storage_dir": {"return_value": upload_dir}, "owner_ids": {"return_value": (1, 1)},
+                "existing_storage_dir": {"return_value": upload_dir}, "owner_ids": {"return_value": (os.geteuid(), os.getegid())},
                 "load_taxonomy": {"return_value": {"version": "changed" if failure == "taxonomy" else "version"}},
                 "validated_categories": {"return_value": ["lernen"]}, "validated_topics": {"return_value": []},
                 "validate_linked_topics": {"return_value": None}, "require_category_capability": {},
