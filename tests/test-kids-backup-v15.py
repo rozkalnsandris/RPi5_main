@@ -167,6 +167,8 @@ class V15Tests(unittest.TestCase):
         self.assertEqual(restored, V14)
         with self.assertRaises(ValueError):
             GEN["render"](*ARGS, "0"*64)
+        with self.assertRaisesRegex(ValueError, "unexpected predecessor"):
+            GEN["render"](OLD["CURRENT_BASE"], *ARGS[1:], DIGEST)
 
 
 if __name__ == "__main__":

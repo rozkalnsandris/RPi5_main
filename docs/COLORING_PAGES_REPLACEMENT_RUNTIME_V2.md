@@ -137,4 +137,10 @@ regressions verify those Git objects separately from the exact current candidate
 bytes; they do not authorize an old installer to deploy this release.
 The guarded backup core is `d58ed1d6c3b14f74ddfb0971836477081fd89b3b`
 (SHA-256 `cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91`).
+The Job Scanner V13 and Kids V14/V15 historical renderer regressions use
+the reviewed V12 Git blob `059ac81b6af5aebb56ebd92a03407a5c28847954`
+(SHA-256 `5ca85ae53bdf4fa3b99e21e1a30ddaa077d9e1791505b1e8389ee8587d011735`).
+They retain exact successor-delta and rejection tests and explicitly reject
+the current guarded core as an unexpected predecessor. The renderer source,
+private bindings, historical release pins and deployment gates are unchanged.
 No installed source, configuration or importer-image pin is changed by this correction.
