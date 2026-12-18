@@ -167,5 +167,6 @@ jobs:
         run: |
           set -euo pipefail
           docker pull python:3.12.16-slim-bookworm
-          export REPLACEMENT_QA_LOCK_IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12.16-slim-bookworm)"
+          REPLACEMENT_QA_LOCK_IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12.16-slim-bookworm)"
+          export REPLACEMENT_QA_LOCK_IMAGE
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" tests/test-coloring-pages-replacement-integration-qa-1653.py
