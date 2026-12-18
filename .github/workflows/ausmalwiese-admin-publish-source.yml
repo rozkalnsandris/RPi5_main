@@ -148,6 +148,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends age rsync
       - name: Exercise actual serialized encrypted backup and offline restore
         run: sudo env REPLACEMENT_BACKUP_ISOLATED_CI=1 python3 tests/test-coloring-pages-replacement-encrypted-backup-v2.py
+      - name: Exercise actual isolated ADMIN systemd checkpoint namespace
+        run: sudo env REPLACEMENT_SERVICE_SANDBOX_CI=1 python3 tests/test-coloring-pages-replacement-runtime-v2.py RuntimeTest.test_service_sandbox_checkpoint
 
   goatcounter-report-v27:
     runs-on: ubuntu-24.04
@@ -189,7 +191,7 @@ jobs:
           persist-credentials: false
       - name: Install exact synthetic QA dependencies
         run: |
-          python3 -m venv "$RUNNER_TEMP/replacement-qa-venv"
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/replacement-qa-venv"
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" -m pip install --disable-pip-version-check -r tests/fixtures/coloring-pages-replacement/requirements-build.txt 'playwright==1.64.0'
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" -m playwright install --with-deps chromium
           if ! command -v pdfinfo >/dev/null || ! command -v pdftoppm >/dev/null; then
@@ -198,6 +200,13 @@ jobs:
           fi
           command -v pdfinfo
           command -v pdftoppm
+      - name: Exercise actual root-controlled browser in isolated ADMIN systemd namespace
+        run: |
+          set -euo pipefail
+          qa="$RUNNER_TEMP/replacement-qa-venv/bin/python"
+          packages="$("$qa" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          executable="$("$qa" -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          sudo env REPLACEMENT_SERVICE_BROWSER_CI=1 REPLACEMENT_CI_BROWSER_PACKAGES="$packages" REPLACEMENT_CI_BROWSER_EXECUTABLE="$executable" /usr/bin/python3 tests/test-coloring-pages-replacement-runtime-v2.py RuntimeTest.test_service_sandbox_browser
       - name: Run isolated actual integration and blocker checks
         env:
           REPLACEMENT_QA_COUNTERPART: ${{ github.workspace }}/counterpart

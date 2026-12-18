@@ -23,6 +23,7 @@ import shutil
 import stat
 import struct
 import subprocess
+import sys
 import threading
 import time
 import zipfile
@@ -1439,6 +1440,10 @@ class ReplacementHTTP(Stop):
         self.status = status
 
 
+REPLACEMENT_CONFIG = Path('/etc/coloring-pages-replacement/runtime-v2.json')
+REPLACEMENT_LIBRARY = Path('/usr/local/lib/coloring-pages-replacement')
+
+
 def replacement_is_production():
     return CONTENT == Path("/srv/coloring-pages-content")
 
@@ -1447,12 +1452,12 @@ def replacement_backend():
     """Only explicit reviewed runtime configuration can admit real replacement."""
     if not replacement_is_production():
         return None  # regression fixtures inject their explicit isolated backend
-    config=Path('/etc/coloring-pages-replacement/runtime-v2.json')
+    config=REPLACEMENT_CONFIG
     if not os.path.lexists(config):
         return None
     # Fixed root-controlled installation path. No import from mutable checkout
     # or request/environment-controlled provider. Missing capability fails closed.
-    library=Path('/usr/local/lib/coloring-pages-replacement')
+    library=REPLACEMENT_LIBRARY
     try:
         info=library.lstat()
         if (library.resolve(strict=True)!=library or not stat.S_ISDIR(info.st_mode)

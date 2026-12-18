@@ -215,6 +215,15 @@ def checkpoint_read():
     require(not CHECKPOINT_DIR.is_relative_to(ROOT),'checkpoint must be external')
     require(reservation.missing(CHECKPOINT_DIR/'checkpoint.next'),'checkpoint intent unresolved')
     value=canonical_object(read_fixed(CHECKPOINT,uid,gid,0o600,16384))
+    # Check the effective service mount namespace, not just Unix mode bits.
+    # A read-only systemd bind mount can permit reads but block the atomic
+    # checkpoint commit after the writer has already changed public content.
+    # This is read-only and runs again under the lock before reservation.
+    require(not os.statvfs(CHECKPOINT_DIR).f_flag & os.ST_RDONLY
+            and not os.statvfs(CHECKPOINT).f_flag & os.ST_RDONLY
+            and os.access(CHECKPOINT_DIR,os.W_OK|os.X_OK,effective_ids=True)
+            and os.access(CHECKPOINT,os.W_OK,effective_ids=True),
+            'checkpoint storage is not writable in service namespace')
     require(set(value)=={'schema','prefix_sha256','terminal_sha256','request_id'}
             and value['schema']==CHECKPOINT_SCHEMA and writer.matches(writer.HASH,value['prefix_sha256'])
             and ((value['prefix_sha256']==EMPTY_PREFIX and value['request_id'] is None

@@ -265,7 +265,8 @@ class ProductionBackend:
     def snapshot_locked(self,entry,index,fd):
         if not self.probed:
             self.image.probe()
-            public_probe.check_available(self.image.config['browser_sha256'])
+            public_probe.check_available(self.image.config['browser_sha256'],
+                                         production=self.root==public_probe.PRODUCTION_CONTENT)
             self.probed=True
         # Called inside the ADMIN's existing lock scope; no second flock fd.
         lock=runtime.host_lock()
@@ -292,7 +293,8 @@ class ProductionBackend:
         require(writer.identity(raw)==manifest['prepared'],'prepared bytes drift')
         prefix=runtime.checkpoint_read()['prefix_sha256']
         self.image.probe()
-        public_probe.check_available(self.image.config['browser_sha256'])
+        public_probe.check_available(self.image.config['browser_sha256'],
+                                     production=self.root==public_probe.PRODUCTION_CONTENT)
         terminal,_=execution._execute(self.lock_path,token,self.activity,manifest['page_index'],raw,
                                       prefix,None,None,production=self)
         return terminal

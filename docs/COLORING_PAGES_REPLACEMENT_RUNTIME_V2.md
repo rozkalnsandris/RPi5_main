@@ -61,6 +61,54 @@ removing the active barrier. Empty initialization requires separate reviewed
 evidence that every retained root is empty. Source release alone does not
 initialize or enable anything.
 
+### ADMIN service namespace and browser provisioning
+
+The source-owned `ops/systemd/coloring-pages-admin-publish.service` keeps
+`ProtectSystem=strict`, `ProtectHome=true`, the existing unprivileged user and
+other hardening. The only extra write exception is
+`-/var/lib/coloring-pages-replacement` (optional until provisioned); do not
+allow all of `/var/lib` or relax the sandbox. The existing content path remains
+the other write exception. A source-only/disabled installation can still
+start without any replacement directory or browser package. A loader regression
+exercises the actual ADMIN module's fixed-path import with and without a
+provisioned runtime pin, independently of the disposable backend constructor.
+
+The ADMIN interpreter is explicitly `/usr/bin/python3 -I`. Later, separately
+authorized provisioning must install only Playwright 1.64.0 and its reviewed
+dependencies for that interpreter into the real, root-controlled
+`/usr/local/lib/coloring-pages-replacement/browser-python` target directory,
+not the user site, home cache, mutable checkout or a second ADMIN service.
+The installed unit fixes `PLAYWRIGHT_BROWSERS_PATH` to
+`/usr/local/share/coloring-pages-replacement/browser`. Provision the compatible
+regular Chromium there through the reviewed Playwright distribution, verify
+root control (including package/dependency/browser tree and ancestors), exact
+package version, executable identity and system libraries, and set the
+actual browser SHA-256 in the owner-reviewed runtime pin. These are source
+installation requirements, not commands executed by ADMIN; no browser,
+system package or host Pillow installation takes place during a request.
+Only the production replacement probe adds the fixed package path after
+checking the isolated interpreter and root-controlled directories. It checks
+the imported package and distribution location/version before browser
+launch, rejects executable paths outside the fixed browser store, and
+launches the exact hash-verified executable both before dispatch and during
+capture. The production Chromium child uses the service's private temporary
+directory as HOME, without inheriting the ADMIN service environment or opening
+a user browser profile. Ordinary disabled startup does not import Playwright.
+
+Checkpoint reads additionally require a writable effective service mount
+for the directory and file and operator write/search access. This check is
+read-only and is repeated under the publication lock before reservation and
+dispatch. A readable but read-only checkpoint cannot admit a replacement.
+The disposable systemd CI regression exercises both the previous restricted
+namespace and the corrected exact-directory exception, with an atomic rename
+probe on disposable storage, denial outside the allowlist, and startup with
+an absent optional checkpoint directory. A separate disposable CI namespace
+uses the same system interpreter, real pinned Playwright and a root-owned
+copy of the reviewed regular Chromium to exercise production browser
+admission and launch without home access. It does not initialize, write, or
+inspect an installed RPi5 configuration. Actual service namespace and browser
+capability remain required at the owner-gated rollout.
+
 ## Participants and serialized backup
 
 The existing standalone Drive ingest, sitemap publisher/gate and catalogue
