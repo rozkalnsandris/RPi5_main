@@ -192,6 +192,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/replacement-qa-venv"
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" -m pip install --disable-pip-version-check -r tests/fixtures/coloring-pages-replacement/requirements-build.txt 'playwright==1.64.0'
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" -m playwright install --with-deps chromium
+          if ! command -v pdfinfo >/dev/null || ! command -v pdftoppm >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          command -v pdfinfo
+          command -v pdftoppm
       - name: Run isolated actual integration and blocker checks
         env:
           REPLACEMENT_QA_COUNTERPART: ${{ github.workspace }}/counterpart
@@ -227,7 +233,7 @@ jobs:
         env:
           REPLACEMENT_RUNTIME_COUNTERPART: ${{ github.workspace }}/counterpart-runtime-v2
         run: python3 tests/test-coloring-pages-replacement-runtime-v2.py
-      - name: Exercise production coordinator with actual candidate worker and loopback consumers
+      - name: Exercise actual ADMIN HTTP and responsive UI, coordinator and native A4 print PDF
         env:
           REPLACEMENT_V2_COUNTERPART: ${{ github.workspace }}/counterpart-v2
           REPLACEMENT_RUNTIME_COUNTERPART: ${{ github.workspace }}/counterpart-runtime-v2

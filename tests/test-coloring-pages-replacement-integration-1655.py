@@ -29,7 +29,7 @@ OTHER='2345678'
 
 
 class Fixture:
-    def __init__(self):
+    def __init__(self, variants=(1,2,3)):
         self.temp=tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX)
         self.root=Path(self.temp.name)
         self.lock=self.root/'state/drive-ingest/.lock'
@@ -43,7 +43,7 @@ class Fixture:
         from coloring_pages_topics import seed_from_source as seed_topics,serialize_registry as serialize_topics
         self.put('public/categories.json',serialize_registry(seed_from_source(v2.counterpart()/'metadata/categories.json')))
         self.put('public/topics.json',serialize_topics(seed_topics(v2.counterpart()/'metadata/topics.json')))
-        self.import_activity(ID,[1,2,3])
+        self.import_activity(ID,variants)
         self.tokens=[]
         self.trust=tempfile.TemporaryDirectory(prefix='cp-accepted-prefix-')
         self.evidence={k:dict(v,writer_contract_sha256=v2.WRITER_SOURCE) for k,v in fixture.attestations().items()}

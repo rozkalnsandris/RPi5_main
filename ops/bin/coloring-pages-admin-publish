@@ -1674,6 +1674,59 @@ def replacement_png(raw):
     stop('PNG must be a complete single image')
 
 
+def private_prepared_png(directory, *, normalize=False):
+    """Read the exact private A4 output; normalize only the newly prepared inode."""
+    uid, gid = owner_ids()
+    try:
+        root_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            parent = os.fstat(root_fd)
+            if ((parent.st_uid, parent.st_gid) != (uid, gid)
+                    or stat.S_IMODE(parent.st_mode) != 0o700):
+                stop("prepared page directory is unsafe")
+            fd = os.open("prepared.png", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
+            try:
+                def checked():
+                    info = os.fstat(fd)
+                    named = os.stat("prepared.png", dir_fd=root_fd, follow_symlinks=False)
+                    current_parent = directory.lstat()
+                    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                            or (info.st_uid, info.st_gid) != (uid, gid)
+                            or not 0 < info.st_size <= MAX_MEMBER
+                            or (info.st_dev, info.st_ino) != (named.st_dev, named.st_ino)
+                            or (parent.st_dev, parent.st_ino, parent.st_mode, parent.st_uid, parent.st_gid)
+                            != (current_parent.st_dev, current_parent.st_ino, current_parent.st_mode,
+                                current_parent.st_uid, current_parent.st_gid)):
+                        stop("prepared page inode is unsafe")
+                    return info
+
+                initial = checked()
+                if normalize and stat.S_IMODE(initial.st_mode) == 0o644:
+                    # Docker's print-master process can create 0644 even when
+                    # the ADMIN service's own umask is 0077. Tighten this exact
+                    # owner-controlled single-link inode before validation.
+                    os.fchmod(fd, 0o600)
+                    os.fsync(fd)
+                    os.fsync(root_fd)
+                before = checked()
+                if stat.S_IMODE(before.st_mode) != 0o600:
+                    stop("prepared page must be private")
+                with os.fdopen(fd, "rb", closefd=False) as handle:
+                    data = handle.read(MAX_MEMBER + 1)
+                after = checked()
+                if (len(data) != before.st_size
+                        or (after.st_mode, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                        != (before.st_mode, before.st_size, before.st_mtime_ns, before.st_ctime_ns)):
+                    stop("prepared page changed during read")
+                return data
+            finally:
+                os.close(fd)
+        finally:
+            os.close(root_fd)
+    except OSError:
+        stop("prepared page storage is unavailable")
+
+
 def prepare_replacement(backend, ident, index, expected_sha, raw):
     replacement_png(raw)
     with CREATE_LOCK, acquire_catalog_lock() as lock_handle:
@@ -1702,10 +1755,13 @@ def prepare_replacement(backend, ident, index, expected_sha, raw):
         png_dimensions(source)
         uid, gid = owner_ids()
         run_tool(PRINT_MASTER, ['prepare', str(source), str(prepared)], uid, gid)
+        initial_prepared = private_prepared_png(directory, normalize=True)
         result = run_tool(PRINT_MASTER, ['validate', str(prepared)], uid, gid)
         if 'VALIDATE_PRINT=PASS' not in result.splitlines():
             stop('Print-master validation is ambiguous')
-        prepared_raw = read_existing_regular_file(directory, 'prepared.png', MAX_MEMBER)
+        prepared_raw = private_prepared_png(directory)
+        if prepared_raw != initial_prepared:
+            raise ReplacementHTTP(412, 'Prepared page changed during validation')
         replacement_png(prepared_raw)
         if (read_existing_regular_file(directory, 'upload.png', MAX_MEMBER) != raw
                 or replacement_target(backend, ident, index, expected_sha, lock_handle) != (snapshot, old_preview)):
@@ -1719,7 +1775,7 @@ def prepare_replacement(backend, ident, index, expected_sha, raw):
 
 
 def replacement_prepared_bytes(directory, record):
-    raw = read_existing_regular_file(directory, 'prepared.png', MAX_MEMBER)
+    raw = private_prepared_png(directory)
     if replacement_identity(raw) != record['manifest']['prepared']:
         raise ReplacementHTTP(412, 'Prepared page changed')
     return raw

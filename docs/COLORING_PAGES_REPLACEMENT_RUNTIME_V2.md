@@ -111,12 +111,27 @@ installed coverage attestation. No actual host backup or restore in this PR.
 ## Acceptance and rollout boundary
 
 CI preserves #1653/#1655 historical fixture acceptance and adds actual
-candidate worker + production coordinator on a disposable root, protected
-ADMIN confirmation, multi-revision/no-change, independent checkpoint and
-offline restore validation; actual loopback desktop/mobile detail, print
-and ZIP, and isolated root CI with real flock/rsync/tar/age/decrypt/restore.
-Synthetic stand-ins never satisfy the production runtime's installed
-coverage attestation. Source QA cannot establish actual RPi5 installation.
+candidate worker + production coordinator on a disposable root. The real ADMIN
+HTTP handler serves the unchanged checked-in UI on loopback; actual denied
+marker/Origin/Fetch Metadata/CSRF/stale/changed-confirmation requests and two
+successful revisions plus NO_CHANGE are exercised. The browser test drives
+catalogue/edit/upload/preview/confirm at 1440 and 412 pixels. The exact
+print-master tool runs in a disposable subprocess with umask 0022, representing
+the container output mode independently of the ADMIN service's umask. The
+newly prepared single-link, owner-controlled regular file is tightened
+from 0644 to 0600 by its descriptor before validation; unsafe metadata,
+links, byte drift or a looser mode at confirmation block. Both participant
+source pins bind this exact ADMIN change.
+Actual public loopback desktop/mobile detail, ordered print canvas and ZIP
+remain verified. Chromium's native print compositor writes a disposable PDF
+and checks its A4 page sizes, count and ordered artwork ink using Poppler.
+Independent checkpoints, offline restore and isolated root CI with real
+flock/rsync/tar/age/decrypt/restore remain required. The loopback marker
+checks cover the application's trusted-proxy boundary, not the installed
+Cloudflare Access identity provider. The isolated image transport and root
+attestation substitutes never satisfy the production installed coverage
+attestation. No physical printer, deployed HTTP or actual RPi5 installation
+is exercised by source QA.
 
 Before a single owner rollout gate, independently prove exact installed
 ARM image digest and Pillow, root-controlled Chromium capability and
