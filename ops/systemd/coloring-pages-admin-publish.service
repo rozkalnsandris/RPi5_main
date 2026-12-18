@@ -8,13 +8,14 @@ Wants=network-online.target
 Type=simple
 User=andris
 Group=andris
-ExecStart=/usr/local/bin/coloring-pages-admin-publish --serve
+ExecStart=/usr/bin/python3 -I /usr/local/bin/coloring-pages-admin-publish --serve
+Environment=PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/coloring-pages-replacement/browser
 Restart=no
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/coloring-pages-content
+ReadWritePaths=/srv/coloring-pages-content -/var/lib/coloring-pages-replacement
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 UMask=0077
 
