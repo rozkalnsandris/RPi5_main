@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from pathlib import Path
 import sys
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -21,6 +22,20 @@ import coloring_pages_replacement_public_probe_v2 as public_probe
 
 pub=runtime.pub
 reservation=runtime.reservation
+
+
+def normalize_browser_fixture(root):
+    # copytree preserves runner permissions. Normalize only the disposable
+    # copies, keeping executable bits but never group/other write or set-id.
+    for path in (root,*root.rglob('*')):
+        info=path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            mode=0o755
+        elif stat.S_ISREG(info.st_mode):
+            mode=0o755 if info.st_mode & 0o111 else 0o644
+        else:
+            raise AssertionError('unexpected browser fixture file type')
+        path.chmod(mode)
 
 
 class RuntimeTest(unittest.TestCase):
@@ -154,7 +169,11 @@ class RuntimeTest(unittest.TestCase):
         packages=Path(os.environ['REPLACEMENT_CI_BROWSER_PACKAGES']).resolve(strict=True)
         executable=Path(os.environ['REPLACEMENT_CI_BROWSER_EXECUTABLE']).resolve(strict=True)
         self.assertTrue(executable.parents[1].name.startswith('chromium-'))
-        with tempfile.TemporaryDirectory(prefix='cp-browser-ci-',dir='/opt') as name:
+        # /opt may be runner-controlled. Never relax the real runtime guard
+        # or change existing system permissions to accommodate the fixture.
+        parent=Path('/var/lib')
+        public_probe._root_directory(parent)
+        with tempfile.TemporaryDirectory(prefix='cp-browser-ci-',dir=parent) as name:
             base=Path(name);base.chmod(0o755)
             lib=base/'lib';lib.mkdir()
             for name in ('coloring_pages_replacement_public_probe_v2.py',
@@ -165,6 +184,12 @@ class RuntimeTest(unittest.TestCase):
             browsers=base/'browser';browsers.mkdir()
             shutil.copytree(packages,target)
             shutil.copytree(executable.parents[1],browsers/executable.parents[1].name)
+            for tree in (target,browsers):
+                normalize_browser_fixture(tree)
+                public_probe._root_directory(tree)
+                for path in tree.rglob('*'):
+                    public_probe._require_root_controlled(path.lstat(),
+                        'browser fixture ownership or mode: '+str(path.relative_to(tree)))
             candidate=browsers/executable.relative_to(executable.parents[2])
             with candidate.open('rb') as stream:
                 digest=hashlib.file_digest(stream,'sha256').hexdigest()
@@ -188,6 +213,21 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertIn('ROOT_CONTROLLED_BROWSER=PASS',result.stdout)
             print('PASS actual root-controlled Playwright/Chromium in isolated systemd sandbox')
+
+    def test_browser_fixture_normalization_preserves_bytes_and_executable_bits(self):
+        with tempfile.TemporaryDirectory() as name:
+            source=Path(name)/'source';source.mkdir();source.chmod(0o775)
+            file=source/'package.py';file.write_bytes(b'package');file.chmod(0o664)
+            binary=source/'chromium';binary.write_bytes(b'binary');binary.chmod(0o4775)
+            copy=Path(name)/'copy';shutil.copytree(source,copy)
+            normalize_browser_fixture(copy)
+            for path,mode,data in ((copy,0o755,None),(copy/'package.py',0o644,b'package'),
+                                   (copy/'chromium',0o755,b'binary')):
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode),mode)
+                if data is not None: self.assertEqual(path.read_bytes(),data)
+            self.assertEqual(stat.S_IMODE(source.stat().st_mode),0o775)
+            self.assertEqual(stat.S_IMODE(file.stat().st_mode),0o664)
+            self.assertEqual(stat.S_IMODE(binary.stat().st_mode),0o4775)
 
     def config(self):
         return {'schema':runtime.SCHEMA,'counterpart_head':runtime.COUNTERPART_HEAD,
