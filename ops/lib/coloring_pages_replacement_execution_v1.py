@@ -43,7 +43,7 @@ SOURCE_PINS = {
     'category-topic-projection': {'scripts/ausmalwiese_category_topic_public_projection_v1.py': '9ba5589a356a1b1910643fa7abbdf670e6dfe1d66e3c21834baaa22b211845c2'},
     'taxonomy-expansion': {'scripts/ausmalwiese_taxonomy_expansion_apply_v1.py': '59da303548bf162776cabe82273aa086f10fe3c8b8a12317990239dd2c277e62'},
     'bulk-links': {'scripts/ausmalwiese-category-topic-links-bulk-v1.py': '1792d307ac0d207e87f556e9f79a01cbadabd62a6cb4abc9edd474dcf4410363'},
-    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '15eee6da404eed9b2c2356ecedb4207480f544960636f0a15e65d4b18a79c020'},
+    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '6f78d062952ccc7591299010b16c37e711321e8d0299670e6269e30446f39817'},
     'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': '7b31145947614dac32a69e4ead36c1cc5fc73da5532335900df93058e74087ad'},
     'sitemap-writer-gate-pinned': {'ops/bin/ausmalwiese-sitemap-writer-gate': '8c75c8eec91478f07055fb69f394120e85dee24bb164c1afd9cd8980b8613a5b'},
     'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': '3964bfb81c87e7637ee7091f12036ec9828e2bb755439af91530d3749c631218'},

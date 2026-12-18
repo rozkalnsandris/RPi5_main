@@ -128,3 +128,13 @@ reviewed runtime under a separate owner authorization; no real activity
 replacement until its own exact confirmation. Source CI and merge alone
 are not LIVE authorization. No host configuration, secrets, permissions,
 services or production data were changed by this PR.
+
+### Candidate source pin continuity
+The guarded Drive ingester pins the exact guarded sitemap publisher blob
+`d71dd56fa2c816979b5303247d8ec5b45a3877c1` (generator unchanged). The historical sitemap suite installer and
+backup upstream provenance retain their original release pins. Historical
+regressions verify those Git objects separately from the exact current candidate
+bytes; they do not authorize an old installer to deploy this release.
+The guarded backup core is `d58ed1d6c3b14f74ddfb0971836477081fd89b3b`
+(SHA-256 `cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91`).
+No installed source, configuration or importer-image pin is changed by this correction.

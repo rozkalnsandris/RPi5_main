@@ -81,7 +81,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             reconfirm=(lambda: dict(candidates)) if reconfirm is None else reconfirm,
         )
 
-    def test_current_release_pins_and_github_source_blobs(self):
+    def test_historical_upgrade_pins_and_current_guarded_source_blobs(self):
         src = SCRIPT.read_text()
         for digest in (
             "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
@@ -94,7 +94,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             self.assertIn(digest, src)
         self.assertEqual(
             blob((ROOT / mod.OPERATOR).read_bytes()),
-            "94055489d4d9bec2621ede1c340f7598b1f4ae01",
+            "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
         )
         self.assertEqual(
             blob((ROOT / mod.GENERATOR).read_bytes()),
@@ -102,7 +102,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
+            "34c114175bf87b4510f75361ad8469417a9d1ba2",
         )
 
     def test_real_release_predecessor_and_successor_are_exact(self):
@@ -119,9 +119,28 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             real.GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
             real.INGEST: "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
         })
-        self.assertEqual(real.NEW, {
-            path: blob((ROOT / path).read_bytes()) for path in real.NEW
+        # Exact historical release remains in Git history, never repin the
+        # old upgrade executor to the new guarded suite.
+        for path, digest in real.NEW.items():
+            raw = subprocess.check_output(["git", "cat-file", "blob", digest], cwd=ROOT)
+            self.assertEqual(blob(raw), digest)
+        guarded = {path: blob((ROOT / path).read_bytes()) for path in real.NEW}
+        self.assertEqual(guarded, {
+            real.OPERATOR: "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
+            real.GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
+            real.INGEST: "34c114175bf87b4510f75361ad8469417a9d1ba2",
         })
+        self.assertNotEqual(real.NEW, guarded)
+        # Use the exact same synthetic predecessor as the other tests; the
+        # original NEW pins are not patched, so the guarded candidate must fail.
+        with mock.patch.object(real, "OLD", {k: blob(v) for k, v in self.old.items()}):
+            with self.assertRaisesRegex(real.UpgradeError, "candidate source SHA mismatch"):
+                real.preflight(
+                    self.paths, {path: (ROOT / path).read_bytes() for path in real.NEW},
+                    root_uid=self.uid, root_gid=self.gid, owner_uid=self.uid,
+                    owner_gid=self.gid, expected_marker="absent",
+                )
+        self.assertFalse(any(p.exists() for p in self.stages()))
 
     def test_check_is_read_only_and_reports_all_three(self):
         result = self.run_op()
