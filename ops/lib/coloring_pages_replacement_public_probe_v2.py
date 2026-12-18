@@ -33,29 +33,50 @@ def read_public(path, limit):
         return raw
 
 
+def _require_root_controlled(info, message):
+    require(info.st_uid == 0 and not stat.S_IMODE(info.st_mode) & 0o022, message)
+
+
+def _fingerprint(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
+            info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def launch_verified_chromium(chromium, expected_sha256):
+    """Hash and launch the same root-controlled regular Chromium executable."""
+    require(importlib.metadata.version('playwright')=='1.64.0','browser dependency pin')
+    path=Path(chromium.executable_path).resolve(strict=True)
+    for parent in path.parents:
+        info=parent.lstat()
+        require(stat.S_ISDIR(info.st_mode),'browser ancestor directory')
+        _require_root_controlled(info,'browser ancestor control')
+    info=path.lstat()
+    require(stat.S_ISREG(info.st_mode) and 0<info.st_size<=512*1024*1024,
+            'browser executable identity')
+    _require_root_controlled(info,'browser executable control')
+    h=hashlib.sha256()
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC),'rb') as stream:
+        require(_fingerprint(os.fstat(stream.fileno()))==_fingerprint(info),'browser executable open drift')
+        for chunk in iter(lambda:stream.read(1024*1024),b''):
+            h.update(chunk)
+        require(_fingerprint(os.fstat(stream.fileno()))==_fingerprint(info),'browser executable read drift')
+    require(_fingerprint(path.lstat())==_fingerprint(info) and h.hexdigest()==expected_sha256,
+            'browser executable pin drift')
+    # The implicit headless launch uses a separate chromium-headless-shell.
+    # An explicit executable_path binds the actual process to the hashed file.
+    return chromium.launch(headless=True,executable_path=str(path))
+
+
 def check_available(expected_sha256):
     # No install or download: exact reviewed browser capability must already
     # exist before the first durable reservation. Root owns the executable.
     from playwright.sync_api import sync_playwright
-    require(importlib.metadata.version('playwright')=='1.64.0','browser dependency pin')
     with sync_playwright() as pw:
-        path=Path(pw.chromium.executable_path).resolve(strict=True)
-        for parent in path.parents:
-            info=parent.lstat()
-            require(info.st_uid==0 and not stat.S_IMODE(info.st_mode)&0o022,'browser ancestor control')
-        info=path.lstat()
-        require(stat.S_ISREG(info.st_mode) and info.st_uid==0 and not stat.S_IMODE(info.st_mode)&0o022
-                and 0<info.st_size<=512*1024*1024,'browser executable identity')
-        h=hashlib.sha256()
-        with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC),'rb') as stream:
-            for chunk in iter(lambda:stream.read(1024*1024),b''):
-                h.update(chunk)
-        require(h.hexdigest()==expected_sha256,'browser executable pin drift')
-        browser=pw.chromium.launch(headless=True)
+        browser=launch_verified_chromium(pw.chromium,expected_sha256)
         browser.close()
 
 
-def capture(root, entry, urls):
+def capture(root, entry, urls, *, expected_sha256):
     # The browser dependency is a reviewed LIVE capability, never installed here.
     from playwright.sync_api import sync_playwright, expect
     paths=set(slot_paths(entry))
@@ -71,7 +92,7 @@ def capture(root, entry, urls):
     ident=entry['id']
     ordered=None
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True)
+        browser=launch_verified_chromium(pw.chromium,expected_sha256)
         try:
             for width in (1440,412):
                 context=browser.new_context(viewport={'width':width,'height':900},

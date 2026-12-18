@@ -121,8 +121,7 @@ class ProductionBackend:
     def capture(self,root,entry,urls):
         require(root==self.root,'capture root drift')
         self.inventory()
-        public_probe.check_available(self.image.config['browser_sha256'])
-        return public_probe.capture(root,entry,urls)
+        return public_probe.capture(root,entry,urls,expected_sha256=self.image.config['browser_sha256'])
 
     def check_admin(self,token,record,prepared):
         require(writer.matches(writer.REQUEST,token),'ADMIN token')

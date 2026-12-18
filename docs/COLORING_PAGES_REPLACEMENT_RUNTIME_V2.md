@@ -34,7 +34,9 @@ JSON, root-owned mode 0644. Exact keys:
 `participant_contract_sha256`, `participant_evidence_sha256`, `browser_sha256`.
 Use the reviewed immutable GHCR digest (linux/arm64), source aggregate,
 actual pinned Pillow and root-controlled executable SHA-256 for the
-already provisioned Playwright 1.64.0 Chromium. No image pull, browser install,
+already provisioned Playwright 1.64.0 regular Chromium. Both preflight and
+actual capture revalidate the executable and pass its resolved path explicitly
+to launch; implicit headless-shell selection is forbidden. No image pull, browser install,
 host Pillow install, configurable content root or network access inside the
 worker. Preflight exact writer/container lock identity and browser
 capability before ADMIN mutation and dispatch. Public evidence uses bounded

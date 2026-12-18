@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Actual candidate worker + production coordinator on disposable content only."""
 import importlib.util
+import hashlib
+import stat
 from importlib.machinery import SourceFileLoader
 import os
 import re
@@ -219,10 +221,30 @@ class Tests(unittest.TestCase):
                 self.assertEqual(process.returncode,0,err.decode()[-1500:])
                 return process.pid,writer.decode(raw)
 
+            browser_mode=os.environ.get('REPLACEMENT_RUNTIME_BROWSER')=='1'
+            browser_sha256='c'*64
+            if browser_mode:
+                from playwright.sync_api import sync_playwright
+                with sync_playwright() as pw:
+                    with Path(pw.chromium.executable_path).open('rb') as stream:
+                        browser_sha256=hashlib.file_digest(stream,'sha256').hexdigest()
+                # CI Chromium is runner-installed, not the production root-owned
+                # capability. Substitute only owner trust; keep real executable
+                # bytes, mode, fingerprint, pin, and explicit launch path checked.
+                def fixture_browser_control(info,message):
+                    reservation.require(info.st_uid in (0,os.geteuid())
+                                        and not stat.S_IMODE(info.st_mode)&0o022,message)
+                stack.enter_context(patch.object(coordinator.public_probe,'_require_root_controlled',
+                                                 side_effect=fixture_browser_control))
+                with self.assertRaises(reservation.Block):
+                    coordinator.public_probe.check_available('0'*64)
+                coordinator.public_probe.check_available(browser_sha256)
+                print('PASS actual Chromium executable pin rejection and bound launch')
+
             class Image:
                 def __init__(self):
                     self.lock=runtime.host_lock()
-                    self.config={'browser_sha256':'c'*64}
+                    self.config={'browser_sha256':browser_sha256}
                 def check(self): pass
                 def probe(self): pass
                 def derive(self,raw,index): return invoke(['--derive',str(index)],raw)[1]
@@ -241,7 +263,8 @@ class Tests(unittest.TestCase):
                                                safe_dir=fixture_safe_dir,ImageWorker=Image))
             inventory={k:{'status':v,'evidence_sha256':'a'*64} for k,v in reservation.PARTICIPANTS.items()}
             stack.enter_context(patch.object(coordinator,'verified_inventory',return_value=inventory))
-            stack.enter_context(patch.object(coordinator.public_probe,'check_available'))
+            if not browser_mode:
+                stack.enter_context(patch.object(coordinator.public_probe,'check_available'))
             stack.enter_context(patch.object(coordinator.ProductionBackend,'executor_digest',return_value='sha256:'+'b'*64))
             os.environ['REPLACEMENT_QA_COUNTERPART']=str(runtime_source)
             qa_loader=SourceFileLoader('runtime_qa_public',str(ROOT/'tests/test-coloring-pages-replacement-integration-qa-1653.py'))
@@ -249,8 +272,9 @@ class Tests(unittest.TestCase):
             qa=importlib.util.module_from_spec(qa_spec);qa_loader.exec_module(qa)
             origin=stack.enter_context(qa.site_server(f))
             stack.enter_context(patch.object(coordinator.public_probe,'ORIGIN',origin))
-            if os.environ.get('REPLACEMENT_RUNTIME_BROWSER')!='1':
-                stack.enter_context(patch.object(coordinator.public_probe,'capture',side_effect=fixture.capture_bytes))
+            if not browser_mode:
+                stack.enter_context(patch.object(coordinator.public_probe,'capture',
+                    side_effect=lambda root,entry,urls,*,expected_sha256: fixture.capture_bytes(root,entry,urls)))
             loader=SourceFileLoader('runtime_admin',str(ROOT/'ops/bin/coloring-pages-admin-publish'))
             spec=importlib.util.spec_from_loader(loader.name,loader)
             admin=importlib.util.module_from_spec(spec);loader.exec_module(admin)
@@ -286,10 +310,10 @@ class Tests(unittest.TestCase):
             self.assertFalse(any((root/coordinator.ADMIN).iterdir()))
             self.assertEqual(runtime.checkpoint_read(),empty)
             print('PASS actual ADMIN HTTP marker, Origin, Fetch Metadata, CSRF and stale revision rejection')
-            if os.environ.get('REPLACEMENT_RUNTIME_BROWSER')=='1':
+            if browser_mode:
                 from playwright.sync_api import sync_playwright
                 with sync_playwright() as pw:
-                    browser=pw.chromium.launch(headless=True)
+                    browser=coordinator.public_probe.launch_verified_chromium(pw.chromium,browser_sha256)
                     try:
                         for variant,width,terminal in ((99,1440,'VERIFIED'),(98,412,'VERIFIED'),(98,412,'NO_CHANGE')):
                             result=browser_replace(self,browser,qa,admin_origin,origin,f,variant,width)

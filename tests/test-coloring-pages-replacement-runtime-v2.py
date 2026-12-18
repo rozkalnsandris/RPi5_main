@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Source-only transport and checkpoint tests. No Docker or installed paths."""
 import os
+import hashlib
 from contextlib import contextmanager
 from types import SimpleNamespace
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'ops/lib'))
 import coloring_pages_replacement_runtime_v2 as runtime
+import coloring_pages_replacement_public_probe_v2 as public_probe
 
 pub=runtime.pub
 reservation=runtime.reservation
@@ -62,6 +64,27 @@ class RuntimeTest(unittest.TestCase):
             self.assertEqual(raw,(Path(reservation.__file__).parent/name).read_bytes())
             digests[name]=pub.sha(raw)
         self.assertEqual(pub.sha(pub.canonical(digests)),runtime.WRITER_SOURCE)
+
+    def test_browser_launch_binds_verified_executable_and_rejects_bad_pin(self):
+        with tempfile.TemporaryDirectory() as name:
+            path=Path(name)/'chromium'
+            path.write_bytes(b'disposable chromium identity')
+            digest=hashlib.sha256(path.read_bytes()).hexdigest()
+            chromium=SimpleNamespace(executable_path=str(path),launch=Mock())
+            # Only ownership and Playwright version are synthetic here; the
+            # executable hash, path and launch arguments are independently tested.
+            with patch.object(public_probe,'_require_root_controlled'), \
+                    patch.object(public_probe.importlib.metadata,'version',return_value='1.64.0'):
+                with self.assertRaises(reservation.Block):
+                    public_probe.launch_verified_chromium(chromium,'0'*64)
+                chromium.launch.assert_not_called()
+                self.assertIs(public_probe.launch_verified_chromium(chromium,digest),chromium.launch.return_value)
+                chromium.launch.assert_called_once_with(headless=True,executable_path=str(path.resolve()))
+                chromium.launch.reset_mock()
+                path.write_bytes(b'different executable')
+                with self.assertRaises(reservation.Block):
+                    public_probe.launch_verified_chromium(chromium,digest)
+                chromium.launch.assert_not_called()
 
     def test_command_is_restricted_and_no_mount_for_derivation(self):
         worker=self.worker()
