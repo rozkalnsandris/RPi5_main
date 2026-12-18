@@ -1,64 +1,130 @@
-# Coordinated production replacement v2 — draft integration
+# Coordinated production replacement v2
 
 Tracking #1657 and rozkalnsandris/coloring-pages#676; application counterpart
 [PR #678](https://github.com/rozkalnsandris/coloring-pages/pull/678) at exact head
 `64076e50b97d6f14075fedcd9295da759c838d90`. RPi baseline
-`271eff38e3e1b891502817d1c66c91ec4a7ee17c`. Do not merge either independently
-or regard this draft as production enablement.
+`271eff38e3e1b891502817d1c66c91ec4a7ee17c`. Both source PRs are one coordinated
+candidate. Do not merge either independently or regard source acceptance as
+production enablement.
 
-## Implemented host/image boundary
-- Fixed, root-controlled runtime pin /etc/coloring-pages-replacement/runtime-v2.json
-  (canonical JSON, root-owned mode 0644; no creation by source or ADMIN).
-  Image must be installed locally as the exact GHCR immutable digest, linux/arm64,
-  counterpart source aggregate and exact reviewed Pillow version. No tag fallback,
-  Docker pull, host Pillow install, configurable content root or network access.
-- Host and container independently verify the same existing publication-lock
-  inode/UID/GID. Host dispatch checks the durable DISPATCH_INTENT and external
-  prefix under the real lock, then releases it so the one-shot image independently
-  reacquires it. The caller must validate all participants before entering this path.
-- A token-scoped constrained container is admitted only after the name is absent.
-  A successful Docker client exit is insufficient without separate absence of
-  that exact container. Uncertain exit/timeout leaves the reservation unresolved;
-  no kill, cleanup, relaunch or retry. Derivation uses the same pinned image with
-  no content mount and checks exact returned role identities.
-- External checkpoint is /var/lib/coloring-pages-replacement/checkpoint.json,
-  in a pre-provisioned 0700 operator directory under a root-owned parent. It has
-  no initializer or recovery path. After independent prospective terminal
-  validation under the existing lock, persist the next prefix and terminal record
-  hash before releasing the reservation. A failed/interrupted checkpoint write
-  or release fails closed. An empty initial prefix requires separately reviewed
-  initialization and proof that all retained roots are empty.
+## Source integration
 
-## Remaining required before Ready
+The protected ADMIN confirmation path uses the existing composable v2
+coordinator, not the fixture adapter or a direct call to the writer core.
+The production branch reads the user's exact already accepted request and
+prepared PNG, independently rechecks manifest, old slot, registries and unique
+history tip, reserves the existing publication inode, creates sealed dispatch
+evidence, runs the pinned worker, checks the exact catalogue delta and
+immutable bytes, generates/verifies sitemap and actual public consumers,
+seals the real ADMIN terminal receipt and prospective release, advances the
+external checkpoint, and only then releases the durable reservation. Failure
+after any intent leaves unresolved state. No retry, rollback or cleanup
+path. Fixture entry points retain their separate temporary-root gate. Revised
+or missing-history archive targets remain blocked; ordinary unrelated legacy
+lifecycle retains its previous path when the reviewed runtime is active.
 
-This commit does **not** wire a production backend into the protected ADMIN
-routes. Existing ADMIN replacement remains disabled at the real content root.
-Complete the same existing coordinator rather than introducing a different
-writer or backup system:
+The production verifier bounds replacement-owned retained evidence (256 MiB /
+4096 entries); independent writer history validation retains its own existing
+limits. It does not scan/load the entire public corpus for every request.
+Exact-history or resource bound exhaustion blocks. No automatic pruning.
 
-1. Bind real ADMIN confirmation, sealed request evidence, independent retained
-   v2 verification, exact catalogue delta, sitemap and actual HTTP/browser
-   verification to the runtime boundary above, including the prospective release
-   check and exact external checkpoint. The private core or fixture adapter must
-   not be called directly at the production root.
-2. Resolve and independently prove complete participant guard/exclusion and
-   installed ADMIN/legacy/other writer source drift. Every ordinary writer must
-   respect the active durable reservation, not merely the flock during the
-   worker process. Any ambiguous installed or scheduled entrypoint blocks
-   activation. Preserve archived/missing-history refusal.
-3. Extend the existing serialized encrypted backup core under maintenance ->
-   backup -> publication lock ordering to include actual content/state and the
-   external checkpoint with independent byte/mode inventory and restore
-   verification. No alternative backup architecture. Validate bounded behavior
-   and complete restore acceptance in a disposable environment. Neither backup
-   nor restore is authorized against the host now.
-4. Full joint isolated protected ADMIN auth/Origin/Fetch Metadata/CSRF, desktop
-   and mobile UI, exact writer/consumer/print/ZIP/browser QA, serialized encrypted
-   backup/restore and regression tests. The added transport tests and exact
-   counterpart source hash assertion are necessary but not a replacement for
-   this acceptance. Existing #1653 and #1655 acceptance stays unchanged.
+The runtime pin `/etc/coloring-pages-replacement/runtime-v2.json` is canonical
+JSON, root-owned mode 0644. Exact keys:
+`schema`, `counterpart_head`, `writer_sha256`, `image`, `pillow`,
+`participant_contract_sha256`, `participant_evidence_sha256`, `browser_sha256`.
+Use the reviewed immutable GHCR digest (linux/arm64), source aggregate,
+actual pinned Pillow and root-controlled executable SHA-256 for the
+already provisioned Playwright 1.64.0 Chromium. No image pull, browser install,
+host Pillow install, configurable content root or network access inside the
+worker. Preflight exact writer/container lock identity and browser
+capability before ADMIN mutation and dispatch. Public evidence uses bounded
+GET-only same-origin retrieval of exact catalogue/sitemap/media, actual
+desktop/mobile detail selector, complete print raster comparison and actual
+ZIP byte/order validation. A visible gallery card must match; pagination
+does not bypass the separately verified catalogue alias and thumb bytes.
+No physical print, external analytics request, or user browser access.
 
-Actual image digest/ARM and lock proof, participant inventory, external
-checkpoint initialization, installed operator, real backup/restore and LIVE
-evidence remain unverified. No activation, deployment, source pin replacement
-on the host, production data changes or rollback provided here.
+Host/container independently verify and acquire the existing same inode with
+the same operator UID/GID. The host checks durable DISPATCH_INTENT and the
+external prefix, releases its lock, and the worker independently reacquires.
+A successful Docker exit alone is insufficient without separate absence of
+the exact token-named container. Uncertain exit leaves the reservation
+unresolved; no kill/relaunch.
+
+The external checkpoint is
+`/var/lib/coloring-pages-replacement/checkpoint.json`, in a pre-provisioned
+0700 operator directory under a root-owned parent. It has no initializer or
+repair path. Persist the exact prospective prefix/terminal identity before
+removing the active barrier. Empty initialization requires separate reviewed
+evidence that every retained root is empty. Source release alone does not
+initialize or enable anything.
+
+## Participants and serialized backup
+
+The existing standalone Drive ingest, sitemap publisher/gate and catalogue
+hide operators now invoke the same reviewed reservation guard on their held
+publication lock, as do the existing ADMIN/metadata operators. Historical
+fixture tests still pin the exact source identities; deliberate changes
+update the pins rather than remove assertions. The immutable shared
+reservation/publication bytes used in the worker are unchanged.
+
+`ops/contracts/coloring-pages-replacement-participants-v2.json` defines the
+complete named source identity contract and exact root-controlled installed
+paths; the source mapping in
+`tests/fixtures/coloring-pages-replacement-participant-paths-v2.json` is
+independently checked by CI. The root-owned installed contract is
+`/usr/local/lib/coloring-pages-replacement/participants-v2.json`.
+Installation of those bytes is **not** authorized by this source PR.
+
+The separately reviewed ACTUAL_RPI5 attestation at
+`/etc/coloring-pages-replacement/participants-v2.json` must bind that exact
+contract, actual source identities, all actual scheduler/writer reachability
+and exclusion/guard evidence, and serialized backup/restore acceptance.
+Required keys: schema `replacement-installed-coverage-v2`, scope
+`ACTUAL_RPI5`, contract_sha256, scheduler_inventory_sha256,
+direct_writer_exclusion_sha256, serialized_backup_restore_sha256, and
+participants (exact named set, each with status, source_identity_sha256,
+exclusion_or_guard_sha256). The application independently hashes each
+installed root-controlled source and checks the direct host importer is
+absent or root-owned non-executable. Root-controlled attestation is an
+operator trust decision, not a way to infer unknown schedule coverage or to
+self-authorize installed drift. Old uncontrolled copies/direct/scheduled
+writers must be excluded at the later LIVE gate. Ordinary authorized
+container import remains new-ID-only. Arbitrary owner/root Docker access is
+outside the application trust boundary.
+
+The existing serialized encrypted backup wrapper passes its inherited
+maintenance descriptor to the existing backup core. After its backup lock,
+the core calls the fixed root-owned hook for an explicitly provisioned
+runtime. The hook proves both inherited lock inodes and flock holders,
+takes the existing publication lock once, blocks an active reservation,
+streams complete content/state/external checkpoint inventory (bytes, modes,
+numeric owners, xattrs; no symlinks, hardlinks or cross-filesystem traversal),
+independently validates terminal checkpoint history and staged rsync copy,
+then allows the core's existing tar/age/transport/retention pipeline to
+continue. It does not start a parallel backup system. Offline
+`verify-restored` independently checks an extracted disposable payload; it
+never applies a restore. Initial backup validation may be run against the
+separately provisioned config/checkpoint while ADMIN still lacks the required
+installed coverage attestation. No actual host backup or restore in this PR.
+
+## Acceptance and rollout boundary
+
+CI preserves #1653/#1655 historical fixture acceptance and adds actual
+candidate worker + production coordinator on a disposable root, protected
+ADMIN confirmation, multi-revision/no-change, independent checkpoint and
+offline restore validation; actual loopback desktop/mobile detail, print
+and ZIP, and isolated root CI with real flock/rsync/tar/age/decrypt/restore.
+Synthetic stand-ins never satisfy the production runtime's installed
+coverage attestation. Source QA cannot establish actual RPi5 installation.
+
+Before a single owner rollout gate, independently prove exact installed
+ARM image digest and Pillow, root-controlled Chromium capability and
+available resources, participant/scheduler coverage and direct exclusion,
+actual installed operator identity and same-inode lock, empty initial
+retained roots or reviewed existing checkpoint, and real serialized
+encrypted backup/restore capability. Only then install and enable the exact
+reviewed runtime under a separate owner authorization; no real activity
+replacement until its own exact confirmation. Source CI and merge alone
+are not LIVE authorization. No host configuration, secrets, permissions,
+services or production data were changed by this PR.

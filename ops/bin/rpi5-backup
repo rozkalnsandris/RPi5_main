@@ -171,6 +171,16 @@ if [[ -d /opt/homeassistant/config ]]; then
         "$PAYLOAD/opt/homeassistant/config/home-assistant_v2.db"
 fi
 
+# Same encrypted payload and retention/transport; no separate backup system.
+# An explicitly provisioned replacement runtime makes content coverage mandatory.
+if [[ -e /etc/coloring-pages-replacement/runtime-v2.json || -L /etc/coloring-pages-replacement/runtime-v2.json ]]; then
+    cp_hook=/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_backup_v2.py
+    [[ -f "$cp_hook" && ! -L "$cp_hook" && "$(stat -c '%u:%a' "$cp_hook")" == 0:644 ]] || {
+        log "KĻŪDA: Coloring Pages backup hook nav drošs"; exit 1;
+    }
+    python3 "$cp_hook" stage "$PAYLOAD"
+fi
+
 mkdir -p "$PAYLOAD/backup-metadata"
 {
     echo "created_at=$(date --iso-8601=seconds)"

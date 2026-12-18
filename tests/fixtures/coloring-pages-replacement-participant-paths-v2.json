@@ -1,0 +1,54 @@
+{
+  "admin": {
+    "/usr/local/bin/coloring-pages-admin-publish": "ops/bin/coloring-pages-admin-publish",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_coordinator_v2.py": "ops/lib/coloring_pages_replacement_coordinator_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_execution_v1.py": "ops/lib/coloring_pages_replacement_execution_v1.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_execution_v2.py": "ops/lib/coloring_pages_replacement_execution_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_history_candidate_v1.py": "ops/lib/coloring_pages_replacement_history_candidate_v1.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_lifecycle_v1.py": "ops/lib/coloring_pages_replacement_lifecycle_v1.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_lifecycle_v2.py": "ops/lib/coloring_pages_replacement_lifecycle_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_public_probe_v2.py": "ops/lib/coloring_pages_replacement_public_probe_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_publication_v1.py": "ops/lib/coloring_pages_replacement_publication_v1.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_reservation_v1.py": "ops/lib/coloring_pages_replacement_reservation_v1.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_retained_v2.py": "ops/lib/coloring_pages_replacement_retained_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_runtime_v2.py": "ops/lib/coloring_pages_replacement_runtime_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_sitemap_candidate_v1.py": "ops/lib/coloring_pages_sitemap_candidate_v1.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_sitemap_generator_candidate_v1.py": "ops/lib/coloring_pages_sitemap_generator_candidate_v1.py"
+  },
+  "backup-and-restore": {
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_backup_v2.py": "ops/lib/coloring_pages_replacement_backup_v2.py",
+    "/usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core": "ops/bin/rpi5-backup",
+    "/usr/local/sbin/rpi5-backup": "ops/bin/rpi5-backup-serialized"
+  },
+  "bulk-links": {
+    "/usr/local/lib/coloring-pages-replacement/ausmalwiese-category-topic-links-bulk-v1.py": "scripts/ausmalwiese-category-topic-links-bulk-v1.py"
+  },
+  "catalog-hide-alphabet-pinned": {
+    "/usr/local/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021": "ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021"
+  },
+  "catalog-hide-alphabet-stale-sitemap-pinned": {
+    "/usr/local/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021": "ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021"
+  },
+  "catalog-hide-pinned": {
+    "/usr/local/bin/ausmalwiese-catalog-hide": "ops/bin/ausmalwiese-catalog-hide"
+  },
+  "category-topic-projection": {
+    "/usr/local/lib/coloring-pages-replacement/ausmalwiese_category_topic_public_projection_v1.py": "scripts/ausmalwiese_category_topic_public_projection_v1.py"
+  },
+  "classification": {
+    "/usr/local/lib/coloring-pages-replacement/ausmalwiese_catalog_classification_apply_v1.py": "scripts/ausmalwiese_catalog_classification_apply_v1.py"
+  },
+  "direct-importer-and-other-writers": {},
+  "drive-ingest-pinned": {
+    "/usr/local/bin/coloring-pages-drive-ingest": "ops/bin/coloring-pages-drive-ingest"
+  },
+  "sitemap-publish-pinned": {
+    "/usr/local/bin/coloring-pages-sitemap-publish": "ops/bin/coloring-pages-sitemap-publish"
+  },
+  "sitemap-writer-gate-pinned": {
+    "/usr/local/bin/ausmalwiese-sitemap-writer-gate": "ops/bin/ausmalwiese-sitemap-writer-gate"
+  },
+  "taxonomy-expansion": {
+    "/usr/local/lib/coloring-pages-replacement/ausmalwiese_taxonomy_expansion_apply_v1.py": "scripts/ausmalwiese_taxonomy_expansion_apply_v1.py"
+  }
+}

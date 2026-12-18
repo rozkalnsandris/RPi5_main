@@ -106,16 +106,17 @@ def worker(root, binding, plan_digest, expected_prefix):
         eligible_ids=frozenset({binding['activity_id']}), expected_prefix_sha256=expected_prefix)
 
 
-def predict(entry, index, prepared):
+def predict(entry, index, prepared, *, identities=None):
     import copy
     updated = copy.deepcopy(entry)
-    values = actual_derivatives(prepared,index)
-    for role, raw in values.items():
+    values = ({role:writer.identity(raw) for role,raw in actual_derivatives(prepared,index).items()}
+              if identities is None else identities)
+    for role, identity in values.items():
         if role == 'master':
             continue
         stem = role if role == 'thumb' else f'{role}-{index}'
         ext = 'png' if role == 'print' else 'webp'
-        url = f'/media/{entry["id"]}/{stem}-{pub.sha(raw)}.{ext}'
+        url = '/media/{}/{}-{}.{}'.format(entry['id'],stem,identity['sha256'],ext)
         if role != 'thumb':
             updated['pages'][index-1][role] = url
         if index == 1:
@@ -124,6 +125,10 @@ def predict(entry, index, prepared):
 
 
 def execute(lock, token, activity, index, prepared, expected_prefix, evidence, capture):
+    return _execute(lock,token,activity,index,prepared,expected_prefix,evidence,capture)
+
+
+def _execute(lock, token, activity, index, prepared, expected_prefix, evidence, capture, *, production=None):
     """One request, independently verified; capture must observe actual consumers.
 
     Return new checkpoint only after recorded terminal release and independent
@@ -133,18 +138,36 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
     from coloring_pages_replacement_lifecycle_v2 import checked_snapshot, validate
     from coloring_pages_replacement_lifecycle_v1 import scan
     from coloring_pages_replacement_retained_v2 import history_identity, verify_tips, STAGING
-    root = layout(lock)
+    if production is None:
+        root = layout(lock)
+        get_lock = lambda: locked_store(lock,os.geteuid(),os.getegid())
+        inventory = participant_inventory(evidence)
+        admin_base, confirmation_schema, writer_source = ADMIN, 'fixture-admin-confirmation-v2', WRITER_SOURCE
+        executor = executor_identity()
+        derive = lambda raw,slot: {k:writer.identity(v) for k,v in actual_derivatives(raw,slot).items()}
+    else:
+        root = production.root
+        require(lock == production.lock_path and evidence is None and capture is None,
+                'production input boundary')
+        get_lock = production.locked
+        inventory = production.inventory()
+        admin_base, confirmation_schema, writer_source = production.admin_base,production.schema,production.writer_source
+        executor = production.executor_digest()
+        derive = production.derive
+        scan = production.scan
+        validate = production.validate
+        checked_snapshot = production.checked_snapshot
+        capture = production.capture
     require(writer.matches(writer.REQUEST,token) and writer.matches(writer.ID,activity)
             and writer.matches(writer.HASH,expected_prefix) and activity not in EXCLUDED
             and type(index) is int and 1 <= index <= 12 and type(prepared) is bytes
             and len(prepared) <= writer.MAX_FILE, 'request input shape')
-    inventory = participant_inventory(evidence)
-    stage, admin = f'staging/{token}', f'{ADMIN}/{token}'
+    stage, admin = f'staging/{token}', f'{admin_base}/{token}'
     def read(name):
         return pub.read_fixed(root, f'{stage}/{name}')
     def write(name,raw):
         pub.write_once(root / stage / name,raw)
-    with locked_store(lock,os.geteuid(),os.getegid()) as store:
+    with get_lock() as store:
         snapshot,(entries,archives,history) = checked_snapshot(root,store,expected_prefix)
         require(len([d for d in snapshot[1] if str(Path(d).parent) == RESERVATION]) < writer.MAX_HISTORY_JOBS,
                 'retained request bound')
@@ -165,13 +188,15 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
         require(all(reservation.missing(root/p) for p in (stage,admin,staged,inbox,LEDGER+'/requests/'+token)), 'request replay')
         binding={k:manifest[k] for k in ('request_id','activity_id','page_index','catalog_sha256')}
         binding.update(manifest_sha256=pub.sha(manifest_raw),prepared_sha256=pub.sha(prepared),prepared_bytes=len(prepared),
-                       executor_digest=executor_identity(),inventory_sha256=reservation.digest_record(inventory))
+                       executor_digest=executor,inventory_sha256=reservation.digest_record(inventory))
         record=dict({k:manifest[k] for k in ('request_id','activity_id','page_index','catalog_sha256')},
                     state='DISPATCHING',old_preview=entry['pages'][index-1]['preview'],manifest=manifest)
-        confirmation=pub.canonical(dict(schema='fixture-admin-confirmation-v2',binding=binding,record=record,slots=slots,
-                                   history_sha256=history_identity(history),prefix_sha256=expected_prefix,writer_source_sha256=WRITER_SOURCE))
-        derived={k:writer.identity(v) for k,v in actual_derivatives(prepared,index).items()}
-        new_entry=entry if derived==slots[index-1] else predict(entry,index,prepared)
+        if production is not None:
+            production.check_admin(token, record, prepared)
+        confirmation=pub.canonical(dict(schema=confirmation_schema,binding=binding,record=record,slots=slots,
+                                   history_sha256=history_identity(history),prefix_sha256=expected_prefix,writer_source_sha256=writer_source))
+        derived=derive(prepared,index)
+        new_entry=entry if derived==slots[index-1] else predict(entry,index,prepared,identities=derived)
         new_raw=old_raw if new_entry==entry else writer.encoded([new_entry if e['id']==activity else e for e in entries])
         generator=Path(sitemap.__file__).with_name('coloring_pages_sitemap_generator_candidate_v1.py')
         generator_raw=generator.read_bytes()
@@ -188,6 +213,8 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
                   sitemap_executor_sha256=pub.sha(Path(sitemap.__file__).read_bytes()))
         plan_raw=pub.canonical(plan)
         require(scan(root)==snapshot and len(plan_raw)<=pub.MAX_PLAN,'pre-dispatch drift or plan bound')
+        if production is not None:
+            production.check_dispatch(store, expected_prefix, record, prepared)
         store.reserve(binding,inventory)
         for path in (stage,admin):
             (root/path).mkdir(mode=0o700);fsync_dir((root/path).parent)
@@ -197,14 +224,19 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
                          'prior.xml':prior,'candidate.xml':xml,'generator.py':generator_raw,**{k+'.json':v for k,v in registries.items()}}.items():
             write(name,raw)
         store.advance(binding,'RESERVED','DISPATCH_INTENT',{'dispatch_sha256':pub.sha(plan_raw)})
-    args=pub.canonical([str(root),binding,pub.sha(plan_raw),expected_prefix]).decode()
-    process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),args])
-    require(process.wait(timeout=120)==0,'worker termination not proven')
-    with locked_store(lock,os.geteuid(),os.getegid()) as store:
+    if production is None:
+        args=pub.canonical([str(root),binding,pub.sha(plan_raw),expected_prefix]).decode()
+        process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),args])
+        require(process.wait(timeout=120)==0,'worker termination not proven')
+        pid, transport_result = process.pid, None
+    else:
+        pid, transport_result = production.dispatch(binding,pub.sha(plan_raw),expected_prefix)
+    with get_lock() as store:
         require(store.load()['phase']=='DISPATCH_INTENT' and store.load()['binding']==binding,'active dispatch drift')
         actual=pub.read_fixed(root,'public/catalog.json')
         require(actual==new_raw,'independent expected catalogue mismatch')
         result={'status':'NO_CHANGE'} if new_entry==entry else {'status':'COMMITTED_LOCAL_ONLY','catalog_sha256':pub.sha(actual)}
+        require(production is None or transport_result == result, 'worker transport receipt drift')
         result_raw=read('worker-result.json')
         require(result_raw==writer.encoded(result) and read('worker-start.json')==pub.canonical({'binding':binding,'plan_sha256':pub.sha(plan_raw),'prefix_sha256':expected_prefix}), 'worker receipt drift')
         current=writer.scan_history(root,root/LEDGER,root/LEDGER/'requests')
@@ -213,7 +245,7 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
         if new_entry!=entry:
             key=next(k for k in current if k not in history)
             require(current[key][0]['request_id']==token and current[key][1]==manifest and current[key][0]['identities']==derived,'committed identity drift')
-        termination=pub.canonical(dict(request_id=token,pid=process.pid,exitcode=0,plan_sha256=pub.sha(plan_raw),receipt_sha256=pub.sha(result_raw)))
+        termination=pub.canonical(dict(request_id=token,pid=pid,exitcode=0,plan_sha256=pub.sha(plan_raw),receipt_sha256=pub.sha(result_raw)))
         local=dict(outcome='NO_CHANGE' if new_entry==entry else 'COMMITTED',catalog_sha256=pub.sha(actual),writer_receipt_sha256=pub.sha(result_raw),termination_sha256=pub.sha(termination))
         old_paths,new_paths,checked_entry=pub.catalog_delta(old_raw,actual,binding,local)
         media={u:pub.read_fixed(root,'public'+u,writer.MAX_FILE) for u in old_paths|new_paths}
@@ -242,6 +274,8 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
         admin_path=root/admin/'request.json'; require(admin_path.read_bytes()==writer.encoded(record),'ADMIN drift')
         next_path=root/admin/'request.next';pub.write_once(next_path,writer.encoded(dict(record,state=terminal)))
         store.check();os.replace(next_path,admin_path);fsync_dir(admin_path.parent)
+        if production is not None:
+            production.finish_admin(store, token, record, prepared, terminal)
         # Independently validate the exact prospective RELEASED inventory before
         # removing the active barrier. No synthesized record is persisted here.
         active=f'{RESERVATION}/active'
@@ -261,6 +295,8 @@ def execute(lock, token, activity, index, prepared, expected_prefix, evidence, c
             'history_sha256':history_identity(current)}]))
         validate(root,projected_files,projected_dirs,checkpoint)
         require(scan(root)==(files,dirs),'terminal validation inventory drift')
+        if production is not None:
+            production.persist_checkpoint(store,expected_prefix,terminal_record,checkpoint)
         store.release(binding,terminal_record['evidence'])
         require(scan(root)==(projected_files,projected_dirs),'terminal release identity drift')
         store.ordinary_guard()

@@ -1439,18 +1439,44 @@ class ReplacementHTTP(Stop):
         self.status = status
 
 
+def replacement_is_production():
+    return CONTENT == Path("/srv/coloring-pages-content")
+
+
 def replacement_backend():
-    """No production adapter in this slice. Tests inject an isolated executor."""
-    return None
+    """Only explicit reviewed runtime configuration can admit real replacement."""
+    if not replacement_is_production():
+        return None  # regression fixtures inject their explicit isolated backend
+    config=Path('/etc/coloring-pages-replacement/runtime-v2.json')
+    if not os.path.lexists(config):
+        return None
+    # Fixed root-controlled installation path. No import from mutable checkout
+    # or request/environment-controlled provider. Missing capability fails closed.
+    library=Path('/usr/local/lib/coloring-pages-replacement')
+    try:
+        info=library.lstat()
+        if (library.resolve(strict=True)!=library or not stat.S_ISDIR(info.st_mode)
+                or info.st_uid!=0 or stat.S_IMODE(info.st_mode)&0o022):
+            return None
+        if str(library) not in sys.path:
+            sys.path.insert(0,str(library))
+        import coloring_pages_replacement_coordinator_v2 as coordinator
+        if Path(coordinator.__file__).resolve().parent!=library:
+            return None
+        return coordinator.ProductionBackend()
+    except (OSError,ValueError,RuntimeError,ImportError,KeyError,TypeError):
+        return None
 
 
 def replacement_available():
-    return replacement_backend() is not None and CONTENT.resolve() != Path('/srv/coloring-pages-content')
+    backend=replacement_backend()
+    return backend is not None and (not replacement_is_production()
+        or getattr(backend,'root',None)==CONTENT)
 
 
 def require_replacement_backend():
     backend = replacement_backend()
-    if backend is None or CONTENT.resolve() == Path('/srv/coloring-pages-content'):
+    if backend is None or (replacement_is_production() and getattr(backend,'root',None)!=CONTENT):
         raise ReplacementHTTP(503, 'Page replacement is not activated')
     return backend
 
@@ -1502,7 +1528,7 @@ def replacement_valid_identity(value):
             and type(value['size_bytes']) is int and 0 < value['size_bytes'] <= 32 * 1024 * 1024)
 
 
-def replacement_target(backend, ident, index, expected_sha):
+def replacement_target(backend, ident, index, expected_sha, lock_handle=None):
     entries, current = load_catalog()
     if current != expected_sha:
         raise ReplacementHTTP(412, 'Catalog changed; reopen the entry')
@@ -1521,7 +1547,15 @@ def replacement_target(backend, ident, index, expected_sha):
         stop('Activity thumbnail is invalid')
     # The reviewed future backend must prove full eligibility, committed history,
     # exact private master and registry identities. No client-supplied identity.
-    snap = backend.snapshot(entry, index)
+    if replacement_is_production():
+        if lock_handle is None:
+            stop("Replacement snapshot requires the held publication lock")
+        try:
+            snap = backend.snapshot_locked(entry,index,lock_handle.fileno())
+        except (OSError,ValueError,RuntimeError,KeyError,TypeError):
+            stop('Replacement snapshot or retained history blocked')
+    else:
+        snap = backend.snapshot(entry, index)
     if (type(snap) is not dict or set(snap) != {'old', 'categories_sha256', 'topics_sha256'}
             or any(type(snap[k]) is not str or not re.fullmatch(r'[0-9a-f]{64}', snap[k])
                    for k in ('categories_sha256', 'topics_sha256'))
@@ -1642,10 +1676,10 @@ def replacement_png(raw):
 
 def prepare_replacement(backend, ident, index, expected_sha, raw):
     replacement_png(raw)
-    with CREATE_LOCK, acquire_catalog_lock():
+    with CREATE_LOCK, acquire_catalog_lock() as lock_handle:
         if active_job() or replacement_active():
             raise ReplacementHTTP(409, 'Another publication or replacement is active')
-        snapshot, old_preview = replacement_target(backend, ident, index, expected_sha)
+        snapshot, old_preview = replacement_target(backend, ident, index, expected_sha, lock_handle)
         root = replacement_root(create=True)
         # Bounded retained fixture staging; no automatic deletion or pruning.
         with os.scandir(root) as entries:
@@ -1674,7 +1708,7 @@ def prepare_replacement(backend, ident, index, expected_sha, raw):
         prepared_raw = read_existing_regular_file(directory, 'prepared.png', MAX_MEMBER)
         replacement_png(prepared_raw)
         if (read_existing_regular_file(directory, 'upload.png', MAX_MEMBER) != raw
-                or replacement_target(backend, ident, index, expected_sha) != (snapshot, old_preview)):
+                or replacement_target(backend, ident, index, expected_sha, lock_handle) != (snapshot, old_preview)):
             raise ReplacementHTTP(412, 'Replacement target or upload changed')
         manifest = {'schema': 'replace-activity-page-v1', 'request_id': token,
                     'activity_id': ident, 'page_index': index, 'catalog_sha256': expected_sha,
@@ -1693,7 +1727,7 @@ def replacement_prepared_bytes(directory, record):
 
 def confirm_replacement(backend, token, expected_sha, approved):
     with CREATE_LOCK:
-        with acquire_catalog_lock():
+        with acquire_catalog_lock() as lock_handle:
             directory, record = replacement_record(token)
             if record['state'] != 'PREPARED' or active_job() or replacement_active() != record:
                 raise ReplacementHTTP(409, 'Replacement cannot be dispatched again')
@@ -1704,19 +1738,27 @@ def confirm_replacement(backend, token, expected_sha, approved):
                 stop('Exact page confirmation is required')
             if expected_sha != record['catalog_sha256']:
                 raise ReplacementHTTP(412, 'Catalog changed; reopen the entry')
-            snap, preview = replacement_target(backend, record['activity_id'], record['page_index'], expected_sha)
+            snap, preview = replacement_target(backend, record['activity_id'], record['page_index'], expected_sha, lock_handle)
             if preview != record['old_preview'] or any(manifest[k] != v for k, v in snap.items()):
                 raise ReplacementHTTP(412, 'Replacement identity changed')
             replacement_prepared_bytes(directory, record)
             record['state'] = 'DISPATCHING'
             replacement_save(directory, record)
-        # Only a synthetic executor is reachable. A real adapter must first
-        # implement the reviewed durable reservation/lock and verification protocol.
-        result = backend.execute(manifest, directory / 'prepared.png')
+        # The real coordinator seals the actual terminal ADMIN receipt and
+        # persists its outside checkpoint before releasing the barrier.
+        try:
+            result = backend.execute(manifest, directory / 'prepared.png')
+        except Exception:
+            stop('Replacement execution unresolved; no retry')
         if result not in ('VERIFIED', 'NO_CHANGE'):
             stop('Replacement result is unresolved; reconcile without retry')
         record['state'] = result
-        replacement_save(directory, record)
+        if replacement_is_production():
+            actual_directory,actual = replacement_record(token)
+            if actual_directory!=directory or actual!=record:
+                stop('Replacement terminal receipt unresolved; no retry')
+        else:
+            replacement_save(directory, record)
         return replacement_view(record)
 
 
@@ -1813,8 +1855,15 @@ def require_legacy_lifecycle(entry):
     except FileNotFoundError:
         pass
     else:
-        # Even an empty or malformed ledger needs reviewed runtime alignment.
-        stop('page revision ledger requires reviewed lifecycle integration')
+        # Unrelated unrevised IDs keep their original lifecycle path. The
+        # versioned target's retained private ledger is never moved or deleted.
+        info=ledger.lstat()
+        if (CONTENT!=Path('/srv/coloring-pages-content') or not replacement_available()
+                or not stat.S_ISDIR(info.st_mode) or ledger.resolve(strict=True)!=ledger
+                or (info.st_uid,info.st_gid)!=owner_ids()
+                or stat.S_IMODE(info.st_mode)!=0o700
+                or os.path.lexists(ledger/page_id)):
+            stop('page revision ledger requires reviewed lifecycle integration')
     if 'pages' in entry:
         pages = activity_pages(entry)
         if pages is None:

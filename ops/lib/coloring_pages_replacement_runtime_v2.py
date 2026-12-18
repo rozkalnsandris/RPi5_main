@@ -106,9 +106,10 @@ def runtime_config():
     safe_dir(CONFIG.parent, 0)
     raw = read_fixed(CONFIG, 0, None, 0o644, 16384)
     value = canonical_object(raw)
-    require(set(value) == {'schema','counterpart_head','writer_sha256','image','pillow'}
+    require(set(value) == {'schema','counterpart_head','writer_sha256','image','pillow','participant_contract_sha256','participant_evidence_sha256','browser_sha256'}
             and value['schema'] == SCHEMA and value['counterpart_head'] == COUNTERPART_HEAD
             and value['writer_sha256'] == WRITER_SOURCE
+            and all(writer.matches(writer.HASH,value[k]) for k in ('participant_contract_sha256','participant_evidence_sha256','browser_sha256'))
             and type(value['image']) is str
             and re.fullmatch(re.escape(IMAGE_REPO)+r'@sha256:[0-9a-f]{64}', value['image'])
             and type(value['pillow']) is str

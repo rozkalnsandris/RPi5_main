@@ -20,7 +20,8 @@ class RuntimeTest(unittest.TestCase):
     def config(self):
         return {'schema':runtime.SCHEMA,'counterpart_head':runtime.COUNTERPART_HEAD,
                 'writer_sha256':runtime.WRITER_SOURCE,
-                'image':runtime.IMAGE_REPO+'@sha256:'+'1'*64,'pillow':'13.0.0'}
+                'image':runtime.IMAGE_REPO+'@sha256:'+'1'*64,'pillow':'13.0.0',
+                'participant_contract_sha256':'a'*64,'participant_evidence_sha256':'b'*64,'browser_sha256':'c'*64}
 
     def binding(self):
         return {'request_id':'2'*32,'activity_id':'1234567','page_index':2,
@@ -32,6 +33,19 @@ class RuntimeTest(unittest.TestCase):
                          host_lock=lambda:{'device':1,'inode':2,'uid':1000,'gid':1000})
         p.start(); self.addCleanup(p.stop)
         return runtime.ImageWorker()
+
+    def test_installed_participant_source_contract(self):
+        root=Path(__file__).resolve().parents[1]
+        roles=runtime.writer.decode((root/'tests/fixtures/coloring-pages-replacement-participant-paths-v2.json').read_bytes())
+        raw=(root/'ops/contracts/coloring-pages-replacement-participants-v2.json').read_bytes()
+        contract=runtime.canonical_object(raw)
+        self.assertEqual(contract['schema'],'replacement-participants-v2')
+        self.assertEqual(set(roles),set(reservation.PARTICIPANTS))
+        self.assertEqual(set(contract['participants']),set(roles))
+        for name,paths in roles.items():
+            pinned=contract['participants'][name]
+            self.assertEqual(pinned['status'],reservation.PARTICIPANTS[name])
+            self.assertEqual(pinned['installed'],{dst:pub.sha((root/src).read_bytes()) for dst,src in paths.items()})
 
     def test_exact_counterpart_runtime_source(self):
         path=os.environ.get('REPLACEMENT_RUNTIME_COUNTERPART')
