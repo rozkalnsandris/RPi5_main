@@ -10,6 +10,9 @@ on:
       - "ops/lib/coloring_pages_replacement_retained_v1.py"
       - "tests/test-coloring-pages-replacement-execution-v1.py"
       - "tests/test-coloring-pages-replacement-integration-qa-1653.py"
+      - "ops/lib/coloring_pages_replacement_*_v2.py"
+      - "tests/test-coloring-pages-replacement-integration-1655.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_HISTORY_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
       - "ops/lib/coloring_pages_replacement_history_candidate_v1.py"
@@ -54,6 +57,9 @@ on:
       - "ops/lib/coloring_pages_replacement_retained_v1.py"
       - "tests/test-coloring-pages-replacement-execution-v1.py"
       - "tests/test-coloring-pages-replacement-integration-qa-1653.py"
+      - "ops/lib/coloring_pages_replacement_*_v2.py"
+      - "tests/test-coloring-pages-replacement-integration-1655.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_HISTORY_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
       - "ops/lib/coloring_pages_replacement_history_candidate_v1.py"
@@ -144,7 +150,7 @@ jobs:
 
   replacement-integration-qa:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -170,3 +176,17 @@ jobs:
           REPLACEMENT_QA_LOCK_IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12.16-slim-bookworm)"
           export REPLACEMENT_QA_LOCK_IMAGE
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" tests/test-coloring-pages-replacement-integration-qa-1653.py
+
+      - name: Checkout accepted composable-history counterpart
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: rozkalnsandris/coloring-pages
+          ref: 15e24a632d94d3dce3afe4c1d255dd7a2d26b1eb
+          path: counterpart-v2
+          persist-credentials: false
+      - name: Verify actual composable history and public consumers
+        env:
+          REPLACEMENT_V2_COUNTERPART: ${{ github.workspace }}/counterpart-v2
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/replacement-qa-venv/bin/python" tests/test-coloring-pages-replacement-integration-1655.py
