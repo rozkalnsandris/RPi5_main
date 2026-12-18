@@ -6,6 +6,7 @@ on:
       - "ops/lib/coloring_pages_replacement_reservation_v1.py"
       - "ops/lib/coloring_pages_replacement_publication_v1.py"
       - "ops/lib/coloring_pages_replacement_execution_v1.py"
+      - "tests/fixtures/coloring-pages-replacement/**"
       - "ops/lib/coloring_pages_replacement_retained_v1.py"
       - "tests/test-coloring-pages-replacement-execution-v1.py"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
@@ -47,6 +48,7 @@ on:
       - "ops/lib/coloring_pages_replacement_reservation_v1.py"
       - "ops/lib/coloring_pages_replacement_publication_v1.py"
       - "ops/lib/coloring_pages_replacement_execution_v1.py"
+      - "tests/fixtures/coloring-pages-replacement/**"
       - "ops/lib/coloring_pages_replacement_retained_v1.py"
       - "tests/test-coloring-pages-replacement-execution-v1.py"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
@@ -86,17 +88,21 @@ permissions:
 jobs:
   source-contract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Prepare isolated pinned image test dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/actual-replacement-venv"
+          "$RUNNER_TEMP/actual-replacement-venv/bin/python" -m pip install --disable-pip-version-check -r tests/fixtures/coloring-pages-replacement/requirements-build.txt
       - name: Validate source
         run: |
           python3 tests/test-coloring-pages-replacement-reservation-v1.py
           python3 tests/test-coloring-pages-replacement-publication-v1.py
           python3 tests/test-coloring-pages-replacement-lifecycle-v1.py
-          python3 tests/test-coloring-pages-replacement-execution-v1.py
+          "$RUNNER_TEMP/actual-replacement-venv/bin/python" tests/test-coloring-pages-replacement-execution-v1.py
           python3 tests/test-coloring-pages-admin-publish-v1.py
           python3 tests/test-coloring-pages-admin-categories-1291.py
           python3 tests/test-ausmalwiese-goatcounter-report-v1.py

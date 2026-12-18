@@ -1,0 +1,29 @@
+{
+  "schema": "rozkalns.coloring-pages.categories.v1",
+  "categories": [
+    {
+      "id": "tiere",
+      "label": "Tiere"
+    },
+    {
+      "id": "fahrzeuge",
+      "label": "Fahrzeuge"
+    },
+    {
+      "id": "alphabet",
+      "label": "Alphabet"
+    },
+    {
+      "id": "lernen",
+      "label": "Lernen"
+    },
+    {
+      "id": "figuren",
+      "label": "Figuren & Helden"
+    },
+    {
+      "id": "jahreszeiten",
+      "label": "Jahreszeiten & Feste"
+    }
+  ]
+}
