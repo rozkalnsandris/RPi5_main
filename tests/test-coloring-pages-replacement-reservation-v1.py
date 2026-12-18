@@ -204,23 +204,38 @@ class SourceWiringTests(unittest.TestCase):
         'scripts/ausmalwiese-category-topic-links-bulk-v1.py': 'apply',
     }
     PINNED = {
-        'ops/bin/coloring-pages-drive-ingest': '8efae4cb66ddb4569686a7b0d4126ac4c01f42b6',
-        'ops/bin/coloring-pages-sitemap-publish': '94055489d4d9bec2621ede1c340f7598b1f4ae01',
-        'ops/bin/ausmalwiese-sitemap-writer-gate': 'f189665fa7fbbe18f0b2ef748a7d6f588956fe91',
-        'ops/bin/ausmalwiese-catalog-hide': 'a07d95fe78f34b5fc90eaf2eb202eb3a4815259c',
-        'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '8f7dcc8c4ca9aac584d3775f4c33434c517c34e6',
-        'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': '568a9a0bd244c0adf44f3957bb76eb68a3e61007',
+        'ops/bin/coloring-pages-drive-ingest': '34c114175bf87b4510f75361ad8469417a9d1ba2',
+        'ops/bin/coloring-pages-sitemap-publish': 'd71dd56fa2c816979b5303247d8ec5b45a3877c1',
+        'ops/bin/ausmalwiese-sitemap-writer-gate': 'e0f91b75db2405e3d818c80e4e7e7e75079e5a1e',
+        'ops/bin/ausmalwiese-catalog-hide': '1a60ac396e344b6248cbc2c62b3aae97900f8803',
+        'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': 'd6df29d0c621c9971fc580812e487664e87622d5',
+        'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': 'e3a87a992c9b0c5ce32a0918171318a408b055c6',
     }
 
     def functions(self, path):
         return {node.name: node for node in ast.parse((ROOT / path).read_text()).body
                 if isinstance(node, ast.FunctionDef)}
 
-    def test_pinned_legacy_sources_are_unchanged(self):
+    def test_pinned_legacy_sources_include_reviewed_guards(self):
         for path, digest in self.PINNED.items():
             raw = (ROOT / path).read_bytes()
             self.assertEqual(hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw,
                                           usedforsecurity=False).hexdigest(), digest, path)
+
+    def test_new_legacy_guards_before_mutation(self):
+        canonical = ast.dump(ast.parse(inspect.getsource(guard_ordinary_writer)).body[0])
+        entrypoints=['acquire_lock','locked','validate_lock','guard','guard','guard']
+        for (path,_),entrypoint in zip(self.PINNED.items(),entrypoints):
+            functions=self.functions(path)
+            self.assertEqual(ast.dump(functions['guard_ordinary_writer']),canonical,path)
+            nodes=list(ast.walk(functions[entrypoint]))
+            flocks=[n.lineno for n in nodes if isinstance(n,ast.Call) and
+                    isinstance(n.func,ast.Attribute) and n.func.attr=='flock']
+            guards=[n.lineno for n in nodes if isinstance(n,ast.Call) and
+                    isinstance(n.func,ast.Name) and n.func.id=='guard_ordinary_writer']
+            self.assertEqual(len(flocks),1,path)
+            self.assertEqual(len(guards),1,path)
+            self.assertLess(flocks[0],guards[0],path)
 
     def test_all_guarded_sources_use_identical_guard_under_flock(self):
         canonical = ast.dump(ast.parse(inspect.getsource(guard_ordinary_writer)).body[0])

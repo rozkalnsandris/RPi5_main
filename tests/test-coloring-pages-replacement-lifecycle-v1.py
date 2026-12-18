@@ -320,16 +320,16 @@ class AdminGuards(unittest.TestCase):
         self.assertLess(delete.index('multi-page permanent deletion requires reviewed indexed inbox support'),
                         delete.index('write_json_child('))
 
-    def test_legacy_backup_and_publication_pins_unchanged(self):
+    def test_reviewed_backup_and_publication_source_pins(self):
         pins = {
-            'ops/bin/rpi5-backup': '059ac81b6af5aebb56ebd92a03407a5c28847954',
-            'ops/bin/rpi5-backup-serialized': 'e6884b488b7aed584d816ab91ddc362d8bcdad2b',
-            'ops/bin/coloring-pages-drive-ingest': '8efae4cb66ddb4569686a7b0d4126ac4c01f42b6',
-            'ops/bin/coloring-pages-sitemap-publish': '94055489d4d9bec2621ede1c340f7598b1f4ae01',
-            'ops/bin/ausmalwiese-sitemap-writer-gate': 'f189665fa7fbbe18f0b2ef748a7d6f588956fe91',
-            'ops/bin/ausmalwiese-catalog-hide': 'a07d95fe78f34b5fc90eaf2eb202eb3a4815259c',
-            'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '8f7dcc8c4ca9aac584d3775f4c33434c517c34e6',
-            'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': '568a9a0bd244c0adf44f3957bb76eb68a3e61007',
+            'ops/bin/rpi5-backup': 'd58ed1d6c3b14f74ddfb0971836477081fd89b3b',
+            'ops/bin/rpi5-backup-serialized': '0a52c6c4c21eb2302ca44757e5a062f50932a5bf',
+            'ops/bin/coloring-pages-drive-ingest': '34c114175bf87b4510f75361ad8469417a9d1ba2',
+            'ops/bin/coloring-pages-sitemap-publish': 'd71dd56fa2c816979b5303247d8ec5b45a3877c1',
+            'ops/bin/ausmalwiese-sitemap-writer-gate': 'e0f91b75db2405e3d818c80e4e7e7e75079e5a1e',
+            'ops/bin/ausmalwiese-catalog-hide': '1a60ac396e344b6248cbc2c62b3aae97900f8803',
+            'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': 'd6df29d0c621c9971fc580812e487664e87622d5',
+            'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': 'e3a87a992c9b0c5ce32a0918171318a408b055c6',
         }
         for path, blob in pins.items():
             with self.subTest(path=path):

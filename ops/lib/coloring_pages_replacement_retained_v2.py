@@ -69,7 +69,7 @@ def archive_paths(files, ident):
     return paths
 
 
-def verify_request(root, files, dirs, history, accepted, checkpoint, chain, token):
+def verify_request(root, files, dirs, history, accepted, checkpoint, chain, token, *, production=None):
     records = [reservation.decode(private(files, f'{chain}/{i}.json')) for i in range(len(reservation.PHASES))]
     binding = records[0]['binding']
     reservation.validate_binding(binding)
@@ -81,11 +81,14 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
     attestations = {name: {'scope': 'SYNTHETIC_ONLY', 'status': status, 'sources': execution.SOURCE_PINS[name],
                            'reachable': status == 'GUARDED', 'writer_contract_sha256': execution.WRITER_SOURCE}
                     for name, status in reservation.PARTICIPANTS.items()}
-    require(inventory == execution.participant_inventory(attestations), 'retained participant evidence drift')
+    expected_inventory = (execution.participant_inventory(attestations) if production is None
+                          else production.inventory())
+    require(inventory == expected_inventory, 'retained participant evidence drift')
     reservation.validate_inventory(inventory, binding['inventory_sha256'])
-    directory = f'{execution.ADMIN}/{token}'
+    admin_base = execution.ADMIN if production is None else production.admin_base
+    directory = f'{admin_base}/{token}'
     stage_dir = f'staging/{token}'
-    require(all(dirs.get(p) == 0o700 for p in ('staging', stage_dir, execution.ADMIN, directory)), 'private staging directory mode')
+    require(all(dirs.get(p) == 0o700 for p in ('staging', stage_dir, admin_base, directory)), 'private staging directory mode')
     paths = {f'{stage_dir}/{name}' for name in STAGING} | {f'{directory}/request.json', f'{directory}/prepared.png'}
     limits={'manifest.json':writer.MAX_MANIFEST,'old-catalog.json':writer.MAX_CATALOG,
             'result-catalog.json':writer.MAX_CATALOG,
@@ -111,7 +114,7 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
             and writer.identity(prepared) == manifest['prepared'], 'retained prepared bytes drift')
     expected_binding = {k: manifest[k] for k in ('request_id', 'activity_id', 'page_index', 'catalog_sha256')}
     expected_binding.update(manifest_sha256=pub.sha(manifest_raw), prepared_sha256=pub.sha(prepared),
-                            prepared_bytes=len(prepared), executor_digest=execution.executor_identity(),
+                            prepared_bytes=len(prepared), executor_digest=(execution.executor_identity() if production is None else production.executor_digest()),
                             inventory_sha256=reservation.digest_record(inventory))
     require(binding == expected_binding, 'retained manifest binding drift')
     for name in ('categories', 'topics'):
@@ -127,13 +130,15 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
     require({k: old_slots[index-1][k] for k in manifest['old']} == manifest['old'], 'old approved slot drift')
     request = {k: manifest[k] for k in ('request_id', 'activity_id', 'page_index', 'catalog_sha256')}
     request.update(state='DISPATCHING', old_preview=old['pages'][index-1]['preview'], manifest=manifest)
-    confirmation = {'schema': 'fixture-admin-confirmation-v2', 'binding': binding, 'record': request,
+    confirmation = {'schema': ('fixture-admin-confirmation-v2' if production is None else production.schema), 'binding': binding, 'record': request,
                     'slots': old_slots, 'history_sha256': history_identity(accepted),
-                    'writer_source_sha256': execution.WRITER_SOURCE, 'prefix_sha256': checkpoint}
+                    'writer_source_sha256': (execution.WRITER_SOURCE if production is None else production.writer_source), 'prefix_sha256': checkpoint}
     require(stage('confirmation.json') == pub.canonical(confirmation), 'retained confirmation drift')
     terminal = 'NO_CHANGE' if local['outcome'] == 'NO_CHANGE' else 'VERIFIED'
     require(writer.decode(private(files, f'{directory}/request.json')) == dict(request, state=terminal),
             'ADMIN result missing or unresolved')
+    if production is not None:
+        production.check_admin(token, dict(request,state=terminal), prepared)
     media = {}
     budget = pub.MAX_MEDIA_TOTAL
     for url, version in (old_paths | new_paths).items():
@@ -158,7 +163,8 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
     require(stage('worker-start.json') == pub.canonical({'binding': binding, 'plan_sha256': pub.sha(plan_raw), 'prefix_sha256': checkpoint}), 'retained start evidence drift')
     # Independently rederive exact PNG/WebP bytes with the pinned actual writer.
     # No staged executable or synthetic derivative substitution is accepted.
-    identities = {role: writer.identity(content) for role, content in execution.actual_derivatives(prepared, index).items()}
+    identities = ({role: writer.identity(content) for role, content in execution.actual_derivatives(prepared, index).items()}
+                  if production is None else production.derive(prepared,index))
     result = {'status': 'NO_CHANGE'}
     if terminal == 'NO_CHANGE':
         require(not any(r[0]['request_id'] == token for r in history.values()) and identities == old_slots[index-1], 'no-change history or derivative drift')
@@ -201,8 +207,9 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
     }]))
 
 
-def verify_retained(root, files, dirs, all_entries, history, expected_prefix):
-    require(dirs.get('staging') == dirs.get(execution.ADMIN) == 0o700, 'v2 root mode')
+def verify_retained(root, files, dirs, all_entries, history, expected_prefix, *, production=None):
+    admin_base = execution.ADMIN if production is None else production.admin_base
+    require(dirs.get('staging') == dirs.get(admin_base) == 0o700, 'v2 root mode')
     retained = [p for p in dirs if str(Path(p).parent) == execution.RESERVATION]
     require(len(retained) <= writer.MAX_HISTORY_JOBS, 'retained request bound')
     pending = {}
@@ -218,7 +225,7 @@ def verify_retained(root, files, dirs, all_entries, history, expected_prefix):
     while pending:
         require(checkpoint in pending, 'missing or cyclic predecessor')
         chain, token = pending.pop(checkpoint)
-        verified, checkpoint = verify_request(root, files, dirs, history, accepted, checkpoint, chain, token)
+        verified, checkpoint = verify_request(root, files, dirs, history, accepted, checkpoint, chain, token, production=production)
         require(not paths & verified, 'overlapping request evidence')
         paths |= verified
     require(accepted == history and checkpoint == expected_prefix, 'orphan history or stale trusted checkpoint')

@@ -111,10 +111,11 @@ started_at="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 start_epoch="$(date -u '+%s')"
 
 # Do not exec: keeping this wrapper process alive guarantees its open flock file
-# descriptor remains held for the full lifetime of the unchanged backup core.
-# The core then acquires its own duplicate-backup lock while shared is held.
+# descriptor remains held for the full lifetime of the backup core.
+# The core acquires its duplicate-backup lock; the Coloring Pages hook proves
+# both inherited lock identities before taking the publication lock.
 set +e
-"$BACKUP_CORE" "$@"
+RPI5_MAINTENANCE_LOCK_FD="$shared_fd" "$BACKUP_CORE" "$@"
 backup_rc=$?
 set -e
 

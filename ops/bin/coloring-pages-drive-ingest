@@ -853,11 +853,58 @@ def preflight_host(owner_uid: int, owner_gid: int) -> None:
         fail("ingest state and inbox must share one filesystem")
 
 
+def guard_ordinary_writer(path, fd, uid, gid):
+    """Embedded in standalone writers; call on their held publication lock."""
+    path = Path(path).absolute()
+    parent = path.parent
+    before = parent.lstat()
+    if (parent.resolve(strict=True) != parent or not stat.S_ISDIR(before.st_mode)
+            or (before.st_uid, before.st_gid) != (uid, gid)
+            or stat.S_IMODE(before.st_mode) & 0o022):
+        raise RuntimeError('unsafe publication lock directory')
+    held = os.fstat(fd)
+
+    def verify_lock():
+        current = path.lstat()
+        ancestor = parent.lstat()
+        if (parent.resolve(strict=True) != parent
+                or (ancestor.st_dev, ancestor.st_ino, ancestor.st_mode, ancestor.st_uid, ancestor.st_gid)
+                != (before.st_dev, before.st_ino, before.st_mode, before.st_uid, before.st_gid)
+                or (current.st_dev, current.st_ino) != (held.st_dev, held.st_ino)
+                or not stat.S_ISREG(current.st_mode) or current.st_nlink != 1
+                or stat.S_IMODE(current.st_mode) != 0o600
+                or (current.st_uid, current.st_gid) != (uid, gid)):
+            raise RuntimeError('unsafe publication lock identity')
+
+    verify_lock()
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    root = parent / '.page-replacement-reservations'
+    try:
+        info = root.lstat()
+    except FileNotFoundError:
+        info = None
+    if info is not None:
+        if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
+                or (info.st_uid, info.st_gid) != (uid, gid)):
+            raise RuntimeError('unsafe replacement reservation storage')
+        try:
+            (root / 'active').lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise RuntimeError('replacement reservation active')
+        again = root.lstat()
+        if (again.st_dev, again.st_ino, again.st_mode, again.st_uid, again.st_gid) != (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid):
+            raise RuntimeError('replacement reservation storage changed')
+    verify_lock()
+
+
 def acquire_lock():
     handle = LOCK_PATH.open("r+b", buffering=0)
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
+        guard_ordinary_writer(LOCK_PATH,handle.fileno(),*operator_ids())
+    except (OSError,RuntimeError):
         handle.close()
         fail("another Drive ingestion is active")
     return handle
@@ -871,7 +918,8 @@ SITEMAP_ENABLE_MARKER = Path("/usr/local/share/coloring-pages/post-publish-v1.en
 SITEMAP_GATE_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 SITEMAP_PUBLISHER = Path("/usr/local/bin/coloring-pages-sitemap-publish")
 SITEMAP_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
-SITEMAP_OPERATOR_BLOB = "94055489d4d9bec2621ede1c340f7598b1f4ae01"
+# Candidate pin: paired reservation-guarded publisher; legacy install remains separately gated.
+SITEMAP_OPERATOR_BLOB = "d71dd56fa2c816979b5303247d8ec5b45a3877c1"
 SITEMAP_GENERATOR_BLOB = "8865756682465d8dd2f0831e0b8479be310facb7"
 SITEMAP_ROOT_DIRS = (
     Path("/usr/local"),

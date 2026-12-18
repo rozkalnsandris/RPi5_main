@@ -10,11 +10,17 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = ROOT / "ops/bin/rpi5-backup"
+# V13/V14/V15 renderers deliberately accept only the reviewed historical V12
+# predecessor. The current guarded core is independently pinned and must not
+# become a silently accepted predecessor for those offline installers.
+HISTORICAL_BASE_BLOB = "059ac81b6af5aebb56ebd92a03407a5c28847954"
+BASE = subprocess.check_output(
+    ["git", "cat-file", "blob", HISTORICAL_BASE_BLOB], cwd=ROOT)
+CURRENT_BASE = (ROOT / "ops/bin/rpi5-backup").read_bytes()
 GENERATOR = runpy.run_path(str(ROOT / "scripts/render-jobscanner-backup.py"))
 TEMPLATE = (ROOT / "ops/backup/jobscanner-snapshot.sh.in").read_text(encoding="utf-8")
 PRIVATE_FIXTURE = "/srv/fixture/jobscanner/data/jobs.db"
-SOURCE = GENERATOR["render"](BASE.read_bytes(), TEMPLATE, PRIVATE_FIXTURE).decode("utf-8")
+SOURCE = GENERATOR["render"](BASE, TEMPLATE, PRIVATE_FIXTURE).decode("utf-8")
 CODE = SOURCE.split("<<'JOBSCANNER_PY' > \"$dst\"\n", 1)[1].split("\nJOBSCANNER_PY\n", 1)[0]
 NAMESPACE = {"__name__": "snapshot_test"}
 exec(compile(CODE, "embedded_snapshot", "exec"), NAMESPACE)
@@ -113,9 +119,11 @@ class SnapshotTests(unittest.TestCase):
     def test_materializer_rejects_wrong_base_and_unsafe_binding(self):
         with self.assertRaises(ValueError):
             GENERATOR["render"](b"wrong", TEMPLATE, PRIVATE_FIXTURE)
+        with self.assertRaisesRegex(ValueError, "unexpected predecessor"):
+            GENERATOR["render"](CURRENT_BASE, TEMPLATE, PRIVATE_FIXTURE)
         for path in ("relative/data/jobs.db", "/srv/../data/jobs.db", "/srv/fixture/data/other.db", "/srv/a b/data/jobs.db"):
             with self.subTest(path=path), self.assertRaises(ValueError):
-                GENERATOR["render"](BASE.read_bytes(), TEMPLATE, path)
+                GENERATOR["render"](BASE, TEMPLATE, path)
 
     def test_exact_successor_delta(self):
         subprocess.run(["bash", "-n"], input=SOURCE, text=True, check=True)
@@ -127,7 +135,7 @@ class SnapshotTests(unittest.TestCase):
         member = GENERATOR["MEMBER"]
         self.assertEqual(original.count(member), 1)
         original = original.replace(member, "", 1)
-        self.assertEqual(original, BASE.read_text(encoding="utf-8"))
+        self.assertEqual(original, BASE.decode("utf-8"))
         self.assertIn("readonly JOBSCANNER_DB=" + PRIVATE_FIXTURE, SOURCE)
         self.assertIn("os.setuid(1000)", CODE)
         self.assertIn("source.backup(target", CODE)

@@ -11,7 +11,10 @@ from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = (ROOT / "ops/bin/rpi5-backup").read_bytes()
+# Reuse the exact historical V12 bytes from the V13 regression, not HEAD.
+PREDECESSOR = runpy.run_path(str(ROOT / "tests/test-jobscanner-nightly-backup.py"))
+BASE = PREDECESSOR["BASE"]
+CURRENT_BASE = PREDECESSOR["CURRENT_BASE"]
 JOB = (ROOT / "ops/backup/jobscanner-snapshot.sh.in").read_text()
 KIDS = (ROOT / "ops/backup/kids-snapshot.sh.in").read_text()
 JPATH = "/srv/fixture/jobscanner/data/jobs.db"
@@ -149,6 +152,8 @@ class KidsBackupTests(unittest.TestCase):
         self.assertEqual(restored.replace(GEN["MEMBER"], "", 1).encode(), V13)
         self.assertLess(SOURCE.index("\nkids_snapshot\n"), SOURCE.index("tar --numeric-owner"))
         self.assertIn("os.setgroups([])", CODE)
+        with self.assertRaisesRegex(ValueError, "unexpected predecessor"):
+            GEN["render"](CURRENT_BASE, JOB, KIDS, JPATH, KPATH, 1234, 1235, DIGEST)
         for path, uid, gid, digest in (
             (KPATH, 0, 1235, DIGEST), (KPATH, 1234, 0, DIGEST),
             ("/srv/../channel-review.sqlite3", 1234, 1235, DIGEST),

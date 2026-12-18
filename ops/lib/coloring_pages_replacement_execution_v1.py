@@ -38,18 +38,18 @@ EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 1066839 1182412 2326012 3912267 3147286 7078476 7884237
 2612596 0821068 0254850 6573390 8919636 0930109 1785175 5710253""".split())
 SOURCE_PINS = {
-    'admin': {'ops/bin/coloring-pages-admin-publish': '4d58cbb0754ed34289a0083d7302019dd6972d9aeae5cfb9e1107cbaf705c0ab'},
+    'admin': {'ops/bin/coloring-pages-admin-publish': '65e02fa26c23049c11e43b8235f94d0c3e840d3be7f74a80ec173cf88afdc449'},
     'classification': {'scripts/ausmalwiese_catalog_classification_apply_v1.py': 'ec89f71ef83126daa59eb3bb2d0d7d8165acd76cac7cbbaf6931e25bf7b9f122'},
     'category-topic-projection': {'scripts/ausmalwiese_category_topic_public_projection_v1.py': '9ba5589a356a1b1910643fa7abbdf670e6dfe1d66e3c21834baaa22b211845c2'},
     'taxonomy-expansion': {'scripts/ausmalwiese_taxonomy_expansion_apply_v1.py': '59da303548bf162776cabe82273aa086f10fe3c8b8a12317990239dd2c277e62'},
     'bulk-links': {'scripts/ausmalwiese-category-topic-links-bulk-v1.py': '1792d307ac0d207e87f556e9f79a01cbadabd62a6cb4abc9edd474dcf4410363'},
-    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '4f82c0fdc2b3dd91838e3e27fc36376cde214fa07a0d14341180d4920ee1d4bc'},
-    'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': 'b018f3fa22823c16286d103e0e917072366acde2db02cd1064a092cdb94edda5'},
-    'sitemap-writer-gate-pinned': {'ops/bin/ausmalwiese-sitemap-writer-gate': '08bacc438f2899fca7e2cb390496e6a70720d9a38889bf4f3cd5c5ce864d65f5'},
-    'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': 'c0f07af093369776326bfdbea5fc1d8721750e9d2d47d08b0184b9461cbaff28'},
-    'catalog-hide-alphabet-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '52f6d22837c8affc9346dc92fc973b7607b0b57e3828682ac39c34390f39041e'},
-    'catalog-hide-alphabet-stale-sitemap-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': 'd5f60978c5690a2461c7aee61ac2506dcad3eae9aea525eac09f7096ffd9d081'},
-    'backup-and-restore': {'ops/bin/rpi5-backup': '5ca85ae53bdf4fa3b99e21e1a30ddaa077d9e1791505b1e8389ee8587d011735', 'ops/bin/rpi5-backup-serialized': 'b9ead597ee420a90467205bb169808543dc01626c3b37b8bf03d4125b41ca5ca'},
+    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '6f78d062952ccc7591299010b16c37e711321e8d0299670e6269e30446f39817'},
+    'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': '7b31145947614dac32a69e4ead36c1cc5fc73da5532335900df93058e74087ad'},
+    'sitemap-writer-gate-pinned': {'ops/bin/ausmalwiese-sitemap-writer-gate': '8c75c8eec91478f07055fb69f394120e85dee24bb164c1afd9cd8980b8613a5b'},
+    'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': '3964bfb81c87e7637ee7091f12036ec9828e2bb755439af91530d3749c631218'},
+    'catalog-hide-alphabet-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '6cea35a4cdd7f14b41917a0b833e61efe0db3f030b1b54ddd2c799547475713a'},
+    'catalog-hide-alphabet-stale-sitemap-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': '842c3fa561b07036f6597d00ec3aeb156cc671a75aa6fc841ea20bef5dc88336'},
+    'backup-and-restore': {'ops/bin/rpi5-backup': 'cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91', 'ops/bin/rpi5-backup-serialized': 'c66787dc36a7002ce93a9515f4c0a454af7828d4ee20d32b9cfaca36d3260340'},
     'direct-importer-and-other-writers': {},
 }
 

@@ -12,13 +12,13 @@ paths=(
   ops/logrotate.d/rpi5-backup
 )
 expected_blobs=(
-  059ac81b6af5aebb56ebd92a03407a5c28847954
+  d58ed1d6c3b14f74ddfb0971836477081fd89b3b
   7981cdd33c1be2b548fde61d0d47a6fd5ece58b8
   8dde57f1a8bcc8561a9fb27df318a7d9d8367f70
   7d1490e4c6f525f80e14490e7946da95ea0bbd1f
 )
 expected_sha256=(
-  5ca85ae53bdf4fa3b99e21e1a30ddaa077d9e1791505b1e8389ee8587d011735
+  cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91
   65e4d465fc13c05c4a19842a4c6a5f4c3410bd5ac0ede1bffe79c54d359b2a8c
   d9ef8658cb78ea85a3c7bb8e3853b03eab4c896399e58c35ef5b960df2a51697
   08e0b02be895592ffd1fd56ed6c5849cdc0e7b117c161e9382165ebcf05765e2
@@ -50,7 +50,9 @@ for index in "${!paths[@]}"; do
 done
 
 python3 - <<'PY'
+import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 manifest_path = Path("ops/backup/source-provenance.json")
@@ -70,6 +72,13 @@ actual = [
     for item in data["files"]
 ]
 assert actual == expected
+# Preserve the original upstream import record instead of relabelling the
+# guarded core as the upstream V10 bytes.
+historical = subprocess.check_output(["git", "cat-file", "blob", expected[0][3]])
+assert hashlib.sha1(b"blob " + str(len(historical)).encode() + b"\0" + historical).hexdigest() == expected[0][3]
+assert hashlib.sha256(historical).hexdigest() == expected[0][4]
+assert historical != Path("ops/bin/rpi5-backup").read_bytes()
+
 assert len({item[0] for item in actual}) == len(actual)
 assert len({item[1] for item in actual}) == len(actual)
 print("V10 provenance manifest: PASS")

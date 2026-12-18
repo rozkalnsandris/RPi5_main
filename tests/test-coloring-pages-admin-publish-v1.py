@@ -160,6 +160,7 @@ class Tests(unittest.TestCase):
             if args[0] == 'prepare':
                 self.assertEqual(Path(args[1]).read_bytes(), raw)
                 Path(args[2]).write_bytes(master)
+                Path(args[2]).chmod(0o644)
                 return ''
             self.assertEqual(Path(args[1]).read_bytes(), master)
             return 'VALIDATE_PRINT=PASS'
@@ -184,6 +185,7 @@ class Tests(unittest.TestCase):
                 record = admin.prepare_replacement(backend, ident, index, sha, raw)
                 token = record['request_id']; self.assertEqual(record['state'], 'PREPARED')
                 directory, stored = admin.replacement_record(token)
+                self.assertEqual(stat.S_IMODE((directory / 'prepared.png').stat().st_mode), 0o600)
                 self.assertEqual(admin.replacement_prepared_bytes(directory, stored), master)
                 self.assertEqual(admin.replacement_active()['request_id'], token)
                 with self.assertRaises(admin.ReplacementHTTP) as busy: admin.prepare_replacement(backend, ident, index, sha, raw)
@@ -216,6 +218,34 @@ class Tests(unittest.TestCase):
             with self.assertRaises(admin.ReplacementHTTP) as drift: admin.confirm_replacement(backend, token, sha, approve)
             self.assertEqual(drift.exception.status, 412)
             self.assertEqual(len(dispatched), 2)
+
+    def test_replacement_prepared_inode_is_private_and_not_reused(self):
+        root = Path(self.tmp.name) / 'prepared'
+        root.mkdir(mode=0o700)
+        page = root / 'prepared.png'
+        sentinel = root / 'sentinel'
+        with patch.object(admin, 'owner_ids', return_value=(os.geteuid(), os.getegid())):
+            page.write_bytes(b'prepared')
+            page.chmod(0o644)
+            with self.assertRaises(admin.Stop):
+                admin.private_prepared_png(root)
+            self.assertEqual(admin.private_prepared_png(root, normalize=True), b'prepared')
+            self.assertEqual(stat.S_IMODE(page.stat().st_mode), 0o600)
+            self.assertEqual(admin.private_prepared_png(root), b'prepared')
+            page.chmod(0o664)
+            with self.assertRaises(admin.Stop):
+                admin.private_prepared_png(root, normalize=True)
+            self.assertEqual(stat.S_IMODE(page.stat().st_mode), 0o664)
+            page.unlink()
+            sentinel.write_bytes(b'sentinel')
+            sentinel.chmod(0o644)
+            for link in (lambda: os.link(sentinel, page), lambda: page.symlink_to(sentinel)):
+                link()
+                with self.assertRaises(admin.Stop):
+                    admin.private_prepared_png(root, normalize=True)
+                self.assertEqual(stat.S_IMODE(sentinel.stat().st_mode), 0o644)
+                self.assertEqual(sentinel.read_bytes(), b'sentinel')
+                page.unlink()
 
     def test_replacement_http_guards(self):
         def handler(method, headers):
