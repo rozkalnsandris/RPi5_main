@@ -9,6 +9,8 @@ on:
       - "tests/fixtures/coloring-pages-replacement/**"
       - "ops/lib/coloring_pages_replacement_retained_v1.py"
       - "tests/test-coloring-pages-replacement-execution-v1.py"
+      - "tests/test-coloring-pages-replacement-integration-qa-1653.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
       - "ops/lib/coloring_pages_replacement_history_candidate_v1.py"
       - "ops/lib/coloring_pages_replacement_lifecycle_v1.py"
@@ -51,6 +53,8 @@ on:
       - "tests/fixtures/coloring-pages-replacement/**"
       - "ops/lib/coloring_pages_replacement_retained_v1.py"
       - "tests/test-coloring-pages-replacement-execution-v1.py"
+      - "tests/test-coloring-pages-replacement-integration-qa-1653.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
       - "ops/lib/coloring_pages_replacement_history_candidate_v1.py"
       - "ops/lib/coloring_pages_replacement_lifecycle_v1.py"
@@ -137,3 +141,31 @@ jobs:
             --mount "type=bind,src=$RUNNER_TEMP/goatcounter-v2.7.0-linux-amd64.gz,dst=/input/goatcounter-v2.7.0-linux-amd64.gz,readonly" \
             --env PYTHONDONTWRITEBYTECODE=1 --env GOATCOUNTER_REPORT_ISOLATED_CI=1 \
             python:3.12.16-slim-bookworm python3 /source/tests/goatcounter-report-isolated-v27.py
+
+  replacement-integration-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Checkout reviewed public counterpart
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: rozkalnsandris/coloring-pages
+          ref: 3fbc9b08a667898a4c0f6bc6ae1168ec77f71234
+          path: counterpart
+          persist-credentials: false
+      - name: Install exact synthetic QA dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/replacement-qa-venv"
+          "$RUNNER_TEMP/replacement-qa-venv/bin/python" -m pip install --disable-pip-version-check -r tests/fixtures/coloring-pages-replacement/requirements-build.txt 'playwright==1.64.0'
+          "$RUNNER_TEMP/replacement-qa-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Run isolated actual integration and blocker checks
+        env:
+          REPLACEMENT_QA_COUNTERPART: ${{ github.workspace }}/counterpart
+        run: |
+          set -euo pipefail
+          docker pull python:3.12.16-slim-bookworm
+          export REPLACEMENT_QA_LOCK_IMAGE="$(docker image inspect --format '{{.Id}}' python:3.12.16-slim-bookworm)"
+          "$RUNNER_TEMP/replacement-qa-venv/bin/python" tests/test-coloring-pages-replacement-integration-qa-1653.py
