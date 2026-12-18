@@ -119,7 +119,9 @@ def verify_retained(root, files, dirs, all_entries, history):
     plan_raw = pub.canonical(plan)
     require(stage('plan.json') == plan_raw and records[1]['evidence']['dispatch_sha256'] == pub.sha(plan_raw), 'retained dispatch plan drift')
     require(stage('worker-start.json') == pub.canonical({'binding': binding, 'plan_sha256': pub.sha(plan_raw)}), 'retained start evidence drift')
-    identities = {role: writer.identity(content) for role, content in execution.fixture_derivatives(prepared, index).items()}
+    # Independently rederive exact PNG/WebP bytes with the pinned actual writer.
+    # No staged executable or synthetic derivative substitution is accepted.
+    identities = {role: writer.identity(content) for role, content in execution.actual_derivatives(prepared, index).items()}
     result = {'status': 'NO_CHANGE'}
     if terminal == 'NO_CHANGE':
         require(not history and identities == old_slots[index-1], 'no-change history or derivative drift')

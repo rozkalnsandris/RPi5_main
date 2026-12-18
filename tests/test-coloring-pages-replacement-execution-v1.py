@@ -1,5 +1,6 @@
 import copy
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -7,9 +8,12 @@ import sys
 import tempfile
 import unittest
 from contextlib import ExitStack
+from functools import lru_cache
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest.mock import patch
+
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'ops/lib'))
@@ -27,6 +31,20 @@ def attestations():
             for name, status in reservation.PARTICIPANTS.items()}
 
 
+@lru_cache(maxsize=32)
+def prepared_master(variant):
+    image = Image.new('RGB', (2480, 3508), 'white')
+    ImageDraw.Draw(image).rectangle((500 + variant * 3, 600, 1400, 1800), outline='black', width=12)
+    output = io.BytesIO()
+    image.save(output, format='PNG', dpi=(300, 300))
+    return output.getvalue()
+
+
+@lru_cache(maxsize=32)
+def expected_derivatives(variant, index):
+    return model.actual_derivatives(prepared_master(variant), index)
+
+
 class Fixture:
     def __init__(self, count=3, index=2, no_change=False, *, sitemap=True):
         self.temp = tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX)
@@ -40,11 +58,13 @@ class Fixture:
         self.lock.touch(mode=0o600)
         for path in (lifecycle.MAINTENANCE_LOCK, lifecycle.BACKUP_LOCK):
             (self.root / path).touch(mode=0o600)
-        self.old = {'id': ID, 'title': 'Fixture', 'category': 'lernen', 'pages': []}
+        self.old = {'id': ID, 'title': 'Fixture', 'category': 'lernen', 'character': '',
+                    'age': '3-6', 'difficulty': 'easy', 'language': 'de',
+                    'unknown': {'preserve': [1, 2]}, 'pages': []}
         self.media = {}
         for i in range(1, count+1):
-            master = f'old master {i}'.encode()
-            payload = model.fixture_derivatives(master, i)
+            master = prepared_master(i)
+            payload = expected_derivatives(i, i)
             self.put(f'originals/{ID}/source-{i}.png', master)
             self.put(f'inbox/{ID}-{i}.png', master)
             page = {role: f'/media/{ID}/{role}-{i}.{ext}' for role, ext in (('print', 'png'), ('preview', 'webp'))}
@@ -58,11 +78,14 @@ class Fixture:
         for url, raw in self.media.items():
             self.put('public' + url, raw)
         self.before = writer.encoded([self.old])
-        self.put('public/catalog.json', self.before)
-        for name in ('categories', 'topics'):
-            self.put(f'public/{name}.json', writer.encoded({name: []}))
+        self.put('public/catalog.json', self.before).chmod(0o644)
+        model.actual_bundle()
+        from coloring_pages_categories import seed_from_source, serialize_registry
+        from coloring_pages_topics import seed_from_source as seed_topics, serialize_registry as serialize_topics
+        self.put('public/categories.json', serialize_registry(seed_from_source(model.ACTUAL_FIXTURE / 'metadata/categories.json')))
+        self.put('public/topics.json', serialize_topics(seed_topics(model.ACTUAL_FIXTURE / 'metadata/topics.json')))
         old = writer.slot_identity(self.root, self.root / model.LEDGER, ID, index, self.old['pages'][index-1], self.old['thumb'])
-        master = f'old master {index}'.encode() if no_change else b'corrected master fixture'
+        master = prepared_master(index if no_change else 99)
         self.manifest = {'schema': 'replace-activity-page-v1', 'request_id': TOKEN, 'activity_id': ID,
                          'page_index': index, 'catalog_sha256': pub.sha(self.before),
                          **{name + '_sha256': pub.sha((self.root / f'public/{name}.json').read_bytes()) for name in ('categories', 'topics')},
@@ -74,7 +97,7 @@ class Fixture:
         self.prepared = self.put(self.directory.relative_to(self.root) / 'prepared.png', master)
         self.new = copy.deepcopy(self.old)
         if not no_change:
-            for role, raw in model.fixture_derivatives(master, index).items():
+            for role, raw in expected_derivatives(99, index).items():
                 if role == 'master':
                     continue
                 stem = role if role == 'thumb' else f'{role}-{index}'
@@ -131,6 +154,7 @@ class Tests(unittest.TestCase):
 
     def test_source_pins_and_inventory(self):
         self.assertEqual(model.source_pins(), model.SOURCE_PINS)
+        self.assertEqual(model.actual_bundle().source_identity(), model.WRITER_SOURCE)
         evidence = attestations()
         self.assertEqual(set(model.participant_inventory(evidence)), set(reservation.PARTICIPANTS))
         for bad in ('UNKNOWN', 'REACHABLE', 'INSTALLED'):
@@ -148,6 +172,14 @@ class Tests(unittest.TestCase):
                 f = self.fixture(count, index, no_change)
                 self.assertEqual(f.execute(), 'NO_CHANGE' if no_change else 'VERIFIED')
                 self.assertEqual((f.root / 'public/catalog.json').read_bytes(), f.after)
+                for url, expected in f.media.items():
+                    actual = (f.root / ('public' + url)).read_bytes()
+                    self.assertEqual(actual, expected)
+                    with Image.open(io.BytesIO(actual)) as image:
+                        image.load()
+                        self.assertEqual(image.format, 'PNG' if url.endswith('.png') else 'WEBP')
+                        if url.endswith('.png'):
+                            self.assertEqual(image.size, (2480, 3508))
                 self.assertTrue((f.root / model.RESERVATION / TOKEN / '5.json').is_file())
                 with pub.ordinary_lock(f.lock, os.geteuid(), os.getegid()):
                     pass

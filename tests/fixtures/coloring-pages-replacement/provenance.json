@@ -1,0 +1,52 @@
+{
+  "repository": "rozkalnsandris/coloring-pages",
+  "commit": "3fbc9b08a667898a4c0f6bc6ae1168ec77f71234",
+  "writer_source_sha256": "3db53cb09996bd24b1f1d568cd7f51cbccc0c24bf5953f47aa91b66dcbed094c",
+  "files": [
+    {
+      "path": "tools/coloring_pages_replacement_dispatch.py",
+      "git_blob": "4843fa6add8437f318169743836904ab13ccc18d",
+      "sha256": "bb73d41c3719cecef73a87580e6f40196d4858b68befc007ce7e2865d13f57f4"
+    },
+    {
+      "path": "tools/coloring_pages_replacement_writer.py",
+      "git_blob": "c682479e10afcce91b8490c62dc7bf6d790556d5",
+      "sha256": "01f81df21e8e0250c168e77a014f2bd1b571706b40fb316a89ed0886fbc4240a"
+    },
+    {
+      "path": "tools/coloring-pages-import",
+      "git_blob": "34cc40fcea90916799ee72b9a572f9d91972a087",
+      "sha256": "33c41bb86aa4d0edb55cd2ab872be67d3a3349a8b1b5bc41a9c218a720ca7a80"
+    },
+    {
+      "path": "tools/coloring-pages-print-master",
+      "git_blob": "be96a38611395a55fdd179a0cc074e1895289010",
+      "sha256": "f0f8b307b837eb11ccf116ed4d62ca3230cb98fd27d5b711c1a4a93d7379a064"
+    },
+    {
+      "path": "tools/coloring_pages_categories.py",
+      "git_blob": "e4a92cb3e2e7e2b2c763102449fdfa18f762ff12",
+      "sha256": "7d718d43a7230e74f154f3856a060ad1f26d45f75ae57f0da814fbd666e2552e"
+    },
+    {
+      "path": "tools/coloring_pages_topics.py",
+      "git_blob": "e394ace51b1ea11ea5258e72e0c83543e5c60371",
+      "sha256": "94ddff2c7b82c460276d14ad27797675d600712e71df53c593142ec934485207"
+    },
+    {
+      "path": "metadata/categories.json",
+      "git_blob": "a37d09d980870521371f08d8906c8c383f962daf",
+      "sha256": "4d4a4a748869994d83f7f715f39c72429c969e55091d54b1db6eb742659bf06b"
+    },
+    {
+      "path": "metadata/topics.json",
+      "git_blob": "0314484037f78aacdfa06434c74377fbda2b7798",
+      "sha256": "f9ab0c7064d8404b337b09e9253909924953f6b2ebcb8d2406cc6382d8765770"
+    },
+    {
+      "path": "requirements-build.txt",
+      "git_blob": "c9a490a4b74bdbd26c1f180ff940bc58357e8e22",
+      "sha256": "ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07"
+    }
+  ]
+}

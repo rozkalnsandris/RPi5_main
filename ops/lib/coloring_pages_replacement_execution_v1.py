@@ -1,21 +1,37 @@
-"""One-shot coordination of synthetic writer protocol evidence, never runtime dispatch."""
+"""One-shot coordination of the actual pinned image writer in isolated fixtures only."""
+import importlib
 import multiprocessing
 import os
 import stat
+import sys
 from pathlib import Path
 
 import coloring_pages_replacement_history_candidate_v1 as writer
 import coloring_pages_replacement_publication_v1 as pub
 import coloring_pages_replacement_reservation_v1 as reservation
 from coloring_pages_replacement_reservation_v1 import (
-    PARTICIPANTS, ROOT_NAME, digest_record, locked_store, require, missing, fsync_dir,
+    PARTICIPANTS, ROOT_NAME, digest_record, locked_store, require, missing,
 )
 
 REPO = Path(__file__).resolve().parents[2]
 LEDGER = 'state/activity-page-replacement'
 RESERVATION = 'state/drive-ingest/' + ROOT_NAME
 ADMIN = 'state/admin-publish/page-replacements'
-WRITER_SOURCE = '45ece995891c9a995262902d8ad95c22a4a12f8ba4e0ba2141114d6c0ce95e05'
+# Exact coloring-pages source-only fixture bundle; never an installed operator.
+ACTUAL_BASE = '3fbc9b08a667898a4c0f6bc6ae1168ec77f71234'
+ACTUAL_FIXTURE = REPO / 'tests/fixtures/coloring-pages-replacement'
+ACTUAL_PINS = {
+    'tools/coloring_pages_replacement_dispatch.py': 'bb73d41c3719cecef73a87580e6f40196d4858b68befc007ce7e2865d13f57f4',
+    'tools/coloring_pages_replacement_writer.py': '01f81df21e8e0250c168e77a014f2bd1b571706b40fb316a89ed0886fbc4240a',
+    'tools/coloring-pages-import': '33c41bb86aa4d0edb55cd2ab872be67d3a3349a8b1b5bc41a9c218a720ca7a80',
+    'tools/coloring-pages-print-master': 'f0f8b307b837eb11ccf116ed4d62ca3230cb98fd27d5b711c1a4a93d7379a064',
+    'tools/coloring_pages_categories.py': '7d718d43a7230e74f154f3856a060ad1f26d45f75ae57f0da814fbd666e2552e',
+    'tools/coloring_pages_topics.py': '94ddff2c7b82c460276d14ad27797675d600712e71df53c593142ec934485207',
+    'metadata/categories.json': '4d4a4a748869994d83f7f715f39c72429c969e55091d54b1db6eb742659bf06b',
+    'metadata/topics.json': 'f9ab0c7064d8404b337b09e9253909924953f6b2ebcb8d2406cc6382d8765770',
+    'requirements-build.txt': 'ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07',
+}
+WRITER_SOURCE = '3db53cb09996bd24b1f1d568cd7f51cbccc0c24bf5953f47aa91b66dcbed094c'
 EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 0678119 0901643 2314419 2775405 2889626 3798896
 7297970 6815543 5809727 0613080 1377848 2381761
@@ -59,7 +75,43 @@ def layout(lock):
     return root
 
 
+def actual_source_identity():
+    require(ACTUAL_FIXTURE.resolve(strict=True) == ACTUAL_FIXTURE, 'unsafe actual writer fixture location')
+    for relative, expected in ACTUAL_PINS.items():
+        path = ACTUAL_FIXTURE / relative
+        require(path.resolve(strict=True) == path and path.is_file()
+                and pub.sha(path.read_bytes()) == expected, 'actual writer source drift')
+    source = {Path(relative).name: digest for relative, digest in ACTUAL_PINS.items()
+              if relative.startswith('tools/')}
+    for module in (pub, reservation):
+        path = Path(module.__file__).resolve()
+        require(path.parent == Path(__file__).resolve().parent, 'shared source location drift')
+        source[path.name] = pub.sha(path.read_bytes())
+    require(pub.sha(pub.canonical(source)) == WRITER_SOURCE, 'actual writer bundle identity drift')
+    return WRITER_SOURCE
+
+
+def actual_bundle():
+    actual_source_identity()
+    directory = ACTUAL_FIXTURE / 'tools'
+    if str(directory) not in sys.path:
+        sys.path.insert(0, str(directory))
+    # Load only after verifying the complete byte-exact source bundle.
+    dispatch = importlib.import_module('coloring_pages_replacement_dispatch')
+    require(Path(dispatch.__file__).resolve() == directory / 'coloring_pages_replacement_dispatch.py'
+            and Path(dispatch.writer.__file__).resolve() == directory / 'coloring_pages_replacement_writer.py'
+            and dispatch.reservation is reservation and dispatch.publication is pub,
+            'actual writer module identity drift')
+    for name in ('coloring_pages_categories', 'coloring_pages_topics'):
+        require(Path(sys.modules[name].__file__).resolve() == directory / (name + '.py'), 'registry helper identity drift')
+    import PIL
+    require(PIL.__version__ == '13.0.0' and dispatch.source_identity() == WRITER_SOURCE,
+            'actual writer environment or source identity drift')
+    return dispatch
+
+
 def source_pins():
+    actual_source_identity()
     for sources in SOURCE_PINS.values():
         for path, digest in sources.items():
             raw = (REPO / path).read_bytes()
@@ -81,8 +133,11 @@ def participant_inventory(evidence):
 
 
 def executor_identity():
-    paths = [Path(__file__), Path(writer.__file__), Path(pub.__file__), Path(reservation.__file__)]
-    return 'sha256:' + pub.sha(pub.canonical({p.name: pub.sha(p.read_bytes()) for p in paths}))
+    paths = [Path(__file__), Path(writer.__file__), Path(pub.__file__), Path(reservation.__file__),
+             Path(__file__).with_name('coloring_pages_replacement_retained_v1.py')]
+    identities = {p.name: pub.sha(p.read_bytes()) for p in paths}
+    identities.update(actual_writer=actual_source_identity(), fixture_pins=pub.sha(pub.canonical(ACTUAL_PINS)))
+    return 'sha256:' + pub.sha(pub.canonical(identities))
 
 
 def state_snapshot(root, manifest, *, current_job=None):
@@ -142,10 +197,8 @@ def confirm(root, manifest, inventory, expected_executor, eligible_ids):
     return binding, confirmation, manifest_raw, prepared, raw, entry
 
 
-def fixture_derivatives(master, index):
-    # Deliberately non-image fixture bytes. The real writer derives validated A4 assets.
-    return {'master': master, **{role: b'fixture-' + role.encode() + b':' + pub.sha(master).encode()
-                                for role in ('print', 'preview', 'thumb') if role != 'thumb' or index == 1}}
+def actual_derivatives(master, index):
+    return actual_bundle().writer.derivatives(master, include_thumb=index == 1)
 
 
 def stage_paths(manifest):
@@ -153,100 +206,30 @@ def stage_paths(manifest):
     return f'{LEDGER}/staged/{token}.json', f'inbox/replacement-{token}-{activity}-{index}.png'
 
 
-def child_commit(root, store, binding, manifest, prepared, fault):
-    before = state_snapshot(root, manifest)
-    old_raw, entry, slots, _, _ = before
-    store.check()
-    activity, index, token = (manifest[k] for k in ('activity_id', 'page_index', 'request_id'))
-    payload = fixture_derivatives(prepared, index)
-    identities = {role: writer.identity(raw) for role, raw in payload.items()}
-    if identities == slots[index-1]:
-        return {'status': 'NO_CHANGE'}
-    require(identities['print'] != slots[index-1]['print'], 'fixture print collision')
-    names = {'master': f'source-{index}-{identities["master"]["sha256"]}.png'}
-    for role in identities.keys() - {'master'}:
-        stem = role if role == 'thumb' else f'{role}-{index}'
-        ext = 'png' if role == 'print' else 'webp'
-        names[role] = f'{stem}-{identities[role]["sha256"]}.{ext}'
-    pointers = {role: f'/media/{activity}/{name}' for role, name in names.items() if role != 'master'}
-    prior = {k: entry['pages'][index-1][k] for k in ('print', 'preview')}
-    if index == 1:
-        prior['thumb'] = entry['thumb']
-    record = dict(activity_id=activity, page_index=index, request_id=token, pointers=pointers,
-                  identities=identities, source_filename=names['master'], prior_pointers=prior,
-                  prior_catalog_sha256=manifest['catalog_sha256'])
-    writer.validate_record(record, activity, index, identities['print']['sha256'])
-    entries = writer.decode(old_raw)
-    target = next(e for e in entries if e['id'] == activity)
-    target['pages'][index-1].update({k: pointers[k] for k in ('print', 'preview')})
-    if index == 1:
-        target.update(pointers)
-    new_raw = writer.encoded(entries)
-    receipt = {'status': 'COMMITTED_LOCAL_ONLY', 'catalog_sha256': pub.sha(new_raw)}
-    intent = dict(manifest_sha256=binding['manifest_sha256'], request=manifest, record=record,
-                  old_catalog_sha256=binding['catalog_sha256'], candidate_catalog_sha256=receipt['catalog_sha256'])
-    pub.catalog_delta(old_raw, new_raw, binding, dict(outcome='COMMITTED', catalog_sha256=receipt['catalog_sha256']))
-    job = root / LEDGER / 'requests' / token
-    private = root / LEDGER / activity / str(index)
-    for parent in (root / LEDGER / activity, private):
-        if missing(parent):
-            parent.mkdir(mode=0o700)
-            fsync_dir(parent.parent)
-        fixture_directory(root, parent.relative_to(root))
-    store.check()
-    job.mkdir(mode=0o700)
-    fsync_dir(job.parent)
-    pub.write_once(job / 'intent.json', writer.encoded(intent))
-    if fault == 'BEFORE_COMMIT':
-        raise RuntimeError('synthetic precommit failure')
-    for name, raw in (('manifest.json', writer.encoded(manifest)), ('old_catalog.json', old_raw), ('catalog.json', new_raw)):
-        pub.write_once(job / name, raw)
-    store.check()
-    for role, name in names.items():
-        dest = root / (f'originals/{activity}/{name}' if role == 'master' else 'public' + pointers[role])
-        fixture_directory(root, dest.parent.relative_to(root))
-        pub.write_once(job / name, payload[role])
-        pub.write_once(dest, payload[role])
-    pub.write_once(private / (identities['print']['sha256'] + '.json'), writer.encoded(record))
-    candidate = root / 'public/.fixture-catalog-next'
-    pub.write_once(candidate, new_raw)
-    store.check()
-    require(state_snapshot(root, manifest, current_job=job) == before, 'writer inputs drift before commit')
-    staged, inbox = stage_paths(manifest)
-    require(pub.read_fixed(root, staged) == writer.encoded(manifest) and pub.read_fixed(root, inbox) == prepared
-            and pub.read_fixed(root, 'public/.fixture-catalog-next') == new_raw, 'writer staged bytes drift')
-    store.check()
-    os.replace(candidate, root / 'public/catalog.json')
-    fsync_dir(root / 'public')
-    if fault == 'AFTER_COMMIT':
-        raise RuntimeError('synthetic postcommit failure')
-    pub.write_once(job / 'committed.json', writer.encoded(receipt))
-    return receipt
-
-
 def worker(lock, binding, plan, evidence, eligible_ids, fault):
     root = layout(lock)
     require(fault in (None, 'BEFORE_COMMIT', 'AFTER_COMMIT'), 'fixture fault selector')
-    with locked_store(lock, os.geteuid(), os.getegid()) as store:
-        current = store.load()
-        require(current['binding'] == binding and current['phase'] == 'DISPATCH_INTENT'
-                and current['evidence']['dispatch_sha256'] == pub.sha(pub.canonical(plan)), 'dispatch intent mismatch')
-        manifest = writer.decode(pub.read_fixed(root, 'staging/manifest.json', writer.MAX_MANIFEST))
-        actual, confirmation, manifest_raw, prepared, old_raw, _ = confirm(root, manifest, participant_inventory(evidence),
-                                                                            binding['executor_digest'], eligible_ids)
-        require(actual == binding and pub.canonical(confirmation) == pub.read_fixed(root, 'staging/confirmation.json', pub.MAX_PLAN)
-                and pub.sha(pub.canonical(confirmation)) == plan['confirmation_sha256'], 'worker confirmation drift')
-        staged, inbox = stage_paths(manifest)
-        require(pub.read_fixed(root, staged) == manifest_raw and pub.read_fixed(root, inbox) == prepared
-                and pub.read_fixed(root, 'staging/old-catalog.json') == old_raw
-                and pub.read_fixed(root, 'staging/plan.json', pub.MAX_PLAN) == pub.canonical(plan)
-                and pub.read_fixed(root, 'staging/prior.xml') == pub.read_fixed(root, 'public/sitemap.xml')
-                and pub.sha(pub.read_fixed(root, 'staging/prior.xml')) == plan['prior_sitemap_sha256'], 'worker staged input drift')
-        require(store.root == root / RESERVATION, 'reservation layout mismatch')
-        pub.write_once(root / 'staging/worker-start.json', pub.canonical({'binding': binding, 'plan_sha256': pub.sha(pub.canonical(plan))}))
-        receipt = child_commit(root, store, binding, manifest, prepared, fault)
-        store.check()
-        pub.write_once(root / 'staging/worker-result.json', writer.encoded(receipt))
+    require(executor_identity() == binding['executor_digest']
+            and digest_record(participant_inventory(evidence)) == binding['inventory_sha256'],
+            'worker executor or participant binding drift')
+    dispatch = actual_bundle()
+    actual = dispatch.writer
+    # Failure injection is confined to the spawned test child, before/after
+    # the real writer's single catalogue reference commit. No second flock.
+    original_write = actual.write_new
+    def injected_write(path, data, mode=0o600):
+        if ((fault == 'BEFORE_COMMIT' and Path(path).name == 'manifest.json')
+                or (fault == 'AFTER_COMMIT' and Path(path).name == 'committed.json')):
+            raise RuntimeError('synthetic fault in actual writer')
+        return original_write(path, data, mode)
+    if fault is not None:
+        actual.write_new = injected_write
+    try:
+        dispatch.execute_fixture(root, expected_binding=binding,
+                                 expected_plan_sha256=pub.sha(pub.canonical(plan)),
+                                 expected_writer_sha256=WRITER_SOURCE, eligible_ids=eligible_ids)
+    finally:
+        actual.write_new = original_write
 
 
 def reconcile(root, store, binding, plan, confirmation, manifest, receipt):
@@ -322,7 +305,7 @@ def verify_execution_receipt(root, store, binding, plan):
 
 
 class FixtureCoordinator:
-    """Injectable ADMIN backend; fixed synthetic child only, never actual writer/Docker."""
+    """Injectable ADMIN backend; actual pinned writer, private synthetic root only."""
     def __init__(self, lock, evidence, eligible_ids, expected_executor, candidate_module, capture, fault=None):
         self.lock, self.root = Path(lock), layout(lock)
         self.evidence, self.eligible_ids = evidence, eligible_ids
@@ -340,6 +323,7 @@ class FixtureCoordinator:
         require(type(manifest) is dict and writer.matches(writer.REQUEST, manifest.get('request_id')), 'request ID')
         require(Path(prepared_path) == root / ADMIN / str(manifest.get('request_id')) / 'prepared.png', 'ADMIN prepared path')
         inventory = participant_inventory(self.evidence)
+        actual_bundle()  # refuse missing/drifted source or dependency before reserve
         with locked_store(self.lock, os.geteuid(), os.getegid()) as store:
             binding, confirmation, manifest_raw, prepared, old_raw, entry = confirm(root, manifest, inventory, self.expected_executor, self.eligible_ids)
             confirmation_raw = pub.canonical(confirmation)
@@ -367,7 +351,7 @@ class FixtureCoordinator:
             store.advance(binding, 'RESERVED', 'DISPATCH_INTENT', {'dispatch_sha256': pub.sha(pub.canonical(plan))})
         process = multiprocessing.get_context('spawn').Process(target=worker, args=(self.lock, binding, plan, self.evidence, self.eligible_ids, self.fault))
         process.start()
-        process.join(20)
+        process.join(60)
         require(process.exitcode == 0 and not process.is_alive(), 'fixture termination not proven')
         with locked_store(self.lock, os.geteuid(), os.getegid()) as store:
             require(layout(self.lock) == root and participant_inventory(self.evidence) == inventory and executor_identity() == binding['executor_digest'], 'preflight drift')
