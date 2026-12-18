@@ -12,6 +12,8 @@ on:
       - "tests/test-coloring-pages-replacement-integration-qa-1653.py"
       - "ops/lib/coloring_pages_replacement_*_v2.py"
       - "tests/test-coloring-pages-replacement-integration-1655.py"
+      - "tests/test-coloring-pages-replacement-runtime-v2.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_RUNTIME_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_HISTORY_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
@@ -59,6 +61,8 @@ on:
       - "tests/test-coloring-pages-replacement-integration-qa-1653.py"
       - "ops/lib/coloring_pages_replacement_*_v2.py"
       - "tests/test-coloring-pages-replacement-integration-1655.py"
+      - "tests/test-coloring-pages-replacement-runtime-v2.py"
+      - "docs/COLORING_PAGES_REPLACEMENT_RUNTIME_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_HISTORY_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
       - "docs/COLORING_PAGES_REPLACEMENT_EXECUTION_V1.md"
@@ -109,6 +113,7 @@ jobs:
           "$RUNNER_TEMP/actual-replacement-venv/bin/python" -m pip install --disable-pip-version-check -r tests/fixtures/coloring-pages-replacement/requirements-build.txt
       - name: Validate source
         run: |
+          python3 tests/test-coloring-pages-replacement-runtime-v2.py
           python3 tests/test-coloring-pages-replacement-reservation-v1.py
           python3 tests/test-coloring-pages-replacement-publication-v1.py
           python3 tests/test-coloring-pages-replacement-lifecycle-v1.py
@@ -190,3 +195,16 @@ jobs:
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/replacement-qa-venv/bin/python" tests/test-coloring-pages-replacement-integration-1655.py
+
+      - name: Checkout coordinated worker candidate (draft, no rollout)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: rozkalnsandris/coloring-pages
+          ref: 64076e50b97d6f14075fedcd9295da759c838d90
+          path: counterpart-runtime-v2
+          persist-credentials: false
+      - name: Verify coordinated immutable worker source and host transport contract
+        env:
+          REPLACEMENT_RUNTIME_COUNTERPART: ${{ github.workspace }}/counterpart-runtime-v2
+        run: python3 tests/test-coloring-pages-replacement-runtime-v2.py
+
