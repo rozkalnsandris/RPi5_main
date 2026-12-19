@@ -1428,7 +1428,7 @@ def catalog_view_entry(entry: dict) -> dict:
     if "pages" in entry:
         pages = activity_pages(entry)
         if pages is not None:
-            view["pages"] = [{"preview": page["preview"]} for page in pages]
+            view["pages"] = [{"preview": page["preview"], "print": page["print"]} for page in pages]
         else:
             view["activity_preview_error"] = True
     return view

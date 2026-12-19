@@ -89,7 +89,7 @@ class Tests(unittest.TestCase):
             activity = dict(entry, pages=[{"preview":f"/media/6828876/preview-{i}.webp",
                                           "print":f"/media/6828876/print-{i}.png"} for i in range(1,count+1)])
             before = deepcopy(activity)
-            self.assertEqual(admin.catalog_view_entry(activity)["pages"],[{"preview":p["preview"]} for p in activity["pages"]])
+            self.assertEqual(admin.catalog_view_entry(activity)["pages"],[{"preview":p["preview"],"print":p["print"]} for p in activity["pages"]])
             self.assertEqual(activity,before)
         valid = deepcopy(activity["pages"][:3])
         bad = [None, [], valid[:1], valid*5, list(reversed(valid)), [valid[0],valid[0]],
@@ -210,7 +210,7 @@ class Tests(unittest.TestCase):
                 name = previous.stem + '-' + hashlib.sha256(data).hexdigest() + previous.suffix
                 (media / ident / name).write_bytes(data); pages[1][role] = f'/media/{ident}/{name}'
             catalog.write_text(json.dumps([entry])); sha = hashlib.sha256(catalog.read_bytes()).hexdigest()
-            self.assertEqual(admin.catalog_view_entry(entry)['pages'][1]['preview'], pages[1]['preview'])
+            self.assertEqual(admin.catalog_view_entry(entry)['pages'][1], {'preview': pages[1]['preview'], 'print': pages[1]['print']})
             record = admin.prepare_replacement(backend, ident, 2, sha, raw)
             token = record['request_id']; directory, _ = admin.replacement_record(token)
             (directory / 'prepared.png').write_bytes(b'changed')

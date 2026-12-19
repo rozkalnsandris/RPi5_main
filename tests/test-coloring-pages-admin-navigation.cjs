@@ -67,7 +67,7 @@ function harness() {
   ids.catalogTopicFilter.children=[new Element("option")];
   const layout=new Element(),skip=new Element(),listeners={},calls=[];
   const location={hash:""};
-  const entries=Array.from({length:53},(_,i)=>({id:String(i).padStart(7,"0"),title:"Page "+i,category:i%2?"tiere":"lernen",age:"3-6",difficulty:"easy",thumb:"/media/test/thumb.webp"}));
+  const entries=Array.from({length:53},(_,i)=>({id:String(i).padStart(7,"0"),title:"Page "+i,category:i%2?"tiere":"lernen",age:"3-6",difficulty:"easy",thumb:"/media/test/thumb.webp",print:"/media/"+String(i).padStart(7,"0")+"/print.png"}));
   const state={entries,etag:'W/"edge-weakened"',catalogSha:"a".repeat(64),status:200,confirm:false,prompts:[],answers:[],
     usageHold:false,pendingUsage:[],managerHold:false,pendingManagers:[],
     taxonomy:{version:"b".repeat(64),categories:[{id:"tiere",label:"Tiere"},{id:"lernen",label:"Lernen"},{id:"jahreszeiten",label:"Jahreszeiten & Feste"}],
@@ -906,7 +906,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   // #1637: one activity card/entry, every ordered page and shared edit metadata.
   {
     const multi=harness();
-    const makePages=(id,n)=>Array.from({length:n},(_,i)=>({preview:"/media/"+id+"/preview-"+(i+1)+".webp"}));
+    const makePages=(id,n)=>Array.from({length:n},(_,i)=>({preview:"/media/"+id+"/preview-"+(i+1)+".webp",print:"/media/"+id+"/print-"+(i+1)+".png"}));
     for(const [index,count] of [[1,2],[2,3],[3,12]])multi.state.entries[index].pages=makePages(multi.state.entries[index].id,count);
     multi.state.entries[4].activity_preview_error=true;
     multi.state.entries[5].pages=[{preview:"https://evil.invalid/x"},{preview:"/media/0000005/preview-2.webp"}];
@@ -932,12 +932,14 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     assert.equal(multi.ids.editPreview.hidden,true);
     assert.equal(multi.ids.editActivityPreviews.hidden,false);
     assert.equal(multi.ids.editActivityPreviews.children[0].children.length,3);
+    for(let i=0;i<3;i++)assert.equal(multi.ids.editActivityPreviews.children[0].children[i].children[0].src,"https://ausmalwiese.de"+multi.state.entries[2].pages[i].print);
+    assert.equal(multi.ids.editReplacementStatus.hidden,false);assert.match(multi.ids.editReplacementStatus.textContent,/not active yet/);
     assert.match(multi.ids.editPreviewCaption.textContent,/3 pages/);
     const values=multi.s.editValues();
     assert.equal(values.id,"0000002");assert.equal(values.title,"Page 2");assert.ok(!("pages" in values));
     multi.go("edit/0000003");assert.equal(multi.ids.editActivityPreviews.children[0].children.length,12);
     multi.go("edit/0000004");assert.match(multi.ids.editActivityPreviews.children[0].textContent,/unavailable/);
-    multi.go("edit/0000000");assert.equal(multi.ids.editActivityPreviews.hidden,true);assert.equal(multi.ids.editActivityPreviews.children.length,0);assert.equal(multi.ids.editPreview.hidden,false);
+    multi.go("edit/0000000");assert.equal(multi.ids.editActivityPreviews.hidden,true);assert.equal(multi.ids.editActivityPreviews.children.length,0);assert.equal(multi.ids.editPreview.hidden,false);assert.equal(multi.ids.editPreview.src,"https://ausmalwiese.de/media/0000000/print.png");assert.equal(multi.ids.editReplacementStatus.hidden,true);
     multi.go("edit/missing");assert.equal(multi.ids.editPreview.hidden,true);assert.equal(multi.ids.editActivityPreviews.children.length,0);
     multi.go("catalog");multi.ids.catalogNext.onclick();assert.equal(multi.ids.catalogGrid.children.length,24);
     assert.match(html,/\.activity-preview-grid\{[^}]*minmax\(min\(100%,72px\),1fr\)/);
@@ -947,13 +949,19 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   {
     const flow=harness(),token="a".repeat(32),prepared="c".repeat(64),requests=[];
     const id=flow.state.entries[1].id,old="/media/"+id+"/preview-2-"+"d".repeat(64)+".webp";
-    flow.state.entries[1].pages=[{preview:"/media/"+id+"/preview-1.webp"},{preview:old}];
+    const print="/media/"+id+"/print-2-"+"e".repeat(64)+".png";
+    flow.state.entries[1].pages=[{preview:"/media/"+id+"/preview-1.webp",print:"/media/"+id+"/print-1.png"},{preview:old,print}];
     await ready(flow);flow.go("edit/"+id);
     let button=flow.ids.editActivityPreviews.children[0].children[1].children[2];
     assert.equal(button.textContent,"Replace page");assert.equal(button.disabled,true);
-    assert.equal(flow.ids.editActivityPreviews.children[0].children[1].children[0].src,"https://ausmalwiese.de"+old);
+    assert.equal(flow.ids.editActivityPreviews.children[0].children[1].children[0].src,"https://ausmalwiese.de"+print);
+    assert.equal(button.attrs["aria-describedby"],"editReplacementStatus");
+    assert.match(flow.ids.editReplacementStatus.textContent,/not active yet/);
+    assert.equal(flow.s.catalogPrintPath({...flow.state.entries[1],pages:[{print:"/media/"+id+"/print-2.png"}]},1),"");
+    assert.equal(flow.s.catalogPrintPath({id,print:"https://evil.invalid/image.png"}),"");
+    assert.equal(flow.s.catalogPrintPath({id,print:"/media/"+id+"/print-a4-safe-"+"f".repeat(64)+".png"}),"/media/"+id+"/print-a4-safe-"+"f".repeat(64)+".png");
     flow.s.catalogData.replacement_enabled=true;flow.s.populateEdit();
-    button=flow.ids.editActivityPreviews.children[0].children[1].children[2];assert.equal(button.disabled,false);
+    button=flow.ids.editActivityPreviews.children[0].children[1].children[2];assert.equal(button.disabled,false);assert.equal(flow.ids.editReplacementStatus.hidden,true);
     let active=null;
     flow.s.adminFetch=async(url,opt)=>{
       requests.push({url,opt});
@@ -966,7 +974,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     const originalFetch=flow.s.fetch;
     flow.s.fetch=async(url,opt)=>url.endsWith("/preview")?{ok:true,blob:async()=>({})}:originalFetch(url,opt);
     flow.s.FileReader=class{readAsDataURL(){this.result="data:image/png;base64,AA==";this.onload()}};
-    await button.onclick();assert.equal(flow.ids.replaceDialog.open,true);flow.ids.replaceOld.onload();
+    await button.onclick();assert.equal(flow.ids.replaceDialog.open,true);assert.equal(flow.ids.replaceOld.src,"https://ausmalwiese.de"+print);flow.ids.replaceOld.onload();
     flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];await flow.ids.replacePrepare.onclick();
     assert.equal(flow.ids.replaceConfirm.disabled,true);flow.ids.replaceNew.onload();assert.equal(flow.ids.replaceConfirm.disabled,false);
     await flow.ids.replaceConfirm.onclick();assert.equal(flow.ids.replaceDialog.open,false);

@@ -141,7 +141,7 @@ def browser_replace(test,browser,qa,origin,public_origin,f,variant,width):
         url=request.request.url
         if url.startswith('https://ausmalwiese.de/media/'):
             path=url.removeprefix('https://ausmalwiese.de')
-            request.fulfill(status=200,content_type='image/webp',body=qa.http_bytes(public_origin,path))
+            request.fulfill(status=200,content_type='image/png' if path.endswith('.png') else 'image/webp',body=qa.http_bytes(public_origin,path))
         elif url.startswith(origin+'/'):
             path=urllib.parse.urlsplit(url).path
             if (path in ('/','/index.html','/api/session','/api/catalog','/api/categories','/api/archive','/api/activity','/api/jobs/active')
@@ -159,8 +159,11 @@ def browser_replace(test,browser,qa,origin,public_origin,f,variant,width):
         page.locator('a[href="#edit/'+ident+'"]').click(timeout=30000)
         action=page.get_by_role('button',name='Replace Page 2 of 3',exact=True)
         expect(action).to_be_enabled(timeout=30000)
+        clean_print=f.catalog()[0]['pages'][1]['print']
+        expect(page.locator('#editActivityPreviews figure').nth(1).locator('img')).to_have_attribute('src','https://ausmalwiese.de'+clean_print)
         action.click()
         expect(page.locator('#replaceDialog')).to_be_visible()
+        expect(page.locator('#replaceOld')).to_have_attribute('src','https://ausmalwiese.de'+clean_print)
         expect(page.locator('#replaceConfirm')).to_be_disabled()
         expect(page.locator('#replaceStatus')).to_have_text('Select one corrected PNG.',timeout=30000)
         page.locator('#replaceFile').set_input_files({'name':'corrected.png','mimeType':'image/png','buffer':fixture.fixture.prepared_master(variant)})
