@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -75,9 +76,21 @@ def digest_file(path,info):
     return h.hexdigest()
 
 
-def inventory(root):
-    """Streaming all regular files/dirs, exact bytes, modes, numeric IDs, xattrs."""
+def admin_link_role(relative):
+    # Existing ADMIN hardlink_to_inbox() retains the prepared job master.
+    # No replacement-owned file, arbitrary same-inode alias or other path is
+    # admitted by this exception.
+    if re.fullmatch(r'inbox/[0-9]{7}(?:-(?:[1-9]|1[0-2]))?\.png',relative):
+        return 'inbox'
+    if re.fullmatch(r'state/admin-publish/jobs/[0-9a-f]{32}/prepared/page-(?:00[1-9]|01[0-9]|020)\.png',relative):
+        return 'prepared'
+    return None
+
+
+def inventory(root, *, admin_links=False):
+    """Streaming exact bytes, modes, owners, xattrs and bounded ADMIN links."""
     result={}
+    links={}
     total=0
     device=root.lstat().st_dev
     def visit(path):
@@ -95,14 +108,43 @@ def inventory(root):
                 for item in items:
                     visit(path/item.name)
         else:
-            require(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_size<=MAX_FILE,
-                    'backup nonregular, linked or oversized content')
+            require(stat.S_ISREG(info.st_mode) and info.st_size<=MAX_FILE,
+                    'backup nonregular or oversized content')
+            if info.st_nlink!=1:
+                require(admin_links and info.st_nlink==2 and admin_link_role(relative) is not None
+                        and stat.S_IMODE(info.st_mode)==0o600,'backup unsupported hardlink')
+                group=links.setdefault((info.st_dev,info.st_ino),[])
+                require(len(group)<2,'backup hardlink membership bound')
+                group.append((relative,fingerprint(info)))
             total+=info.st_size
             require(total<=MAX_TOTAL,'backup byte bound')
             value.update(type='file',bytes=info.st_size,sha256=digest_file(path,info))
             result[relative]=value
         require(fingerprint(path.lstat())==fingerprint(info),'backup inventory changed')
     visit(root)
+    if links:
+        lock=root/'state/drive-ingest/.lock'
+        owner=lock.lstat()
+        require(lock.resolve(strict=True)==lock and stat.S_ISREG(owner.st_mode)
+                and owner.st_dev==device and owner.st_nlink==1 and owner.st_size==0
+                and stat.S_IMODE(owner.st_mode)==0o600 and owner.st_uid>0 and owner.st_gid>0,
+                'backup hardlink operator identity')
+        for group in links.values():
+            require(len(group)==2,'backup incomplete or external hardlink group')
+            (left,a),(right,b)=group
+            require({admin_link_role(left),admin_link_role(right)}=={'inbox','prepared'}
+                    and a==b and a[3:5]==(owner.st_uid,owner.st_gid)
+                    and result[left]==result[right],'backup hardlink pair identity')
+            for path,prior in group:
+                current=root/path
+                require(current.resolve(strict=True)==current
+                        and fingerprint(current.lstat())==prior,'backup hardlink pair drift')
+            # Relative peer paths survive rsync/tar/extraction; inode numbers
+            # are deliberately not persisted across filesystems. Comparing the
+            # manifest will reject separated or re-paired equal-byte files.
+            result[left]['hardlink_peer']=right
+            result[right]['hardlink_peer']=left
+        require(fingerprint(lock.lstat())==fingerprint(owner),'backup hardlink operator drift')
     return result
 
 
@@ -213,16 +255,16 @@ def checkpoint_prefix(root,checkpoint):
 def copy_payload(source,checkpoint,payload):
     # Caller holds publication lock. Existing encrypted backup owns the
     # temporary payload. Source and staged copies must agree independently.
-    before=inventory(source)
+    before=inventory(source,admin_links=True)
     cp_before=inventory(checkpoint)
     prefix=checkpoint_prefix(source,checkpoint)
     require(source==ROOT and checkpoint==CHECKPOINT,'production backup source boundary')
-    subprocess.run(['/usr/bin/rsync','-aAXR','--numeric-ids','--',str(source),str(checkpoint),
+    subprocess.run(['/usr/bin/rsync','-aHAXR','--numeric-ids','--',str(source),str(checkpoint),
                     str(payload)+'/'],check=True,timeout=3600,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     staged=payload/source.relative_to('/')
     saved=payload/checkpoint.relative_to('/')
-    require(inventory(source)==before and inventory(checkpoint)==cp_before
-            and inventory(staged)==before and inventory(saved)==cp_before
+    require(inventory(source,admin_links=True)==before and inventory(checkpoint)==cp_before
+            and inventory(staged,admin_links=True)==before and inventory(saved)==cp_before
             and checkpoint_prefix(staged,saved)==prefix,'backup stage/source drift')
     metadata=payload/META
     metadata.parent.mkdir(mode=0o700,exist_ok=True)
@@ -279,7 +321,7 @@ def verify_restored(payload):
             and value['schema']==SCHEMA,'restore manifest shape')
     root=payload/ROOT.relative_to('/')
     checkpoint=payload/CHECKPOINT.relative_to('/')
-    require(inventory(root)==value['content'] and inventory(checkpoint)==value['checkpoint']
+    require(inventory(root,admin_links=True)==value['content'] and inventory(checkpoint)==value['checkpoint']
             and checkpoint_prefix(root,checkpoint)==value['prefix_sha256'],'independent restored inventory mismatch')
     return True
 

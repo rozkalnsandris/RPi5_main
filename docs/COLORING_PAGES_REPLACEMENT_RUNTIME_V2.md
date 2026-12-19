@@ -191,7 +191,8 @@ the core calls the fixed root-owned hook for an explicitly provisioned
 runtime. The hook proves both inherited lock inodes and flock holders,
 takes the existing publication lock once, blocks an active reservation,
 streams complete content/state/external checkpoint inventory (bytes, modes,
-numeric owners, xattrs; no symlinks, hardlinks or cross-filesystem traversal),
+numeric owners, xattrs and exact internal ADMIN hardlink topology; no
+symlinks, other hardlinks or cross-filesystem traversal),
 independently validates terminal checkpoint history and staged rsync copy,
 then allows the core's existing tar/age/transport/retention pipeline to
 continue. It does not start a parallel backup system. Offline
@@ -199,6 +200,22 @@ continue. It does not start a parallel backup system. Offline
 never applies a restore. Initial backup validation may be run against the
 separately provisioned config/checkpoint while ADMIN still lacks the required
 installed coverage attestation. No actual host backup or restore in this PR.
+
+Actual read-only RPi5 preflight found 271 existing ADMIN prepared-master/inbox
+pairs (542 paths; two links per inode, operator UID/GID, mode 0600, all members
+inside the content root). They are created by the existing ADMIN
+`hardlink_to_inbox`, not an anomaly to repair or delete. The content inventory
+admits only a complete two-member inode group with one exact legacy numbered
+PNG in `inbox/` and one `state/admin-publish/jobs/<job-id>/prepared/page-NNN.png`
+with the publication lock's non-root owner/group and mode 0600. It records
+relative peer paths in both entries and independently verifies stable source
+identity. `rsync -H` and the existing tar/age pipeline preserve the pairs;
+offline restore compares actual peer topology as well as bytes/metadata and
+rejects split or re-paired equal-byte files. All other linked files, external
+members, symlinks and linked checkpoint storage remain blocked. No actual
+content links are altered by this source correction. Regenerate/bind only the
+updated participant contract before rollout; the previously rendered V15 core
+bytes are unchanged.
 
 ## Acceptance and rollout boundary
 
