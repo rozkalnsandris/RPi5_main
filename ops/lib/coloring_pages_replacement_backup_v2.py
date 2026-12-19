@@ -148,33 +148,33 @@ def inventory(root, *, admin_links=False):
     return result
 
 
-def ancestors():
-    result={os.getpid()}
-    pid=os.getppid()
-    while pid>1 and len(result)<16:
-        result.add(pid)
-        # Only the parent PID field; no process arguments or environment.
-        raw=Path(f'/proc/{pid}/stat').read_text()
-        pid=int(raw.rsplit(')',1)[1].split()[1])
-    return result
+def descriptor_has_write_flock(fd,info):
+    # flock belongs to the open file description, not the PID that acquired
+    # it. The external flock(1) invoked by the wrapper/core can already have
+    # exited when this inherited descriptor is inspected. fdinfo is scoped
+    # to this exact description; a different open of the same inode is not.
+    expected=(os.major(info.st_dev),os.minor(info.st_dev),info.st_ino)
+    matches=0
+    for line in Path(f'/proc/self/fdinfo/{fd}').read_text().splitlines():
+        p=line.split()
+        if (len(p)!=9 or p[0]!='lock:' or p[2:5]!=['FLOCK','ADVISORY','WRITE']
+                or p[7:9]!=['0','EOF']):
+            continue
+        major,minor,inode=p[6].split(':')
+        if (int(major,16),int(minor,16),int(inode))==expected:
+            matches+=1
+    return matches==1
 
 
 def prove_held(fd,path):
     info=path.lstat()
     require(path.resolve(strict=True)==path and stat.S_ISREG(info.st_mode) and info.st_uid==0
             and info.st_nlink==1 and stat.S_IMODE(info.st_mode)==0o600
-            and info.st_size==0 and reservation.inode(info)==reservation.inode(os.fstat(fd)),
+            and info.st_size==0 and fingerprint(info)==fingerprint(os.fstat(fd)),
             'serialized backup lock identity')
-    holders=ancestors()
-    found=False
-    for line in Path('/proc/locks').read_text().splitlines():
-        p=line.split()
-        if len(p)<8 or p[1:4]!=['FLOCK','ADVISORY','WRITE']:
-            continue
-        major,minor,inode=p[5].split(':')
-        if (int(major,16),int(minor,16),int(inode))==(os.major(info.st_dev),os.minor(info.st_dev),info.st_ino):
-            found=int(p[4]) in holders
-    require(found,'serialized backup lock not proven held')
+    require(descriptor_has_write_flock(fd,info),'serialized backup lock not proven held')
+    require(path.resolve(strict=True)==path and fingerprint(path.lstat())==fingerprint(info)
+            and fingerprint(os.fstat(fd))==fingerprint(info),'serialized backup lock identity')
 
 
 def checkpoint_prefix(root,checkpoint):

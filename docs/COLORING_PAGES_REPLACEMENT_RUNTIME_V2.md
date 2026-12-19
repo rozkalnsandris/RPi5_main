@@ -186,7 +186,12 @@ No raw host source needs to leave the machine; no automatic install, retry,
 rollback or cleanup is provided.
 
 The existing serialized encrypted backup wrapper passes its inherited
-maintenance descriptor to the existing backup core. After its backup lock,
+maintenance descriptor to the existing backup core.
+The hook proves the inherited maintenance and backup descriptors each hold a
+whole-file exclusive `FLOCK` in Linux `/proc/self/fdinfo/<fd>`, bound to the
+exact root-controlled lock inode. The external `flock(1)` acquisition process
+may already have exited; its PID is not ownership evidence. No lock is
+reacquired and a separate open of the same inode is not accepted. After its backup lock,
 the core calls the fixed root-owned hook for an explicitly provisioned
 runtime. The hook proves both inherited lock inodes and flock holders,
 takes the existing publication lock once, blocks an active reservation,
