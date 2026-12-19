@@ -171,7 +171,7 @@ def _execute(lock, token, activity, index, prepared, expected_prefix, evidence, 
         snapshot,(entries,archives,history) = checked_snapshot(root,store,expected_prefix)
         require(len([d for d in snapshot[1] if str(Path(d).parent) == RESERVATION]) < writer.MAX_HISTORY_JOBS,
                 'retained request bound')
-        verify_tips(entries,history)  # worker deliberately refuses archived missing histories
+        verify_tips(entries,history,root=root)  # worker deliberately refuses archived missing histories
         selected = [e for e in entries if e['id'] == activity]
         require(len(selected)==1 and activity not in archives and index <= len(selected[0].get('pages',[])), 'target ineligible')
         entry=selected[0]
@@ -240,7 +240,7 @@ def _execute(lock, token, activity, index, prepared, expected_prefix, evidence, 
         result_raw=read('worker-result.json')
         require(result_raw==writer.encoded(result) and read('worker-start.json')==pub.canonical({'binding':binding,'plan_sha256':pub.sha(plan_raw),'prefix_sha256':expected_prefix}), 'worker receipt drift')
         current=writer.scan_history(root,root/LEDGER,root/LEDGER/'requests')
-        verify_tips(pub.parse_catalog(actual),current)
+        verify_tips(pub.parse_catalog(actual),current,root=root)
         require(all(current.get(k)==v for k,v in history.items()) and len(current)==len(history)+(new_entry!=entry),'history drift')
         if new_entry!=entry:
             key=next(k for k in current if k not in history)

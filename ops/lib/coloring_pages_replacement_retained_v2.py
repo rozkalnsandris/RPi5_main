@@ -1,5 +1,6 @@
 """Independent composable v2 verifier; never imports the counterpart history verifier."""
 from pathlib import Path
+import re
 
 import coloring_pages_replacement_execution_v2 as execution
 import coloring_pages_sitemap_candidate_v1 as sitemap
@@ -27,7 +28,20 @@ def history_identity(history):
     return pub.sha(pub.canonical([[list(k), v[2]] for k, v in sorted(history.items())]))
 
 
-def verify_tips(entries, history):
+def legacy_safe_print(root, activity, index, url):
+    """Read-only recognition of the retired print-only A4-safe migration."""
+    if not isinstance(url, str) or '-a4-safe-' not in url:
+        return False
+    stem = 'print' if index is None else f'print-{index}'
+    match = re.fullmatch(rf'/media/{re.escape(activity)}/{stem}-a4-safe-({writer.HASH})\.png', url)
+    require(writer.matches(r'[a-z0-9]+(?:-[a-z0-9]+)*', activity) and match is not None
+            and root is not None, 'historical A4-safe print path')
+    require(pub.sha(writer.read_bytes(root/'public'/url[1:])) == match[1],
+            'historical A4-safe print identity mismatch')
+    return True
+
+
+def verify_tips(entries, history, *, root=None):
     tips = {}
     parents = set()
     for (activity, index, digest), (record, _, _) in history.items():
@@ -42,17 +56,32 @@ def verify_tips(entries, history):
         activity = entry['id']
         if 'pages' not in entry:
             require(not any(a == activity for a, _ in tips), 'lost activity slots')
+            legacy_safe_print(root, activity, None, entry.get('print'))
             continue
-        pub.slot_paths(entry)
-        for i, page in enumerate(entry['pages'], 1):
-            expected = tips.pop((activity,i), None) or {
-                'print': f'/media/{activity}/print-{i}.png',
-                'preview': f'/media/{activity}/preview-{i}.webp',
-                **({'thumb': f'/media/{activity}/thumb.webp'} if i == 1 else {})}
+        pages = entry['pages']
+        require(type(pages) is list and 2 <= len(pages) <= 12, 'activity page count')
+        require(type(pages[0]) is dict and all(entry.get(k) == pages[0].get(k)
+                for k in ('print', 'preview')), 'alias drift')
+        has_history = any(a == activity for a, _ in tips)
+        has_legacy = False
+        for i, page in enumerate(pages, 1):
+            require(type(page) is dict and all(type(page.get(k)) is str for k in ('print','preview')),
+                    'page shape')
+            expected = tips.pop((activity,i), None)
+            if expected is None:
+                legacy = legacy_safe_print(root, activity, i, page['print'])
+                require(not legacy or not has_history, 'historical A4-safe print has replacement history')
+                has_legacy |= legacy
+                expected = {
+                    'print': page['print'] if legacy else f'/media/{activity}/print-{i}.png',
+                    'preview': f'/media/{activity}/preview-{i}.webp',
+                    **({'thumb': f'/media/{activity}/thumb.webp'} if i == 1 else {})}
             actual = {k:page[k] for k in ('print','preview')}
             if i == 1:
                 actual['thumb'] = entry['thumb']
             require(actual == expected, 'current slot not unique committed tip')
+        # Only the historical grammar can admit a noncanonical activity ID.
+        require(writer.matches(writer.ID, activity) or has_legacy, 'activity ID')
     require(not tips, 'missing current history activity or slot')
 
 
@@ -122,7 +151,7 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
     old_raw, new_raw = stage('old-catalog.json'), stage('result-catalog.json')
     local = records[2]['evidence']
     old_paths, new_paths, entry = pub.catalog_delta(old_raw, new_raw, binding, local)
-    verify_tips(pub.parse_catalog(old_raw), accepted)
+    verify_tips(pub.parse_catalog(old_raw), accepted, root=root)
     old = next(e for e in pub.parse_catalog(old_raw) if e['id'] == ident)
     state = root / execution.LEDGER
     old_slots = [writer.slot_identity(root, state, ident, i, page, old['thumb'], history=accepted)
@@ -180,7 +209,7 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
         require(raw(files, f'{job}/manifest.json') == manifest_raw and raw(files, f'{job}/old_catalog.json') == old_raw
                 and raw(files, f'{job}/catalog.json') == new_raw and raw(files, f'{job}/committed.json') == writer.encoded(result),
                 'retained job receipt drift')
-    verify_tips(pub.parse_catalog(new_raw), accepted)
+    verify_tips(pub.parse_catalog(new_raw), accepted, root=root)
     require(stage('worker-result.json') == writer.encoded(result), 'retained result drift')
     termination = writer.decode(stage('termination.json'))
     require(type(termination) is dict and type(termination.get('pid')) is int and termination['pid'] > 0
@@ -229,5 +258,5 @@ def verify_retained(root, files, dirs, all_entries, history, expected_prefix, *,
         require(not paths & verified, 'overlapping request evidence')
         paths |= verified
     require(accepted == history and checkpoint == expected_prefix, 'orphan history or stale trusted checkpoint')
-    verify_tips(list(all_entries.values()), history)
+    verify_tips(list(all_entries.values()), history, root=root)
     return paths
