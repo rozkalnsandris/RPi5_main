@@ -165,11 +165,29 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .edit-preview .activity-preview-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,110px),1fr));gap:12px}
 .edit-preview .activity-preview-grid img{max-height:240px}
 .edit-preview .activity-preview-grid .replacement-action{display:block;width:100%;margin-top:6px;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:8px}
-#replaceDialog{width:min(720px,calc(100% - 24px));max-height:90vh;overflow:auto}
-.replacement-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.replacement-previews figure{margin:0;min-width:0;text-align:center}.replacement-previews img{display:block;width:100%;max-height:310px;object-fit:contain}.replacement-previews figcaption{font-size:13px;font-weight:700}
-#replaceDialog input{max-width:100%}#replaceDialog .dialog-actions{flex-wrap:wrap}
-@media(max-width:480px){.replacement-previews{grid-template-columns:1fr}.replacement-previews img{max-height:220px}#replaceDialog .dialog-actions button{width:100%}}
+/* Compact, independently scrollable replacement dialog; do not inherit mobile action reversal. */
+#replaceDialog{width:min(720px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:auto;padding:clamp(12px,3vw,24px);border:1px solid var(--line);border-radius:20px;background:#fff;color:var(--text);box-shadow:0 24px 70px rgb(16 40 77 / 28%)}
+#replaceDialog::backdrop{background:rgb(16 40 77 / 50%)}
+#replaceTitle{margin:0;font:800 clamp(22px,5vw,28px)/1.15 var(--font-display)}
+#replaceMeta{margin:2px 0 0;color:var(--muted);font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.replacement-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.replacement-previews figure{margin:0;min-width:0;text-align:center}
+.replacement-previews figcaption{margin-bottom:5px;font-size:13px;font-weight:800;line-height:1.3}
+.replacement-preview-frame{position:relative;display:grid;place-items:center;aspect-ratio:210/297;max-height:310px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.replacement-preview-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.replacement-preview-frame span{padding:8px;color:var(--muted);font-size:12px;line-height:1.35}
+.replacement-preview-frame img:not([hidden])+span{display:none}
+.replacement-file{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;min-width:0;padding:6px;border:1px solid #cfdaea;border-radius:12px}
+.replacement-file label{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid #cfe0f1;border-radius:8px;background:#f5f9ff;color:var(--blue-deep);font-size:13px;font-weight:800;cursor:pointer}
+.replacement-file:focus-within{outline:2px solid var(--blue-deep);outline-offset:2px}
+.replacement-file input:disabled+label{color:var(--muted);background:#edf1f6;cursor:not-allowed}
+#replaceFilename{min-width:0;font-size:13px;overflow-wrap:anywhere;color:var(--muted)}
+#replaceStatus{margin:10px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#replaceDialog .dialog-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:12px;padding-top:12px}
+#replaceDialog .dialog-actions button{width:100%;min-width:0;min-height:44px;padding:9px 10px;font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+#replaceDialog .dialog-actions button:focus-visible{outline:2px solid var(--blue-deep);outline-offset:2px}
+@media(max-width:620px){#replaceDialog .dialog-actions{grid-template-columns:repeat(2,minmax(0,1fr))}#replaceCancel{grid-column:1/-1}}
+@media(max-width:350px){.replacement-file{grid-template-columns:minmax(0,1fr)}}
 .activity-preview-error{color:#9c2424;font-size:13px;font-weight:700;overflow-wrap:anywhere}
 /* One navigation for every admin screen and the related dashboards. */
 .primary-nav{display:flex;align-items:center;gap:4px;min-width:0}
@@ -682,12 +700,19 @@ html{overflow-y:scroll}
       </article>
     </div>
   </section>
-<dialog id="replaceDialog" aria-labelledby="replaceTitle">
+<dialog id="replaceDialog" aria-labelledby="replaceTitle" aria-describedby="replaceMeta">
   <h2 id="replaceTitle">Replace page</h2>
-  <div class="replacement-previews"><figure><img id="replaceOld" alt="Current page"><figcaption>Current page</figcaption></figure><figure><img id="replaceNew" alt="Validated new print master" hidden><figcaption>New A4 page</figcaption></figure></div>
-  <div class="field"><label for="replaceFile">Corrected PNG (one file)</label><input id="replaceFile" type="file" accept="image/png,.png"></div>
+  <p id="replaceMeta"></p>
+  <div class="replacement-previews">
+    <figure><figcaption>Current page</figcaption><div class="replacement-preview-frame"><img id="replaceOld" alt="Current page"></div></figure>
+    <figure><figcaption>New A4 page</figcaption><div class="replacement-preview-frame"><img id="replaceNew" alt="Validated new print master" hidden><span>Preview after preparation</span></div></figure>
+  </div>
+  <div class="replacement-file">
+    <input id="replaceFile" class="sr-only" type="file" accept="image/png,.png" aria-describedby="replaceFilename">
+    <label for="replaceFile">Choose corrected PNG</label><span id="replaceFilename">No file selected</span>
+  </div>
   <p id="replaceStatus" role="status" aria-live="polite"></p>
-  <div class="dialog-actions"><button id="replaceCancel" class="secondary" type="button">Cancel / close</button><button id="replacePrepare" class="secondary" type="button" disabled>Prepare preview</button><button id="replaceConfirm" class="primary" type="button" disabled>Confirm replacement</button></div>
+  <div class="dialog-actions"><button id="replacePrepare" class="primary" type="button" disabled>Prepare preview</button><button id="replaceConfirm" class="primary" type="button" disabled>Confirm replacement</button><button id="replaceCancel" class="secondary" type="button">Cancel / close</button></div>
 </dialog>
 <section id="editDialog" class="container edit-page" data-page="edit" hidden aria-label="Edit catalog entry">
   <a class="back-link" href="#catalog">← Back to catalog</a>
@@ -1470,12 +1495,14 @@ function replacementReset(){
   var dialog=replacementElement("replaceDialog");if(dialog.open)dialog.close();
   ["replaceOld","replaceNew"].forEach(function(id){var img=replacementElement(id);img.onload=null;img.onerror=null;img.removeAttribute("src")});
   replacementElement("replaceNew").hidden=true;replacementElement("replaceFile").value="";
+  replacementElement("replaceFilename").textContent="No file selected";
   replacementElement("replacePrepare").disabled=true;replacementElement("replaceConfirm").disabled=true;
 }
 function replacementControls(s){
   if(replacementSelection!==s)return;
-  replacementElement("replacePrepare").disabled=s.busy||s.blocked||!!s.record;
-  replacementElement("replaceFile").disabled=s.busy||s.blocked||!!s.record;
+  var fileInput=replacementElement("replaceFile");
+  replacementElement("replacePrepare").disabled=s.busy||s.blocked||!!s.record||!fileInput.files||!fileInput.files.length;
+  fileInput.disabled=s.busy||s.blocked||!!s.record;
   replacementElement("replaceConfirm").disabled=s.busy||s.blocked||!s.record||!s.oldLoaded||!s.newLoaded;
   replacementElement("replaceCancel").disabled=s.busy;
 }
@@ -1494,12 +1521,18 @@ async function replacementShowPrepared(s,record){
 async function openReplacement(entry,index,old,print){
   if(!catalogData||catalogData.replacement_enabled!==true||editDirty()||editStale||print!==catalogPrintPath(entry,index)||!print){err("Save or reopen the catalog entry before replacing a page.");return}
   replacementReset();var s={id:entry.id,index:index,old:old,etag:editEtag,busy:true,blocked:false,record:null,oldLoaded:false,newLoaded:false};replacementSelection=s;
-  replacementElement("replaceTitle").textContent="Replace page "+index+" · ID "+entry.id;
+  replacementElement("replaceTitle").textContent="Replace page "+index;
+  replacementElement("replaceMeta").textContent="ID "+entry.id;
   var img=replacementElement("replaceOld");img.onload=function(){if(replacementSelection===s){s.oldLoaded=true;replacementControls(s)}};img.onerror=function(){s.blocked=true;replacementMessage(s,"Old preview could not be displayed.");replacementControls(s)};img.src="https://ausmalwiese.de"+print;
   replacementElement("replaceDialog").showModal();replacementMessage(s,"Checking replacement status…");replacementControls(s);
   try{var d=await adminFetch("/api/catalog/replacement/active");if(replacementSelection!==s)return;if(d.active){if(d.active.state==="PREPARED"&&d.active.activity_id===s.id&&d.active.page_index===s.index)await replacementShowPrepared(s,d.active);else{s.blocked=true;replacementMessage(s,"Another replacement is active or unresolved. Reopen its page for review.")}}else replacementMessage(s,"Select one corrected PNG.")}
   catch(e){s.blocked=true;replacementMessage(s,e.message)}finally{s.busy=false;replacementControls(s)}
 }
+replacementElement("replaceFile").onchange=function(){
+  var file=this.files&&this.files[0];
+  replacementElement("replaceFilename").textContent=file?file.name:"No file selected";
+  if(replacementSelection)replacementControls(replacementSelection);
+};
 replacementElement("replacePrepare").onclick=async function(){
   var s=replacementSelection;if(!s||s.busy||s.blocked||s.record)return;
   var file=replacementElement("replaceFile").files[0];if(!file||!(/\.png$/i).test(file.name)||file.size<=0||file.size>25*1024*1024){replacementMessage(s,"Select one PNG up to 25 MiB.");return}
