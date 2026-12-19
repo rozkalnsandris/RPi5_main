@@ -13,7 +13,7 @@ JOB = "network-health"
 EXPORTER = "network-health-blackbox:9115"
 QUERY = "example.org."
 FIELDS = {"gateway_ipv4", "adguard_ipv4", "monitoring_network",
-          "image_digest", "datasource_uid"}
+          "image_digest"}
 V6_FIELDS = {"gateway_ipv6", "adguard_ipv6"}
 PRIVATE_V4 = tuple(ipaddress.ip_network(x) for x in
                    ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
@@ -43,8 +43,6 @@ def binding(value):
         raise ValueError("use a verified user-defined monitoring network")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", value["image_digest"]):
         raise ValueError("explicit verified image digest required")
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", value["datasource_uid"]):
-        raise ValueError("invalid Grafana datasource UID")
     return value
 
 
@@ -116,58 +114,10 @@ def compose_config(b):
         "networks": {"monitoring": {"external": True, "name": b["monitoring_network"]}}}
 
 
-def dashboard(b):
-    datasource = {"type": "prometheus", "uid": b["datasource_uid"]}
-    def target(expr, legend, ref="A"):
-        return {"expr": expr, "legendFormat": legend, "refId": ref,
-                "interval": "5s", "range": True}
-    selector = 'job="network-health"'
-    def fresh(metric):
-        series = metric + "{" + selector + "}"
-        # Prometheus lookback may return an old sample during a TSDB gap.
-        # At most two nominal scrape intervals can represent current data.
-        return "(" + series + " and (time() - timestamp(" + series + ") <= 10))"
-    up = fresh("up")
-    probe = fresh("probe_success") + " and on(job,check) (" + up + " == 1)"
-    def panel(pid, title, kind, y, h, targets, unit="short", x=0, w=24):
-        p = {"id": pid, "title": title, "type": kind, "datasource": datasource,
-             "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": targets,
-             "interval": "5s", "maxDataPoints": 2500,
-             "fieldConfig": {"defaults": {"unit": unit}, "overrides": []}, "options": {}}
-        if kind == "state-timeline":
-            p["fieldConfig"]["defaults"].update({
-                "color": {"mode": "thresholds"},
-                "thresholds": {"mode": "absolute", "steps": [
-                    {"color": "red", "value": None}, {"color": "green", "value": 1}]},
-                "mappings": [{"type": "value", "options": {
-                    "0": {"text": "Failed", "color": "red"},
-                    "1": {"text": "OK", "color": "green"}}}],
-                "custom": {"spanNulls": False}})
-            p["options"] = {"mergeValues": True, "showValue": "never"}
-        else:
-            p["fieldConfig"]["defaults"]["custom"] = {"spanNulls": False}
-        return p
-    return {"uid": "rpi5-network-health-v1", "title": "Network Health",
-            "tags": ["network-health"], "schemaVersion": 39, "version": 1,
-            "timezone": "browser", "refresh": "10s",
-            "time": {"from": "now-30m", "to": "now"},
-            "panels": [
-                panel(1, "Probe availability (missing = unknown)", "state-timeline", 0, 9,
-                      [target(probe, "{{check}}")]),
-                panel(2, "Scrape availability", "state-timeline", 9, 8,
-                      [target(up, "{{check}}")]),
-                panel(3, "Probe duration", "timeseries", 17, 8,
-                      [target("(" + fresh("probe_duration_seconds") + " and on(job,check) (" + up + " == 1))*1000", "{{check}}")], "ms"),
-                panel(4, "Available host RAM (where collected)", "timeseries", 25, 7,
-                      [target("node_memory_MemAvailable_bytes / 1048576", "Available RAM")], "mbytes", 0, 12),
-                panel(5, "Wired carrier drops (5m, where collected)", "timeseries", 25, 7,
-                      [target('increase(node_network_carrier_down_changes_total{device="eth0"}[5m])', "Ethernet drops")], "short", 12, 12)]}
-
-
 def render(component, raw):
     b = binding(raw)
     builders = {"blackbox": lambda _: module_configs(), "scrape": scrape_config,
-                "compose": compose_config, "dashboard": dashboard}
+                "compose": compose_config}
     return builders[component](b)
 
 
@@ -182,7 +132,7 @@ def unique_pairs(pairs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("component", choices=("blackbox", "scrape", "compose", "dashboard"))
+    parser.add_argument("component", choices=("blackbox", "scrape", "compose"))
     args = parser.parse_args()
     try:
         # Private bindings only from stdin; don't echo invalid values.

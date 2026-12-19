@@ -2,8 +2,9 @@
 
 Status: **SOURCE CANDIDATE. NO LIVE AUTHORITY.** This package renders configuration only. It adds one
 small Blackbox Exporter service to the existing monitoring path, not another database, tunnel or app.
-Prometheus retains samples on its existing storage and Grafana displays them; the existing retention
-policy and all unrelated monitoring remain unchanged.
+Prometheus retains samples on its existing storage. Per owner decision after #1666, there is no
+Grafana dependency, dashboard, datasource lookup or UI change. Results are reviewed locally through
+the existing Prometheus read-only HTTP API using RDC. Retention and unrelated monitoring remain unchanged.
 
 ## Measurements and interpretation
 
@@ -25,9 +26,9 @@ configuration. Never probe actual client queries or a randomly generated flood o
 Time-align these rows with probe durations and existing memory/carrier metrics. A green local
 DNS probe can be a cache hit, so it does not prove upstream health. A 5-second sampler can miss
 a shorter outage. A complete monitoring or RPi5 outage leaves an observation gap, not an asserted
-network failure. The dashboard deliberately does not convert missing probe data into zero; it rejects samples
-older than two scrape intervals (10 seconds), instead of allowing Prometheus lookback to retain
-a misleading healthy state during an observation gap.
+network failure. When reviewing results, never convert missing probe data into zero. Reject samples older than two
+scrape intervals (10 seconds), instead of allowing Prometheus lookback to retain a misleading
+healthy state during an observation gap.
 The initial deployment is IPv4. Optional IPv6 uses an explicit pair of separately verified stable
 ULA gateway/AdGuard targets and a functioning IPv6 monitoring network; it never falls back to IPv4.
 Do not enable it for link-local-only gateway mappings or unverified connectivity.
@@ -37,26 +38,24 @@ This is a wired RPi5 observation, not an observation of individual Wi-Fi bands o
 
 `scripts/render-network-health.py` is an offline, stdout-only renderer. It accepts a strict private
 JSON object via stdin and does not inspect the live host, call a network endpoint, or save anything.
-Do not store actual bindings, rendered scrape targets, private dashboard datasource identity, logs,
-or configuration trees in Git. Synthetic test values in `tests/test-network-health.py` are not real
+Do not store actual bindings, rendered scrape targets, private logs, or configuration trees in Git. Synthetic test values in `tests/test-network-health.py` are not real
 device addresses.
 
 Required private keys: `gateway_ipv4`, `adguard_ipv4` (distinct RFC1918 addresses);
 `monitoring_network` (existing trusted user-defined Docker network); `image_digest`
-(verified ARM64 image/manifest SHA-256 digest for `prom/blackbox-exporter:v0.30.0`);
-`datasource_uid` (existing Prometheus datasource UID). Optional `gateway_ipv6` and
+(verified ARM64 image/manifest SHA-256 digest for `prom/blackbox-exporter:v0.30.0`).
+Optional `gateway_ipv6` and
 `adguard_ipv6` must be supplied together, stable ULA only. A digest shape check is not provenance:
 the later operator must resolve and verify the actual official release image and ARM64 support.
 
 In a **separately approved** private staging directory, the owner supplies the binding and renders
-all four files. The following illustrates the renderer only, not authorization or an installation
+all three files. The following illustrates the renderer only, not authorization or an installation
 command. The binding is not echoed; arrange permissions so the non-root exporter can read only
 the non-secret `blackbox.json` bind mount.
 
     python3 scripts/render-network-health.py blackbox < private-bindings.json > blackbox.json
     python3 scripts/render-network-health.py compose < private-bindings.json > compose.json
     python3 scripts/render-network-health.py scrape < private-bindings.json > scrape.json
-    python3 scripts/render-network-health.py dashboard < private-bindings.json > dashboard.json
 
 JSON is valid YAML syntax for these configuration consumers. `scrape.json` is a fragment with
 one scrape job, **not** replacement of the full existing Prometheus configuration.
@@ -69,7 +68,7 @@ Do not infer protected configuration access or service reload rights from this d
 Before any host change:
 
 1. Verify the current runtime and existing monitoring network, Docker ARM64 support, exact image
-   digest, existing Prometheus job namespace, datasource UID, existing service/config ownership,
+   digest, existing Prometheus job namespace, existing service/config ownership,
    resource headroom and existing retention. Do not copy raw configs or enumerate client identities
    to GitHub. Refuse default/host network, ambiguous or non-monitoring network, inaccessible
    endpoints, collisions, untrusted participants or inadequate memory. Do not create a new network,
@@ -86,9 +85,8 @@ Before any host change:
    separately authorized reversible backup/restore procedure; no raw configurations in Git.
    Confirm that the exporter endpoint is reachable solely within the approved trusted network.
    It accepts target parameters, so never expose it to LAN clients or the internet. Abort rather
-   than attach it to a network with untrusted peers. Grafana import/provisioning must reuse the
-   existing datasource and not modify any other dashboard; do not overwrite a UID collision.
-4. Only under exact authority start the single exporter and apply the one scrape job and dashboard.
+   than attach it to a network with untrusted peers. No Grafana credentials, queries or changes.
+4. Only under exact authority start the single exporter and apply the one scrape job.
    Validate `up=1` and `probe_success=1` for each expected probe, compare direct harmless DNS
    from the host, verify sampled durations, missing-data behavior, healthy existing monitoring,
    memory within its cap and absence of public ports. Treat a failed/ambiguous check as STOP with
@@ -96,10 +94,35 @@ Before any host change:
    Observe a representative 24-hour window before claiming improvement. No changes to household
    DNS, router or backup retention are part of this deployment.
 
-The seven offline regression tests validate JSON structure, target mapping, strict binding and
-dashboard semantics; they are not a claim that the pinned binary, installed topology, exporter
-runtime, Grafana rendering or 24-hour monitor has been verified. Those remain explicit preflight
-and postflight gates.
+The seven offline regression tests validate JSON structure, target mapping, strict binding,
+metric allowlisting and the collection-only CLI. They do not prove the pinned binary, installed
+topology, exporter runtime or 24-hour monitor has been verified. Those remain preflight and
+postflight gates.
+
+## Read results locally (no UI)
+
+Use GET `/api/v1/query_range` on the existing local Prometheus endpoint with explicit Unix start
+and end times, `step=5s`, `timeout=5s`, and query windows no larger than 30 minutes initially.
+Do not export all raw time series, expose Prometheus publicly, or create a separate database.
+Only query this job (and explicitly approved host context, if available). These are PromQL
+expressions for separate requests:
+
+```promql
+up{job="network-health"} and (time() - timestamp(up{job="network-health"}) <= 10)
+```
+
+```promql
+(probe_success{job="network-health"} and (time() - timestamp(probe_success{job="network-health"}) <= 10)) and on(job,check) (up{job="network-health"} == 1 and (time() - timestamp(up{job="network-health"}) <= 10))
+```
+
+```promql
+(probe_duration_seconds{job="network-health"} and (time() - timestamp(probe_duration_seconds{job="network-health"}) <= 10)) and on(job,check) (up{job="network-health"} == 1 and (time() - timestamp(up{job="network-health"}) <= 10))
+```
+
+Look for coinciding failures by check label; identify scrape failures separately. A missing
+observation is unknown, not a confirmed outage or a successful probe. Report intervals and
+patterns, rather than raw target addresses or client identities. The actual retained duration
+is limited by the existing time and size retention policies.
 
 ## Official references
 
@@ -110,4 +133,4 @@ and postflight gates.
 - https://prometheus.io/docs/prometheus/latest/storage/
 - https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness
 - https://prometheus.io/docs/prometheus/latest/command-line/promtool/
-- https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/state-timeline/
+- https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries
