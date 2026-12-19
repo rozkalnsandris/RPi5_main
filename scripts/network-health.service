@@ -1,0 +1,27 @@
+[Unit]
+Description=Local network health sampler
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=andris
+ExecStart=/usr/bin/python3 -B /opt/network-health/network-health.py run
+StateDirectory=network-health
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+MemoryMax=96M
+TasksMax=32
+CPUQuota=25%
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

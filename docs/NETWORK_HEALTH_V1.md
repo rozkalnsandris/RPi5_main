@@ -1,136 +1,100 @@
-# Network Health v1 — RPi5-local symptom correlation (#1665)
+# Network Health v1 — standalone RPi5 collector (#1665)
 
-Status: **SOURCE CANDIDATE. NO LIVE AUTHORITY.** This package renders configuration only. It adds one
-small Blackbox Exporter service to the existing monitoring path, not another database, tunnel or app.
-Prometheus retains samples on its existing storage. Per owner decision after #1666, there is no
-Grafana dependency, dashboard, datasource lookup or UI change. Results are reviewed locally through
-the existing Prometheus read-only HTTP API using RDC. Retention and unrelated monitoring remain unchanged.
+Status: **SOURCE CANDIDATE. NO LIVE AUTHORITY.** Owner changed the implementation
+after #1666/#1667; neither previous Blackbox candidate was deployed. The shared
+Docker network is unsuitable for an arbitrary-target exporter. This source
+supersedes the old renderer: one small Python process, one private SQLite DB,
+one systemd service. No changes to Docker, Prometheus, Grafana, AdGuard, router,
+firewall, ports, tunnels or existing databases. No additional packages.
 
-## Measurements and interpretation
+## What is collected
 
-Each target is a separate Prometheus scrape every five seconds, with a four-second scrape timeout
-and a three-second Blackbox probe deadline. All endpoints are IP literals to avoid accidental
-dependency on AdGuard for the tests themselves. The fixed, ordinary query is `example.org.` A.
-DNS success requires a NOERROR response containing a nonzero A answer, not merely a UDP reply.
-Public DNS is an independent **plaintext comparison probe**, not a change to household resolver
-configuration. Never probe actual client queries or a randomly generated flood of domains.
+Six independent IPv4 probes start together on a five-second monotonic cadence.
+Each subprocess has a three-second deadline; missed cycles are not backfilled.
 
-| Check | What failure suggests (not proves) |
+| Check | Possible meaning of failure |
 | --- | --- |
-| LAN gateway ICMP | Local wired path, gateway, probe permissions or ICMP response issue |
-| WAN Cloudflare + Google ICMP | Possible WAN path problem if both fail while gateway succeeds; single-host ICMP loss alone is inconclusive |
-| AdGuard UDP and TCP DNS | Local DNS service/path or upstream trouble; UDP-only versus TCP-only failure can help isolate transport |
-| Public resolver UDP DNS | Independent public DNS connectivity comparison; can be blocked by policy even while internet works |
-| Prometheus `up` | Exporter/scrape unavailable, including observation-path failure; not proof of network outage |
+| LAN gateway ICMP | Wired LAN, gateway or ICMP response |
+| WAN Cloudflare and Google ICMP | Both failing with gateway healthy may indicate WAN trouble |
+| Local AdGuard UDP and TCP DNS | Local DNS/path or upstream trouble |
+| Public resolver UDP DNS | Independent public DNS comparison, possibly blocked by policy |
 
-Time-align these rows with probe durations and existing memory/carrier metrics. A green local
-DNS probe can be a cache hit, so it does not prove upstream health. A 5-second sampler can miss
-a shorter outage. A complete monitoring or RPi5 outage leaves an observation gap, not an asserted
-network failure. When reviewing results, never convert missing probe data into zero. Reject samples older than two
-scrape intervals (10 seconds), instead of allowing Prometheus lookback to retain a misleading
-healthy state during an observation gap.
-The initial deployment is IPv4. Optional IPv6 uses an explicit pair of separately verified stable
-ULA gateway/AdGuard targets and a functioning IPv6 monitoring network; it never falls back to IPv4.
-Do not enable it for link-local-only gateway mappings or unverified connectivity.
-This is a wired RPi5 observation, not an observation of individual Wi-Fi bands or devices.
+DNS uses a fixed ordinary A query for example.org. No actual household queries or
+client identities are read. UDP does not fall back to TCP. A returned nonzero A
+answer with NOERROR and no truncation counts as success. A cache hit can mask
+upstream trouble; individual ICMP targets can ignore requests. IPv6 and per-device
+Wi-Fi measurement are outside v1. A wired probe can miss very short stalls and
+cannot directly establish what happened to any individual wireless device.
 
-## Source and binding procedure
+Records contain Unix UTC milliseconds at sample start, six statuses (1 OK,
+0 observed failure, NULL local/tool error) and six elapsed times in milliseconds
+(including subprocess overhead; not pure RTT). No addresses, raw DNS responses
+or payloads in the DB. Monitoring shutdown leaves a gap, never synthesized
+success or failure.
 
-`scripts/render-network-health.py` is an offline, stdout-only renderer. It accepts a strict private
-JSON object via stdin and does not inspect the live host, call a network endpoint, or save anything.
-Do not store actual bindings, rendered scrape targets, private logs, or configuration trees in Git. Synthetic test values in `tests/test-network-health.py` are not real
-device addresses.
+## Local storage and resource bounds
 
-Required private keys: `gateway_ipv4`, `adguard_ipv4` (distinct RFC1918 addresses);
-`monitoring_network` (existing trusted user-defined Docker network); `image_digest`
-(verified ARM64 image/manifest SHA-256 digest for `prom/blackbox-exporter:v0.30.0`).
-Optional `gateway_ipv6` and
-`adguard_ipv6` must be supplied together, stable ULA only. A digest shape check is not provenance:
-the later operator must resolve and verify the actual official release image and ARM64 support.
+- /var/lib/network-health/health.sqlite3, private owner directory, one row per cycle.
+- 15 days / 259,200 rows maximum, oldest records removed during writes.
+  SQLite reuses freed pages; the file need not shrink on every deletion.
+- Main SQLite file bounded to 64 MiB (4 KiB pages); transient rollback journal
+  and filesystem metadata require additional headroom. Reserve at least 256 MiB.
+- DELETE journal, FULL synchronous transactions, bounded 1 MiB SQLite cache.
+- Non-root andris account, no new privileges or capabilities; 96 MiB memory,
+  32 tasks and 25% of one CPU maximum. Only network-health service is changed.
+- No listener or web UI; report uses SQLite mode=ro and query_only.
 
-In a **separately approved** private staging directory, the owner supplies the binding and renders
-all three files. The following illustrates the renderer only, not authorization or an installation
-command. The binding is not echoed; arrange permissions so the non-root exporter can read only
-the non-secret `blackbox.json` bind mount.
+## Exact later LIVE preflight and procedure
 
-    python3 scripts/render-network-health.py blackbox < private-bindings.json > blackbox.json
-    python3 scripts/render-network-health.py compose < private-bindings.json > compose.json
-    python3 scripts/render-network-health.py scrape < private-bindings.json > scrape.json
+Source work neither installs nor starts anything. After reviewed merge and exact
+main CI, use one separately authorized host operation. Verify rpi5/ARM64, source
+SHA, exact current absence of this service, files and DB, disk/memory headroom,
+and existing /usr/bin/python3 with sqlite3, /usr/bin/ping, /usr/bin/dig and systemd.
+Do not install missing dependencies or change ping_group_range, capabilities,
+sudoers, firewall or DNS to make a check pass. Verify the actual mounted wired
+route, RPi5 AdGuard LAN address and access to UDP/TCP DNS without raw protected
+config or secrets. Both private IPv4 addresses must be distinct RFC1918 addresses.
+Verify the unprivileged ping mechanism under no-new-privileges and empty capability
+bounding set; do not broaden service privilege if incompatible.
 
-JSON is valid YAML syntax for these configuration consumers. `scrape.json` is a fragment with
-one scrape job, **not** replacement of the full existing Prometheus configuration.
+One bounded authorized operation installs the reviewed script to
+/opt/network-health/network-health.py (root owned, read-only to service), unit
+to /etc/systemd/system/network-health.service, and private JSON binding to
+/etc/network-health/bindings.json (root:andris, 0640, with traversable parent;
+no secret or real binding in Git). JSON keys are gateway_ipv4 and adguard_ipv4.
+Use a privately staged compatibility check as the service user; the check
+command issues only the six probes and returns 2 for a local/tool error, no DB
+writes. A zero status for a probe is a real observation, not successful connectivity.
+Validate the unit with systemd-analyze verify and Python syntax before enabling
+only this service. systemd creates the private StateDirectory as the service user.
+Start/enable only after all checks pass. No changes to any other service. Verify
+two or more complete cycles approximately five seconds apart, per-check results,
+no unknown local/tool statuses, database permissions/size, healthy existing
+services and actual resource use. If anything is failed or ambiguous, preserve
+sanitized evidence and STOP; no automatic operator retry, cleanup or rollback.
+Normal runtime restart-on-failure is bounded by the unit's start limit.
 
-## Later exact LIVE gate and bounded preflight
+## Review through RDC, no Grafana
 
-After the source is reviewed, merged and exact-main CI passes, request one explicitly scoped
-LIVE authorization for the verified host, source SHA, target identities and exact mutations.
-Do not infer protected configuration access or service reload rights from this document.
-Before any host change:
+After separately authorized deployment, run the report command locally as the
+database owner (no credential, UI, or network endpoint required):
 
-1. Verify the current runtime and existing monitoring network, Docker ARM64 support, exact image
-   digest, existing Prometheus job namespace, existing service/config ownership,
-   resource headroom and existing retention. Do not copy raw configs or enumerate client identities
-   to GitHub. Refuse default/host network, ambiguous or non-monitoring network, inaccessible
-   endpoints, collisions, untrusted participants or inadequate memory. Do not create a new network,
-   publish a port, change firewall/DNS or bypass restrictions to make a probe pass.
-2. Stage privately; validate generated Compose using the installed Compose parser; validate
-   Blackbox's mounted file with the exact image's `--config.check`, then validate actual mount
-   readability and ICMP permission. The service runs as UID/GID 65534, drops all capabilities,
-   uses container-local ping_group_range, read-only filesystem, 64 MiB ceiling and fixed PID/CPU
-   bounds. If the kernel/container fails this least-privilege ICMP configuration, STOP; do not
-   add capabilities or use privileged/host networking as an unapproved workaround.
-3. Independently validate the existing Prometheus configuration plus *only* the new scrape job
-   with the installed version's `promtool check config` before the precisely authorized apply/reload.
-   Preserve unrelated jobs, storage and retention. Keep private exact predecessor fingerprints and
-   separately authorized reversible backup/restore procedure; no raw configurations in Git.
-   Confirm that the exporter endpoint is reachable solely within the approved trusted network.
-   It accepts target parameters, so never expose it to LAN clients or the internet. Abort rather
-   than attach it to a network with untrusted peers. No Grafana credentials, queries or changes.
-4. Only under exact authority start the single exporter and apply the one scrape job.
-   Validate `up=1` and `probe_success=1` for each expected probe, compare direct harmless DNS
-   from the host, verify sampled durations, missing-data behavior, healthy existing monitoring,
-   memory within its cap and absence of public ports. Treat a failed/ambiguous check as STOP with
-   public-safe evidence; no automatic retry, cleanup, rollback, forced outage or widening.
-   Observe a representative 24-hour window before claiming improvement. No changes to household
-   DNS, router or backup retention are part of this deployment.
+    python3 -B /opt/network-health/network-health.py report --hours 24
 
-The seven offline regression tests validate JSON structure, target mapping, strict binding,
-metric allowlisting and the collection-only CLI. They do not prove the pinned binary, installed
-topology, exporter runtime or 24-hour monitor has been verified. Those remain preflight and
-postflight gates.
+The command only opens the existing dedicated database read-only. It returns
+observed cycle count, first/last timestamp, latest sample age, per-check
+success/failure/unknown totals, maximum elapsed time and up to 100 recent
+problem cycles. Long gaps between timestamps are counted separately; a missing
+beginning or end of the observation window is not a measured outage. Use epoch
+timestamps to correlate user-observed stalls; clock corrections can also create
+gaps or duplicate timestamps. Report only fixed labels, time intervals and
+aggregates; no other application data access. The window is bounded to 1–24 hours
+per query. Observe representative 24 hours before asserting improvement.
 
-## Read results locally (no UI)
+## References
 
-Use GET `/api/v1/query_range` on the existing local Prometheus endpoint with explicit Unix start
-and end times, `step=5s`, `timeout=5s`, and query windows no larger than 30 minutes initially.
-Do not export all raw time series, expose Prometheus publicly, or create a separate database.
-Only query this job (and explicitly approved host context, if available). These are PromQL
-expressions for separate requests:
-
-```promql
-up{job="network-health"} and (time() - timestamp(up{job="network-health"}) <= 10)
-```
-
-```promql
-(probe_success{job="network-health"} and (time() - timestamp(probe_success{job="network-health"}) <= 10)) and on(job,check) (up{job="network-health"} == 1 and (time() - timestamp(up{job="network-health"}) <= 10))
-```
-
-```promql
-(probe_duration_seconds{job="network-health"} and (time() - timestamp(probe_duration_seconds{job="network-health"}) <= 10)) and on(job,check) (up{job="network-health"} == 1 and (time() - timestamp(up{job="network-health"}) <= 10))
-```
-
-Look for coinciding failures by check label; identify scrape failures separately. A missing
-observation is unknown, not a confirmed outage or a successful probe. Report intervals and
-patterns, rather than raw target addresses or client identities. The actual retained duration
-is limited by the existing time and size retention policies.
-
-## Official references
-
-- https://github.com/prometheus/blackbox_exporter/releases/tag/v0.30.0
-- https://github.com/prometheus/blackbox_exporter/blob/master/CONFIGURATION.md
-- https://github.com/prometheus/blackbox_exporter#permissions
-- https://prometheus.io/docs/guides/multi-target-exporter/
-- https://prometheus.io/docs/prometheus/latest/storage/
-- https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness
-- https://prometheus.io/docs/prometheus/latest/command-line/promtool/
-- https://prometheus.io/docs/prometheus/latest/querying/api/#range-queries
+- https://docs.python.org/3/library/sqlite3.html
+- https://www.sqlite.org/pragma.html#pragma_max_page_count
+- https://www.sqlite.org/pragma.html#pragma_journal_mode
+- https://bind9.readthedocs.io/en/stable/manpages.html#dig-dns-lookup-utility
+- https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
