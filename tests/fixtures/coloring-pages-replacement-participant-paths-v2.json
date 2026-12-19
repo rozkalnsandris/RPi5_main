@@ -17,7 +17,7 @@
   },
   "backup-and-restore": {
     "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_backup_v2.py": "ops/lib/coloring_pages_replacement_backup_v2.py",
-    "/usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core": "ops/bin/rpi5-backup",
+    "/usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core": null,
     "/usr/local/sbin/rpi5-backup": "ops/bin/rpi5-backup-serialized"
   },
   "bulk-links": {

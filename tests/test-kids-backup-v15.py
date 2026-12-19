@@ -37,6 +37,36 @@ def encode(data):
 
 
 class V15Tests(unittest.TestCase):
+    def test_coloring_pages_successor_preserves_exact_v15(self):
+        candidate_gen=runpy.run_path(str(ROOT/'scripts/render-coloring-pages-backup-v15.py'))
+        original=SOURCE.encode('utf-8')
+        expected=hashlib.sha256(original).hexdigest()
+        generated=candidate_gen['render'](original,expected)
+        hook,verify=candidate_gen['HOOK'],candidate_gen['VERIFY']
+        self.assertEqual(generated.count(hook),1)
+        self.assertEqual(generated.count(verify),1)
+        self.assertEqual(generated.replace(hook,b'',1).replace(verify,b'',1),original)
+        self.assertLess(generated.index(b'\nkids_snapshot\n'),generated.index(hook))
+        self.assertLess(generated.index(hook),generated.index(b'tar --numeric-owner'))
+        self.assertLess(generated.index(b'age -d -i'),generated.index(verify))
+        self.assertLess(generated.index(verify),generated.index(b'rclone copyto'))
+        self.assertIn(b'./backup-metadata/coloring-pages-replacement-v2.json',verify)
+        subprocess.run(['bash','-n'],input=generated,check=True)
+        for invalid,pin in ((original,'0'*64),(generated,hashlib.sha256(generated).hexdigest()),
+                            (V14.encode(),DIGEST),(original+b'\n'+candidate_gen['ANCHOR'],
+                             hashlib.sha256(original+b'\n'+candidate_gen['ANCHOR']).hexdigest())):
+            with self.assertRaises(ValueError):
+                candidate_gen['render'](invalid,pin)
+        template=(ROOT/'ops/contracts/coloring-pages-replacement-participants-v2.json').read_bytes()
+        contract=candidate_gen['materialize_contract'](template,generated)
+        parsed=json.loads(contract)
+        pins=parsed['participants']['backup-and-restore']['installed']
+        self.assertEqual(pins[candidate_gen['CORE']],hashlib.sha256(generated).hexdigest())
+        pins[candidate_gen['CORE']]=None
+        self.assertEqual(parsed,json.loads(template))
+        with self.assertRaises(ValueError):
+            candidate_gen['materialize_contract'](contract,generated)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -30,6 +30,8 @@ EMPTY_PREFIX = pub.sha(pub.canonical([]))
 CONFIG = Path('/etc/coloring-pages-replacement/runtime-v2.json')
 SCHEMA = 'rozkalns.rpi5-main.coloring-pages-replacement-runtime.v2'
 CHECKPOINT_SCHEMA = 'rozkalns.rpi5-main.coloring-pages-replacement-checkpoint.v2'
+PRIVATE_BACKUP_SOURCES = frozenset(('/usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core',
+                                    '/usr/local/sbin/rpi5-backup'))
 require = reservation.require
 
 
@@ -61,6 +63,19 @@ def read_fixed(path, uid, gid, mode, limit):
     require(len(raw) == before.st_size and fingerprint(path.lstat()) == fingerprint(before),
             'runtime file path drift')
     return raw
+
+
+def private_backup_fingerprint(path):
+    # ADMIN is deliberately unprivileged. Never chmod or disclose the private
+    # rendered backup source (it contains host-specific DB bindings).
+    for parent in path.parents:
+        safe_dir(parent,0)
+    info=path.lstat()
+    require(path.resolve(strict=True)==path and stat.S_ISREG(info.st_mode)
+            and (info.st_uid,info.st_gid,info.st_nlink)==(0,0,1)
+            and stat.S_IMODE(info.st_mode)==0o750 and 0<info.st_size<=2*1024*1024,
+            'unsafe private backup source')
+    return list(fingerprint(info))
 
 
 def canonical_object(raw):

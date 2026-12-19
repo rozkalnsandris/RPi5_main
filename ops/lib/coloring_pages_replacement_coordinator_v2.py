@@ -48,17 +48,36 @@ def verified_inventory(config):
     for name,status in reservation.PARTICIPANTS.items():
         spec=contract['participants'][name]
         observed=attestation['participants'][name]
+        private=runtime.PRIVATE_BACKUP_SOURCES if name=='backup-and-restore' else frozenset()
+        observed_keys={'status','source_identity_sha256','exclusion_or_guard_sha256'}
+        if private:
+            observed_keys.add('private_file_fingerprints')
         require(set(spec)=={'status','installed'} and spec['status']==status
                 and type(spec['installed']) is dict
-                and set(observed)=={'status','source_identity_sha256','exclusion_or_guard_sha256'}
+                and set(observed)==observed_keys
                 and observed['status']==status
                 and writer.matches(writer.HASH,observed['exclusion_or_guard_sha256']),
                 'participant source/evidence mismatch')
+        if private:
+            require(private<=set(spec['installed'])
+                    and type(observed['private_file_fingerprints']) is dict
+                    and set(observed['private_file_fingerprints'])==private,
+                    'private backup source coverage')
         observed_sources={}
         for filename,digest in spec['installed'].items():
             path=Path(filename)
             require(path.is_absolute() and path.is_relative_to('/usr/local')
                     and writer.matches(writer.HASH,digest),'invalid installed source pin')
+            if filename in private:
+                # The root operator verifies SHA-256 without disclosing the
+                # bytes; the reviewed attestation binds the exact fingerprint.
+                # Root-only backup invocation also rehashes both sources.
+                pin=observed['private_file_fingerprints'][filename]
+                require(type(pin) is list and all(type(n) is int for n in pin)
+                        and pin==runtime.private_backup_fingerprint(path),
+                        'private backup source fingerprint drift')
+                observed_sources[filename]=digest
+                continue
             runtime.safe_dir(path.parent,0)
             info=path.lstat()
             require(stat.S_IMODE(info.st_mode) in (0o644,0o755),'installed source mode')

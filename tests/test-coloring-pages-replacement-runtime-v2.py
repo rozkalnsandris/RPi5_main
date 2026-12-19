@@ -257,7 +257,50 @@ class RuntimeTest(unittest.TestCase):
         for name,paths in roles.items():
             pinned=contract['participants'][name]
             self.assertEqual(pinned['status'],reservation.PARTICIPANTS[name])
-            self.assertEqual(pinned['installed'],{dst:pub.sha((root/src).read_bytes()) for dst,src in paths.items()})
+            self.assertEqual(pinned['installed'],{dst:pub.sha((root/src).read_bytes()) if src else None
+                                                  for dst,src in paths.items()})
+        self.assertEqual({dst for paths in roles.values() for dst,src in paths.items() if src is None},
+                         {'/usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core'})
+
+    def test_private_backup_source_attestation_binds_digest_and_fingerprint(self):
+        import coloring_pages_replacement_coordinator_v2 as coordinator
+        private=runtime.PRIVATE_BACKUP_SOURCES
+        fingerprints={p:list(range(9)) for p in private}
+        contract={'schema':'replacement-participants-v2','participants':{
+            name:{'status':status,'installed':{p:'b'*64 for p in private} if name=='backup-and-restore' else {}}
+            for name,status in reservation.PARTICIPANTS.items()}}
+        observed={name:{'status':status,'source_identity_sha256':pub.sha(pub.canonical(contract['participants'][name]['installed'])),
+                         'exclusion_or_guard_sha256':'c'*64}
+                  for name,status in reservation.PARTICIPANTS.items()}
+        observed['backup-and-restore']['private_file_fingerprints']=fingerprints
+        def verify():
+            contract_raw=pub.canonical(contract)
+            attestation={'schema':'replacement-installed-coverage-v2','scope':'ACTUAL_RPI5',
+                'contract_sha256':pub.sha(contract_raw),'scheduler_inventory_sha256':'a'*64,
+                'direct_writer_exclusion_sha256':'a'*64,'serialized_backup_restore_sha256':'a'*64,
+                'participants':observed}
+            attestation_raw=pub.canonical(attestation)
+            def read(path,*args):
+                # The unprivileged coordinator must never open the private sources.
+                self.assertIn(path,(coordinator.CONTRACT,coordinator.ATTESTATION))
+                return contract_raw if path==coordinator.CONTRACT else attestation_raw
+            with patch.object(runtime,'read_fixed',side_effect=read),patch.object(runtime,'safe_dir'), \
+                 patch.object(reservation,'missing',return_value=True), \
+                 patch.object(runtime,'private_backup_fingerprint',return_value=list(range(9))) as fp:
+                result=coordinator.verified_inventory({'participant_contract_sha256':pub.sha(contract_raw),
+                    'participant_evidence_sha256':pub.sha(attestation_raw)})
+                self.assertEqual({str(c.args[0]) for c in fp.call_args_list},private)
+                return result
+        self.assertEqual(verify()['backup-and-restore']['status'],'EXCLUDED')
+        one=next(iter(private))
+        fingerprints[one]=[0]*9
+        with self.assertRaisesRegex(reservation.Block,'fingerprint drift'): verify()
+        fingerprints[one]=list(range(9))
+        del observed['backup-and-restore']['private_file_fingerprints']
+        with self.assertRaises(reservation.Block): verify()
+        observed['backup-and-restore']['private_file_fingerprints']=fingerprints
+        contract['participants']['backup-and-restore']['installed'][one]=None
+        with self.assertRaisesRegex(reservation.Block,'invalid installed source pin'): verify()
 
     def test_exact_counterpart_runtime_source(self):
         path=os.environ.get('REPLACEMENT_RUNTIME_COUNTERPART')
