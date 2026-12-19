@@ -201,9 +201,16 @@ class Tests(unittest.TestCase):
         entries=f.catalog();legacy=next(e for e in entries if e['id']==legacy_id)
         old=legacy['pages'][1]['print'];raw=(root/('public'+old)).read_bytes()
         safe=old[:-4]+'-a4-safe-'+pub.sha(raw)+'.png'
-        f.put('public'+safe,raw);legacy['pages'][1]['print']=safe
+        # Preserve the importer's public file modes: f.put() creates private
+        # 0600 fixture evidence and is not the historical migration writer.
+        shutil.copy2(root/('public'+old),root/('public'+safe))
+        legacy['pages'][1]['print']=safe
         entries.sort(key=lambda e:e['id']!=target_id)
-        f.put('public/catalog.json',writer.encoded(entries));f.update_sitemap()
+        catalog_path=root/'public/catalog.json'
+        self.assertEqual(stat.S_IMODE(catalog_path.stat().st_mode),0o644)
+        catalog_path.write_bytes(writer.encoded(entries))
+        f.update_sitemap()
+        self.assertEqual(stat.S_IMODE(catalog_path.stat().st_mode),0o644)
         for rel in (coordinator.SEALED,coordinator.RES):
             (root/rel).mkdir(mode=0o700)
         trusted=Path(f.trust.name)
