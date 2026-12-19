@@ -49,7 +49,7 @@ SOURCE_PINS = {
     'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': '3964bfb81c87e7637ee7091f12036ec9828e2bb755439af91530d3749c631218'},
     'catalog-hide-alphabet-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '6cea35a4cdd7f14b41917a0b833e61efe0db3f030b1b54ddd2c799547475713a'},
     'catalog-hide-alphabet-stale-sitemap-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-stale-sitemap-20261021': '842c3fa561b07036f6597d00ec3aeb156cc671a75aa6fc841ea20bef5dc88336'},
-    'backup-and-restore': {'ops/bin/rpi5-backup': 'cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91', 'ops/bin/rpi5-backup-serialized': 'c66787dc36a7002ce93a9515f4c0a454af7828d4ee20d32b9cfaca36d3260340'},
+    'backup-and-restore': {'ops/bin/rpi5-backup': 'cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91', 'ops/bin/rpi5-backup-serialized': 'ec58292016ae3daf72a848651aac4c1d442b9b8555992769e2328e7a2b8febb0'},
     'direct-importer-and-other-writers': {},
 }
 

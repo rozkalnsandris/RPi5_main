@@ -119,12 +119,15 @@ update the pins rather than remove assertions. The immutable shared
 reservation/publication bytes used in the worker are unchanged.
 
 `ops/contracts/coloring-pages-replacement-participants-v2.json` defines the
-complete named source identity contract and exact root-controlled installed
+complete named source identity template and exact root-controlled installed
 paths; the source mapping in
 `tests/fixtures/coloring-pages-replacement-participant-paths-v2.json` is
 independently checked by CI. The root-owned installed contract is
 `/usr/local/lib/coloring-pages-replacement/participants-v2.json`.
-Installation of those bytes is **not** authorized by this source PR.
+The V15 private core pin is deliberately null in the tracked template; the
+reviewed offline materializer fills only that one pin with the exact generated
+successor digest. A raw template is not an installable contract. Installation
+of any bytes is **not** authorized by this source PR.
 
 The separately reviewed ACTUAL_RPI5 attestation at
 `/etc/coloring-pages-replacement/participants-v2.json` must bind that exact
@@ -134,14 +137,53 @@ Required keys: schema `replacement-installed-coverage-v2`, scope
 `ACTUAL_RPI5`, contract_sha256, scheduler_inventory_sha256,
 direct_writer_exclusion_sha256, serialized_backup_restore_sha256, and
 participants (exact named set, each with status, source_identity_sha256,
-exclusion_or_guard_sha256). The application independently hashes each
-installed root-controlled source and checks the direct host importer is
+exclusion_or_guard_sha256). The backup-and-restore participant additionally
+requires `private_file_fingerprints`, the exact two private backup paths
+mapped to the fingerprint arrays from root's `verify-sources` evidence
+(device, inode, full mode, UID, GID, link count, size, mtime_ns, ctime_ns).
+The application independently hashes all readable root-controlled sources;
+for the core and wrapper it instead checks that exact root-attested metadata
+under root-controlled ancestors, with root:root 0750 and no file read by
+ADMIN. The root wrapper independently rehashes both files against the
+runtime-pinned contract before executing a provisioned backup. The root
+trust boundary is unchanged; do not broaden permissions or expose private
+binding bytes. ADMIN checks the direct host importer is
 absent or root-owned non-executable. Root-controlled attestation is an
 operator trust decision, not a way to infer unknown schedule coverage or to
 self-authorize installed drift. Old uncontrolled copies/direct/scheduled
 writers must be excluded at the later LIVE gate. Ordinary authorized
 container import remains new-ID-only. Arbitrary owner/root Docker access is
 outside the application trust boundary.
+
+### Preserve the accepted V15 backup
+
+Actual [V15 installation receipt #1605](https://github.com/rozkalnsandris/RPi5_main/issues/1605#issuecomment-7669271266)
+and the later root hash preflight identify predecessor SHA-256
+`0b844e198311ae6cffd07bb34e9233f0797f55838316cf8ab418bb009fa06c9b`.
+Do not install the tracked historical V12 `ops/bin/rpi5-backup` over it:
+that would lose the already deployed Job Scanner and Kids snapshots. The
+standalone offline `scripts/render-coloring-pages-backup-v15.py` accepts only
+these exact root-private V15 predecessor bytes and inserts the hook and a
+mandatory decrypted archive member check at unique anchors. All other bytes
+including private DB bindings, V15 validators, locks, archive encryption,
+transport and retention are preserved. CI derives a synthetic V15 through the
+unchanged historical renderers and proves the precise reversible source delta;
+the actual predecessor, candidate and installed hashes remain owner-gated.
+Never commit or print the materialized core or private paths.
+
+Later, under separately authorized root staging and exact reviewed source,
+run the materializer with an existing root:root 0700 private staging
+directory. It writes exclusive 0600 `backup-core-v15-candidate` and
+`participants-v2.json` candidates and emits only their SHA-256 values;
+verify and bind them before installing. The actual core and wrapper retain
+root:root 0750. Once the candidate contract and runtime pin are provisioned
+with ADMIN replacement still disabled, the root backup hook's
+`verify-sources` operation verifies both private source digests and returns
+only hashes and stable fingerprints. Use these exact fingerprints and
+hashes to construct the separately owner-reviewed ACTUAL_RPI5 attestation
+after serialized backup/restore and scheduler/exclusion evidence passes.
+No raw host source needs to leave the machine; no automatic install, retry,
+rollback or cleanup is provided.
 
 The existing serialized encrypted backup wrapper passes its inherited
 maintenance descriptor to the existing backup core. After its backup lock,
@@ -200,8 +242,9 @@ The guarded Drive ingester pins the exact guarded sitemap publisher blob
 backup upstream provenance retain their original release pins. Historical
 regressions verify those Git objects separately from the exact current candidate
 bytes; they do not authorize an old installer to deploy this release.
-The guarded backup core is `d58ed1d6c3b14f74ddfb0971836477081fd89b3b`
-(SHA-256 `cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91`).
+The guarded V12 source-only fixture is `d58ed1d6c3b14f74ddfb0971836477081fd89b3b`
+(SHA-256 `cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91`);
+it is not the installed-core candidate for this integration.
 The Job Scanner V13 and Kids V14/V15 historical renderer regressions use
 the reviewed V12 Git blob `059ac81b6af5aebb56ebd92a03407a5c28847954`
 (SHA-256 `5ca85ae53bdf4fa3b99e21e1a30ddaa077d9e1791505b1e8389ee8587d011735`).

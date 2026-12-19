@@ -3,6 +3,7 @@
 import fcntl
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,45 @@ reservation=backup.reservation
 @unittest.skipUnless(os.geteuid()==0 and os.environ.get('REPLACEMENT_BACKUP_ISOLATED_CI')=='1',
                      'only explicitly isolated root CI; never a host backup')
 class Tests(unittest.TestCase):
+    def test_root_private_backup_source_verification_and_unprivileged_fingerprint(self):
+        # Disposable actual root-owned locations. The service identity must
+        # be able to stat, but never read, either private source.
+        with tempfile.TemporaryDirectory(prefix='cp-private-backup-ci-',dir='/var/lib') as name:
+            base=Path(name);base.chmod(0o755)
+            lib=base/'lib';lib.mkdir(mode=0o755)
+            for name in ('coloring_pages_replacement_runtime_v2.py',
+                         'coloring_pages_replacement_publication_v1.py',
+                         'coloring_pages_replacement_reservation_v1.py',
+                         'coloring_pages_replacement_history_candidate_v1.py'):
+                shutil.copyfile(Path(backup.__file__).parent/name,lib/name)
+                (lib/name).chmod(0o644)
+            core=base/'private-core';wrapper=base/'private-wrapper'
+            for p in (core,wrapper):
+                p.write_bytes(b'disposable private source');p.chmod(0o750)
+            pins={str(p):pub.sha(p.read_bytes()) for p in (core,wrapper)}
+            contract_raw=pub.canonical({'schema':'replacement-participants-v2',
+                'participants':{'backup-and-restore':{'installed':pins}}})
+            contract=base/'contract.json';contract.write_bytes(contract_raw);contract.chmod(0o644)
+            with patch.object(backup,'CONTRACT',contract), \
+                 patch.object(backup.runtime,'PRIVATE_BACKUP_SOURCES',frozenset(pins)), \
+                 patch.object(backup.runtime,'runtime_config',return_value={'participant_contract_sha256':pub.sha(contract_raw)}):
+                verified=backup.verify_sources()
+                for p in (core,wrapper):
+                    code=('import sys; from pathlib import Path; '
+                          f'sys.path.insert(0,{str(lib)!r}); '
+                          'import coloring_pages_replacement_runtime_v2 as r; '
+                          f'p=Path({str(p)!r}); '
+                          f'assert r.private_backup_fingerprint(p)=={verified[str(p)]["fingerprint"]!r}; '
+                          '\ntry: p.read_bytes()\nexcept PermissionError: print("PRIVATE_DENIED")\nelse: raise AssertionError("private source readable")')
+                    result=subprocess.run(['/usr/bin/python3','-I','-c',code],user=65534,group=65534,
+                        extra_groups=[],capture_output=True,text=True,timeout=30)
+                    self.assertEqual(result.returncode,0,result.stderr)
+                    self.assertIn('PRIVATE_DENIED',result.stdout)
+                core.write_bytes(b'drifted private source')
+                with self.assertRaisesRegex(reservation.Block,'identity drift'):backup.verify_sources()
+                core.chmod(0o755)
+                with self.assertRaisesRegex(reservation.Block,'unsafe private backup source'):backup.verify_sources()
+
     def test_serialized_then_encrypted_then_restored(self):
         with tempfile.TemporaryDirectory(prefix='cp-encrypted-backup-ci-') as name:
             base=Path(name)

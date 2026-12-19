@@ -9,8 +9,8 @@ export LANG=C
 readonly MAINTENANCE_LIB_DIR="/usr/local/lib/rpi5-maintenance"
 readonly LOCK_LIB="${MAINTENANCE_LIB_DIR}/rpi5-maintenance-locks.sh"
 readonly EVIDENCE_HELPER="${MAINTENANCE_LIB_DIR}/dashboard-evidence.py"
-# This path contains the byte-identical V10 ownership snapshot whose runtime
-# script identifies itself as backup runner V12. SHA256 is the identity.
+# This legacy path now holds the deployed V15 core. The replacement runtime
+# pins the exact private successor; the tracked V12 is a fixture only.
 readonly BACKUP_CORE="${MAINTENANCE_LIB_DIR}/rpi5-backup-v10-core"
 readonly BACKUP_METADATA_DIR="/opt/backups"
 readonly MAINTENANCE_LOCK_FILE="/run/lock/rpi5-maintenance-exclusive.lock"
@@ -105,6 +105,18 @@ case "$lock_rc" in
         exit 1
         ;;
 esac
+
+# A provisioned replacement runtime requires the exact private V15 successor
+# and wrapper before any scheduled backup starts. Disabled legacy use is unchanged.
+if [[ -e /etc/coloring-pages-replacement/runtime-v2.json || -L /etc/coloring-pages-replacement/runtime-v2.json ]]; then
+    hook=/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_backup_v2.py
+    require_root_controlled_file "$hook" && [[ "$(stat -c '%u:%a' "$hook")" == 0:644 ]] || {
+        log "FAIL unsafe Coloring Pages backup verifier."; exit 1;
+    }
+    /usr/bin/python3 -E -s -B "$hook" verify-sources >/dev/null || {
+        log "FAIL private backup source verification."; exit 1;
+    }
+fi
 
 run_id="backup-$(date -u '+%Y%m%dT%H%M%SZ')-$$"
 started_at="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"

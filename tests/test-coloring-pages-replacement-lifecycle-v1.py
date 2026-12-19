@@ -323,7 +323,7 @@ class AdminGuards(unittest.TestCase):
     def test_reviewed_backup_and_publication_source_pins(self):
         pins = {
             'ops/bin/rpi5-backup': 'd58ed1d6c3b14f74ddfb0971836477081fd89b3b',
-            'ops/bin/rpi5-backup-serialized': '0a52c6c4c21eb2302ca44757e5a062f50932a5bf',
+            'ops/bin/rpi5-backup-serialized': '23abe529a36d31ec180bba23f7b00209c1a899e2',
             'ops/bin/coloring-pages-drive-ingest': '34c114175bf87b4510f75361ad8469417a9d1ba2',
             'ops/bin/coloring-pages-sitemap-publish': 'd71dd56fa2c816979b5303247d8ec5b45a3877c1',
             'ops/bin/ausmalwiese-sitemap-writer-gate': 'e0f91b75db2405e3d818c80e4e7e7e75079e5a1e',
@@ -334,6 +334,12 @@ class AdminGuards(unittest.TestCase):
         for path, blob in pins.items():
             with self.subTest(path=path):
                 self.assertEqual(subprocess.check_output(['git', 'hash-object', str(ROOT / path)], text=True).strip(), blob)
+
+    def test_backup_verifier_precedes_core_under_maintenance_lock(self):
+        source=(ROOT/'ops/bin/rpi5-backup-serialized').read_text()
+        self.assertLess(source.index('rpi5_acquire_exclusive_lock \\\n'),source.index('"$hook" verify-sources'))
+        self.assertLess(source.index('"$hook" verify-sources'),
+                        source.index('RPI5_MAINTENANCE_LOCK_FD="$shared_fd" "$BACKUP_CORE"'))
 
 
 if __name__ == '__main__':

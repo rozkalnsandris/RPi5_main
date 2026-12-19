@@ -16,6 +16,7 @@ import sys
 import coloring_pages_replacement_reservation_v1 as reservation
 import coloring_pages_replacement_history_candidate_v1 as writer
 import coloring_pages_replacement_publication_v1 as pub
+import coloring_pages_replacement_runtime_v2 as runtime
 from coloring_pages_replacement_retained_v2 import STAGING,history_identity,verify_tips,EMPTY_PREFIX
 
 ROOT=Path('/srv/coloring-pages-content')
@@ -25,11 +26,35 @@ BACKUP=Path('/run/lock/rpi5-backup.lock')
 LOCK=ROOT/'state/drive-ingest/.lock'
 META='backup-metadata/coloring-pages-replacement-v2.json'
 SCHEMA='coloring-pages-backup-inventory-v2'
+CONTRACT=Path('/usr/local/lib/coloring-pages-replacement/participants-v2.json')
 MAX_ENTRIES=250_000
 MAX_TOTAL=128*1024**3
 MAX_FILE=1024**3
 MAX_MANIFEST=96*1024**2
 require=reservation.require
+
+
+def verify_sources():
+    """Root-only hash/fingerprint evidence (no private source bytes leave root)."""
+    require(os.geteuid()==0,'backup source verification requires root')
+    config=runtime.runtime_config()
+    runtime.safe_dir(CONTRACT.parent,0)
+    raw=runtime.read_fixed(CONTRACT,0,None,0o644,65536)
+    require(pub.sha(raw)==config['participant_contract_sha256'], 'backup contract pin drift')
+    contract=runtime.canonical_object(raw)
+    require(contract['schema']=='replacement-participants-v2','backup contract schema')
+    pins=contract['participants']['backup-and-restore']['installed']
+    result={}
+    for filename in sorted(runtime.PRIVATE_BACKUP_SOURCES):
+        path=Path(filename)
+        expected=pins[filename]
+        require(writer.matches(writer.HASH,expected),'unmaterialized backup core pin')
+        before=runtime.private_backup_fingerprint(path)
+        actual=pub.sha(runtime.read_fixed(path,0,0,0o750,2*1024*1024))
+        require(actual==expected and before==runtime.private_backup_fingerprint(path),
+                'private backup source identity drift')
+        result[filename]={'sha256':actual,'fingerprint':before}
+    return result
 
 
 def fingerprint(info):
@@ -261,6 +286,9 @@ def verify_restored(payload):
 
 if __name__=='__main__':
     try:
+        if sys.argv[1:]==['verify-sources']:
+            print(pub.canonical(verify_sources()).decode('utf-8'))
+            sys.exit(0)
         require(len(sys.argv)==3,'backup hook arguments')
         if sys.argv[1]=='stage':
             stage(Path(sys.argv[2]))

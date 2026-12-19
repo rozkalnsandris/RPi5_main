@@ -19,6 +19,8 @@ on:
       - "tests/fixtures/coloring-pages-replacement-participant-paths-v2.json"
       - "ops/bin/rpi5-backup"
       - "ops/bin/rpi5-backup-serialized"
+      - "scripts/render-coloring-pages-backup-v15.py"
+      - "tests/test-kids-backup-v15.py"
       - "docs/COLORING_PAGES_REPLACEMENT_RUNTIME_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_HISTORY_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
@@ -74,6 +76,8 @@ on:
       - "tests/fixtures/coloring-pages-replacement-participant-paths-v2.json"
       - "ops/bin/rpi5-backup"
       - "ops/bin/rpi5-backup-serialized"
+      - "scripts/render-coloring-pages-backup-v15.py"
+      - "tests/test-kids-backup-v15.py"
       - "docs/COLORING_PAGES_REPLACEMENT_RUNTIME_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_HISTORY_V2.md"
       - "docs/COLORING_PAGES_REPLACEMENT_ROLLOUT_QA_1653.md"
@@ -142,6 +146,7 @@ jobs:
           bash -n scripts/fetch-pinned-goatcounter-v27.sh
           bash -n ops/bin/rpi5-backup
           bash -n ops/bin/rpi5-backup-serialized
+          python3 -m py_compile scripts/render-coloring-pages-backup-v15.py
       - name: Install disposable runner backup test dependencies
         run: |
           sudo apt-get update -qq
