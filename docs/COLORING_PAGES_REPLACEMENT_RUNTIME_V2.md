@@ -1,8 +1,8 @@
 # Coordinated production replacement v2
 
 Tracking #1657 and rozkalnsandris/coloring-pages#676; application counterpart
-[PR #678](https://github.com/rozkalnsandris/coloring-pages/pull/678) at exact head
-`64076e50b97d6f14075fedcd9295da759c838d90`. RPi baseline
+[PR #679](https://github.com/rozkalnsandris/coloring-pages/pull/679) at exact head
+`3ec3e6051cbc86b839a2fbfa6dd4714fca0a26b0`. RPi baseline
 `271eff38e3e1b891502817d1c66c91ec4a7ee17c`. Both source PRs are one coordinated
 candidate. Do not merge either independently or regard source acceptance as
 production enablement.
@@ -216,6 +216,19 @@ members, symlinks and linked checkpoint storage remain blocked. No actual
 content links are altered by this source correction. Regenerate/bind only the
 updated participant contract before rollout; the previously rendered V15 core
 bytes are unchanged.
+
+### Existing A4-safe prints
+
+The catalogue contains immutable print-only URLs from the retired A4-safe
+migration (`print[-N]-a4-safe-<sha256>.png`). They are baseline print media,
+not unledgered replacement revisions. Both independent catalogue-wide
+verifiers check the exact activity/slot and bytes against the filename;
+indexed preview, first-page alias and thumb checks remain strict. A migrated
+activity is still not an eligible replacement target. Ordinary full-SHA
+replacement paths require the unique committed tip. Backup retains the
+existing files without renaming or re-publishing anything; the real worker,
+checkpoint and offline restore regression includes an unrelated migrated
+activity. The V15 backup core/transport and checkpoint schema are unchanged.
 
 ## Acceptance and rollout boundary
 

@@ -192,7 +192,7 @@ def checkpoint_prefix(root,checkpoint):
         require({p.name for p in base.iterdir()}==tokens,'backup retained staging coverage')
     ledger=root/'state/activity-page-replacement'
     history=writer.scan_history(root,ledger,ledger/'requests')
-    verify_tips(pub.parse_catalog(writer.read_bytes(root/'public/catalog.json',writer.MAX_CATALOG)),history)
+    verify_tips(pub.parse_catalog(writer.read_bytes(root/'public/catalog.json',writer.MAX_CATALOG)),history,root=root)
     pending={}
     for token in tokens:
         chain=res/token

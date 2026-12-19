@@ -194,6 +194,16 @@ class Tests(unittest.TestCase):
         f=fixture.Fixture(variants=(1,50,180))
         self.addCleanup(f.temp.cleanup);self.addCleanup(f.trust.cleanup)
         root=f.root
+        # Actual unrelated legacy print migration layout; do not make that
+        # activity a replacement target or remove its old immutable print.
+        target_id=f.catalog()[0]['id'];legacy_id=fixture.OTHER
+        f.import_activity(legacy_id,(10,20))
+        entries=f.catalog();legacy=next(e for e in entries if e['id']==legacy_id)
+        old=legacy['pages'][1]['print'];raw=(root/('public'+old)).read_bytes()
+        safe=old[:-4]+'-a4-safe-'+pub.sha(raw)+'.png'
+        f.put('public'+safe,raw);legacy['pages'][1]['print']=safe
+        entries.sort(key=lambda e:e['id']!=target_id)
+        f.put('public/catalog.json',writer.encoded(entries));f.update_sitemap()
         for rel in (coordinator.SEALED,coordinator.RES):
             (root/rel).mkdir(mode=0o700)
         trusted=Path(f.trust.name)
@@ -343,6 +353,8 @@ class Tests(unittest.TestCase):
                     self.assertEqual(writer.decode((root/coordinator.ADMIN/token/'request.json').read_bytes())['state'],terminal)
                     self.assertFalse((root/coordinator.RES/'active').exists())
                     print('PASS actual HTTP prepare/preview/confirm: '+terminal)
+            self.assertEqual(next(e for e in f.catalog() if e['id']==legacy_id),legacy)
+            self.assertEqual((root/('public'+safe)).read_bytes(),(root/('public'+old)).read_bytes())
             self.assertEqual(backup.checkpoint_prefix(root,checkpoint),runtime.checkpoint_read()['prefix_sha256'])
             # Offline full extracted inventory validation; never a host restore.
             with tempfile.TemporaryDirectory(prefix='cp-offline-restore-ci-') as dest:

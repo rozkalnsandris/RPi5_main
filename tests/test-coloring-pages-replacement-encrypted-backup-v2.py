@@ -33,7 +33,33 @@ def admin_pair(root, *, inbox='inbox/1234567.png', job='a'*32, page='page-001.pn
     return prepared,target
 
 
+def legacy_catalog(root):
+    activity='7654321';media=root/'public/media'/activity;media.mkdir(parents=True)
+    files=b'disposable historical print bytes';digest=pub.sha(files)
+    url=f'/media/{activity}/print-2-a4-safe-{digest}.png'
+    (media/Path(url).name).write_bytes(files)
+    entry={'id':activity,'print':f'/media/{activity}/print-1.png',
+           'preview':f'/media/{activity}/preview-1.webp','thumb':f'/media/{activity}/thumb.webp',
+           'pages':[{'print':f'/media/{activity}/print-1.png','preview':f'/media/{activity}/preview-1.webp'},
+                    {'print':url,'preview':f'/media/{activity}/preview-2.webp'}]}
+    return entry,media/Path(url).name
+
+
 class InventoryTests(unittest.TestCase):
+    def test_legacy_safe_print_baseline_without_history(self):
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name).resolve();entry,path=legacy_catalog(root)
+            backup.verify_tips([entry],{},root=root)
+            with self.assertRaises(reservation.Block):pub.slot_paths(entry)  # target remains refused
+            for invalid in (entry['pages'][1]['print'].replace('print-2-', 'print-1-'),
+                            entry['pages'][1]['print'].replace('a4-safe-', ''),
+                            entry['pages'][1]['print']+'?x=1'):
+                broken=dict(entry,pages=[entry['pages'][0],dict(entry['pages'][1],print=invalid)])
+                with self.assertRaises(reservation.Block):backup.verify_tips([broken],{},root=root)
+            path.write_bytes(b'changed content')
+            with self.assertRaisesRegex(reservation.Block,'identity mismatch'):
+                backup.verify_tips([entry],{},root=root)
+
     def test_exact_admin_pairs_and_topology(self):
         with tempfile.TemporaryDirectory() as name:
             root=Path(name).resolve()
@@ -123,7 +149,8 @@ class Tests(unittest.TestCase):
                         'state/drive-ingest/'+reservation.ROOT_NAME,'state/admin-publish/page-replacement-evidence',
                         'state/activity-page-replacement/requests','state/activity-page-replacement/staged'):
                 (content/rel).mkdir(parents=True,mode=0o700)
-            pub.write_once(content/'public/catalog.json',backup.writer.encoded([{'id':'1234567'}]))
+            entry,legacy=legacy_catalog(content)
+            pub.write_once(content/'public/catalog.json',backup.writer.encoded([{'id':'1234567'},entry]))
             pub.write_once(content/'originals'/'sample.png',b'disposable bytes only')
             pub.write_once(checkpoint,pub.canonical({'schema':'rozkalns.rpi5-main.coloring-pages-replacement-checkpoint.v2',
                 'prefix_sha256':backup.EMPTY_PREFIX,'request_id':None,'terminal_sha256':None}))
@@ -172,6 +199,7 @@ class Tests(unittest.TestCase):
                                stdin=dec.stdout,stderr=subprocess.DEVNULL,check=True)
                 dec.stdout.close();self.assertEqual(dec.wait(timeout=60),0)
                 self.assertTrue(backup.verify_restored(restored))
+                self.assertEqual((restored/legacy.relative_to('/')).read_bytes(),legacy.read_bytes())
                 for master,inbox in pairs:
                     self.assertTrue(os.path.samefile(restored/master.relative_to('/'),restored/inbox.relative_to('/')))
                 master,inbox=(restored/p.relative_to('/') for p in pairs[0])
