@@ -122,8 +122,13 @@ def dashboard(b):
         return {"expr": expr, "legendFormat": legend, "refId": ref,
                 "interval": "5s", "range": True}
     selector = 'job="network-health"'
-    up = "up{" + selector + "}"
-    probe = "probe_success{" + selector + "} and on(job,check) (" + up + " == 1)"
+    def fresh(metric):
+        series = metric + "{" + selector + "}"
+        # Prometheus lookback may return an old sample during a TSDB gap.
+        # At most two nominal scrape intervals can represent current data.
+        return "(" + series + " and (time() - timestamp(" + series + ") <= 10))"
+    up = fresh("up")
+    probe = fresh("probe_success") + " and on(job,check) (" + up + " == 1)"
     def panel(pid, title, kind, y, h, targets, unit="short", x=0, w=24):
         p = {"id": pid, "title": title, "type": kind, "datasource": datasource,
              "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": targets,
@@ -152,7 +157,7 @@ def dashboard(b):
                 panel(2, "Scrape availability", "state-timeline", 9, 8,
                       [target(up, "{{check}}")]),
                 panel(3, "Probe duration", "timeseries", 17, 8,
-                      [target("(probe_duration_seconds{" + selector + "} and on(job,check) (" + up + " == 1))*1000", "{{check}}")], "ms"),
+                      [target("(" + fresh("probe_duration_seconds") + " and on(job,check) (" + up + " == 1))*1000", "{{check}}")], "ms"),
                 panel(4, "Available host RAM (where collected)", "timeseries", 25, 7,
                       [target("node_memory_MemAvailable_bytes / 1048576", "Available RAM")], "mbytes", 0, 12),
                 panel(5, "Wired carrier drops (5m, where collected)", "timeseries", 25, 7,

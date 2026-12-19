@@ -89,9 +89,13 @@ class NetworkHealthTest(unittest.TestCase):
         d = mod.render("dashboard", BASE)
         self.assertEqual(d["time"]["from"], "now-30m")
         expr = d["panels"][0]["targets"][0]["expr"]
-        self.assertIn('up{job="network-health"} == 1', expr)
+        self.assertIn('up{job="network-health"}', expr)
+        self.assertIn('timestamp(probe_success{job="network-health"}) <= 10', expr)
+        self.assertIn('timestamp(up{job="network-health"}) <= 10', expr)
+        self.assertIn("== 1", expr)
         self.assertNotIn("or vector(0)", expr)
-        self.assertEqual(d["panels"][1]["targets"][0]["expr"], 'up{job="network-health"}')
+        self.assertIn('timestamp(up{job="network-health"}) <= 10', d["panels"][1]["targets"][0]["expr"])
+        self.assertIn('timestamp(probe_duration_seconds{job="network-health"}) <= 10', d["panels"][2]["targets"][0]["expr"])
         for p in d["panels"]:
             self.assertEqual(p["datasource"]["uid"], BASE["datasource_uid"])
             self.assertFalse(p["fieldConfig"]["defaults"]["custom"]["spanNulls"])

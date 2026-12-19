@@ -25,7 +25,9 @@ configuration. Never probe actual client queries or a randomly generated flood o
 Time-align these rows with probe durations and existing memory/carrier metrics. A green local
 DNS probe can be a cache hit, so it does not prove upstream health. A 5-second sampler can miss
 a shorter outage. A complete monitoring or RPi5 outage leaves an observation gap, not an asserted
-network failure. The dashboard deliberately does not convert missing probe data into zero.
+network failure. The dashboard deliberately does not convert missing probe data into zero; it rejects samples
+older than two scrape intervals (10 seconds), instead of allowing Prometheus lookback to retain
+a misleading healthy state during an observation gap.
 The initial deployment is IPv4. Optional IPv6 uses an explicit pair of separately verified stable
 ULA gateway/AdGuard targets and a functioning IPv6 monitoring network; it never falls back to IPv4.
 Do not enable it for link-local-only gateway mappings or unverified connectivity.
@@ -106,5 +108,6 @@ and postflight gates.
 - https://github.com/prometheus/blackbox_exporter#permissions
 - https://prometheus.io/docs/guides/multi-target-exporter/
 - https://prometheus.io/docs/prometheus/latest/storage/
+- https://prometheus.io/docs/prometheus/latest/querying/basics/#staleness
 - https://prometheus.io/docs/prometheus/latest/command-line/promtool/
 - https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/state-timeline/
