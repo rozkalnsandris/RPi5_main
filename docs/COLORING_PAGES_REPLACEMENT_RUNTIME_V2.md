@@ -230,6 +230,18 @@ existing files without renaming or re-publishing anything; the real worker,
 checkpoint and offline restore regression includes an unrelated migrated
 activity. The V15 backup core/transport and checkpoint schema are unchanged.
 
+### ADMIN edit and comparison previews
+
+The existing public preview WebP is intentionally watermarked; its matching
+print PNG is already published without the watermark for printing. ADMIN
+Catalog/Edit and the old-image comparison use the exact validated print PNG
+for each page (lazy-loaded in Edit); the public catalogue cards and immutable
+preview/print paths remain unchanged. The old public preview identity remains
+bound into replacement confirmations. Missing or invalid print URLs never
+fall back to a different slot. When replacement is disabled, an inline
+status explains the inactive state on mobile without relying on a tooltip.
+No activation guard, backup requirement or authentication boundary changes.
+
 ## Acceptance and rollout boundary
 
 CI preserves #1653/#1655 historical fixture acceptance and adds actual
