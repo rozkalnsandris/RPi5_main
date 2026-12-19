@@ -45,6 +45,37 @@ def legacy_catalog(root):
     return entry,media/Path(url).name
 
 
+class InheritedLockTests(unittest.TestCase):
+    def test_external_flock_inherited_description_only(self):
+        # Actual Linux flock(1) exits before inspection, matching V15.
+        with tempfile.TemporaryDirectory() as name:
+            path=Path(name)/'lock';path.touch(mode=0o600)
+            other=Path(name)/'other';other.touch(mode=0o600)
+            with path.open('r+b') as held,path.open('r+b') as unrelated,other.open('r+b') as wrong:
+                fd=held.fileno()
+                self.assertFalse(backup.descriptor_has_write_flock(fd,path.stat()))
+                subprocess.run(['/usr/bin/flock','-n','-x',str(fd)],pass_fds=(fd,),check=True)
+                self.assertTrue(backup.descriptor_has_write_flock(fd,path.stat()))
+                dup=os.dup(fd)
+                try:
+                    self.assertTrue(backup.descriptor_has_write_flock(dup,path.stat()))
+                    self.assertFalse(backup.descriptor_has_write_flock(unrelated.fileno(),path.stat()))
+                    self.assertFalse(backup.descriptor_has_write_flock(fd,other.stat()))
+                    self.assertFalse(backup.descriptor_has_write_flock(wrong.fileno(),path.stat()))
+                    if os.geteuid()==0:
+                        backup.prove_held(fd,path)
+                        with self.assertRaisesRegex(reservation.Block,'not proven held'):
+                            backup.prove_held(unrelated.fileno(),path)
+                        with self.assertRaisesRegex(reservation.Block,'lock identity'):
+                            backup.prove_held(fd,other)
+                    fcntl.flock(fd,fcntl.LOCK_UN)
+                    self.assertFalse(backup.descriptor_has_write_flock(dup,path.stat()))
+                    fcntl.flock(fd,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                    self.assertFalse(backup.descriptor_has_write_flock(fd,path.stat()))
+                finally:
+                    os.close(dup)
+
+
 class InventoryTests(unittest.TestCase):
     def test_legacy_safe_print_baseline_without_history(self):
         with tempfile.TemporaryDirectory() as name:
@@ -172,8 +203,9 @@ class Tests(unittest.TestCase):
                 try:
                     with patch.dict(os.environ,{'RPI5_MAINTENANCE_LOCK_FD':str(mfd)}):
                         with self.assertRaises(reservation.Block): backup.stage(payload)
-                        fcntl.flock(mfd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                        fcntl.flock(9,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        for inherited in (mfd,9):
+                            subprocess.run(['/usr/bin/flock','-n','-x',str(inherited)],
+                                           pass_fds=(inherited,),check=True)
                         active=publication.parent/reservation.ROOT_NAME/'active'
                         active.mkdir(mode=0o700)
                         with self.assertRaises(reservation.Block): backup.stage(payload)
