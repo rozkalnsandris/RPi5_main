@@ -1080,6 +1080,10 @@
     "host-b": [
       [
         "python3",
+        "./tests/test-network-health.py"
+      ],
+      [
+        "python3",
         "./tests/test-hermes-deals-runner-smoke-install-runtime.py"
       ],
       [
