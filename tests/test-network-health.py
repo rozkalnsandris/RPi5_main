@@ -17,7 +17,7 @@ spec.loader.exec_module(mod)
 
 BASE = {"gateway_ipv4": "10.77.0.1", "adguard_ipv4": "10.77.0.2",
         "monitoring_network": "synthetic-monitoring",
-        "image_digest": "sha256:" + "a" * 64, "datasource_uid": "synthetic"}
+        "image_digest": "sha256:" + "a" * 64}
 
 
 class NetworkHealthTest(unittest.TestCase):
@@ -61,7 +61,7 @@ class NetworkHealthTest(unittest.TestCase):
         for changes in ({"gateway_ipv4": "127.0.0.1"}, {"gateway_ipv4": "8.8.8.8"},
                         {"adguard_ipv4": BASE["gateway_ipv4"]},
                         {"monitoring_network": "host"}, {"monitoring_network": "../x"},
-                        {"image_digest": "latest"}, {"datasource_uid": "bad/uid"},
+                        {"image_digest": "latest"}, {"datasource_uid": "synthetic"},
                         {"gateway_ipv6": "fd42::1"},
                         {"gateway_ipv6": "fe80::1", "adguard_ipv6": "fd42::2"},
                         {"gateway_ipv6": "fd42::1%eth0", "adguard_ipv6": "fd42::2"},
@@ -85,20 +85,16 @@ class NetworkHealthTest(unittest.TestCase):
         self.assertEqual(s["mem_limit"], "64m")
         self.assertEqual(c["networks"]["monitoring"]["external"], True)
 
-    def test_dashboard_distinguishes_no_scrape_from_probe_failure(self):
-        d = mod.render("dashboard", BASE)
-        self.assertEqual(d["time"]["from"], "now-30m")
-        expr = d["panels"][0]["targets"][0]["expr"]
-        self.assertIn('up{job="network-health"}', expr)
-        self.assertIn('timestamp(probe_success{job="network-health"}) <= 10', expr)
-        self.assertIn('timestamp(up{job="network-health"}) <= 10', expr)
-        self.assertIn("== 1", expr)
-        self.assertNotIn("or vector(0)", expr)
-        self.assertIn('timestamp(up{job="network-health"}) <= 10', d["panels"][1]["targets"][0]["expr"])
-        self.assertIn('timestamp(probe_duration_seconds{job="network-health"}) <= 10', d["panels"][2]["targets"][0]["expr"])
-        for p in d["panels"]:
-            self.assertEqual(p["datasource"]["uid"], BASE["datasource_uid"])
-            self.assertFalse(p["fieldConfig"]["defaults"]["custom"]["spanNulls"])
+    def test_collection_only_and_bounded_metric_cardinality(self):
+        for component in ("blackbox", "compose", "scrape"):
+            self.assertTrue(mod.render(component, BASE))
+        with self.assertRaises(KeyError):
+            mod.render("dashboard", BASE)
+        cfg = mod.render("scrape", BASE)["scrape_configs"][0]
+        self.assertEqual(cfg["metric_relabel_configs"], [{
+            "source_labels": ["__name__"], "action": "keep",
+            "regex": "probe_success|probe_duration_seconds"}])
+        self.assertEqual(cfg["job_name"], "network-health")
 
     def test_cli_fails_closed_without_echo(self):
         bad = subprocess.run([sys.executable, str(SCRIPT), "scrape"],
@@ -112,9 +108,13 @@ class NetworkHealthTest(unittest.TestCase):
                                    text=True, capture_output=True, check=False)
         self.assertEqual(duplicate.returncode, 2)
         self.assertEqual(duplicate.stdout, "")
-        good = subprocess.run([sys.executable, str(SCRIPT), "dashboard"],
+        good = subprocess.run([sys.executable, str(SCRIPT), "scrape"],
                               input=json.dumps(BASE), text=True, capture_output=True, check=True)
-        self.assertEqual(json.loads(good.stdout)["title"], "Network Health")
+        self.assertEqual(json.loads(good.stdout)["scrape_configs"][0]["job_name"], "network-health")
+        removed = subprocess.run([sys.executable, str(SCRIPT), "dashboard"],
+                                 input=json.dumps(BASE), text=True, capture_output=True, check=False)
+        self.assertNotEqual(removed.returncode, 0)
+        self.assertEqual(removed.stdout, "")
 
 
 if __name__ == "__main__":
