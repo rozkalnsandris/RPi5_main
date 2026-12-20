@@ -92,26 +92,40 @@ class FakeRequester:
 class IncidentRequester(FakeRequester):
     """Offline auth response with fresh fixture time and injected failure."""
 
-    def __init__(self, *, failure=None):
+    def __init__(self, *, failure=None, root_age_seconds=0):
         super().__init__()
         self.failure = failure
         self.now = datetime.now(timezone.utc).replace(microsecond=0)
+        self.root_age_seconds = root_age_seconds
 
     def __call__(self, method, path, headers, body):
         response = super().__call__(method, path, headers, body)
-        date = format_datetime(self.now, usegmt=True)
         stage = "clock" if path == "/" else "mint" if method == "POST" else "installation_probe"
+        response_time = self.now - timedelta(seconds=self.root_age_seconds) if stage == "clock" else self.now
+        date = format_datetime(response_time, usegmt=True)
         if self.failure in ((stage, 403), (stage, 429)):
             return RawResponse(self.failure[1], {"date": date}, {"message": "SENSITIVE_FIXTURE"})
         value = response.value
         if stage == "mint":
             value = dict(value)
             expiry = self.now + timedelta(hours=1)
-            if self.failure == "expiry":
-                expiry = self.now + timedelta(seconds=1)
+            if self.failure == "expiry_short":
+                expiry = self.now + timedelta(seconds=2999)
+            if self.failure == "expiry_long":
+                expiry = self.now + timedelta(seconds=3701)
             value["expires_at"] = expiry.isoformat()
+            if self.failure == "expiry_missing":
+                del value["expires_at"]
+            elif self.failure == "expiry_invalid":
+                value["expires_at"] = "SENSITIVE_FIXTURE"
+            elif self.failure == "expiry_timezone":
+                value["expires_at"] = expiry.replace(tzinfo=None).isoformat()
             if self.failure == "scope":
                 value["repositories"] = []
+            if self.failure == "mint_date_missing":
+                return RawResponse(response.status, {}, value)
+            if self.failure == "mint_date_invalid":
+                return RawResponse(response.status, {"date": "SENSITIVE_FIXTURE"}, value)
         return RawResponse(response.status, {"date": date}, value)
 
 
@@ -276,13 +290,47 @@ class P8PrepTests(unittest.TestCase):
             for path in state.iterdir():
                 self.assertNotIn("ghs_" + "x" * 40, path.read_text(encoding="utf-8"))
 
+    def test_expiry_uses_mint_date_not_stale_root_probe(self):
+        # With the former root-Date anchor a 180-second difference makes a
+        # normal 3600-second token appear to have a 3780-second lifetime.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / "state"
+            state.mkdir(mode=0o700)
+            requester = IncidentRequester(root_age_seconds=180)
+            provider = GitHubAppInstallationTokenProvider(
+                config=load_dry_run_config(CONFIG),
+                private_key=self._dummy_key(root),
+                requester=requester,
+                signer=lambda payload, _key: b"signature",
+            )
+            sender = PollSender()
+            result = poll_once(
+                config_path=CONFIG, registry_path=REGISTRY, state_dir=state,
+                credential_path="/unused", token_provider=provider, sender=sender,
+            )
+            self.assertEqual(result.result, "POLL_OK")
+            self.assertEqual(len(requester.calls), 3)
+            self.assertEqual(len(sender.calls), 2)
+            self.assertEqual(sender.calls[0][2]["Authorization"], sender.calls[1][2]["Authorization"])
+            # JWT timing is still anchored to the original clock probe.
+            jwt = requester.calls[1][2]["Authorization"].split(" ", 1)[1]
+            claims = _decode_segment(jwt.split(".")[1])
+            self.assertEqual(claims["iat"], int(requester.now.timestamp()) - 180 - 60)
+
     def test_auth_failures_are_safe_bounded_and_do_not_retry(self):
         cases = (
             (("clock", 403), "clock", "http_status", " http_status=403", 1),
             (("installation_probe", 429), "installation_probe", "http_status", " http_status=429", 2),
             (("mint", 403), "mint", "http_status", " http_status=403", 3),
             (("mint", 429), "mint", "http_status", " http_status=429", 3),
-            ("expiry", "token_validation", "expiry", "", 3),
+            ("expiry_missing", "token_validation", "expiry_missing", "", 3),
+            ("expiry_invalid", "token_validation", "expiry_invalid", "", 3),
+            ("expiry_timezone", "token_validation", "expiry_timezone", "", 3),
+            ("expiry_short", "token_validation", "expiry_too_short", "", 3),
+            ("expiry_long", "token_validation", "expiry_too_long", "", 3),
+            ("mint_date_missing", "mint_clock", "validation", "", 3),
+            ("mint_date_invalid", "mint_clock", "validation", "", 3),
             ("scope", "token_validation", "scope", "", 3),
         )
         for failure, stage, reason, status, calls in cases:
