@@ -1229,55 +1229,246 @@ function uploadSuggestionIndex(cats,topics,links,localLinks){
 // #1580: match only complete normalized words or explicitly bounded compounds.
 // Lexical forms do not create taxonomy entries: all memberships still come from
 // the current validated Topic/Category/link snapshots. No arbitrary substrings.
-var uploadNeutralHeads=["motiv","motive","motiven","bild","bilder","bildern","ausmalbild","ausmalbilder","ausmalbildern","familie","familien","baby","babys"];
+// German morphology is bounded: inflection variants of a known term, a known
+// term as compound modifier before a known head noun, or a known term as the
+// compound head noun after a modifier of at least three letters.
+var uploadNeutralHeads=["motiv","motive","motiven","bild","bilder","bildern","ausmalbild","ausmalbilder","ausmalbildern","familie","familien","baby","babys","kind","kinder","maedchen","junge","jungen","mann","frau","figur","figuren","puppe","puppen","freund","freunde","freundin","held","heldin","haus","haeuser","baum","baeume","baeumen","blume","blumen","tier","tiere","tieren","auto","autos","wagen","boot","boote","schiff","schiffe","hut","huete","muetze","muetzen","kostuem","kostueme","kuchen","korb","koerbe","schale","schalen","kiste","kisten","zug","zuege","feld","felder","garten","gaerten","wald","waelder","wiese","wiesen","berg","berge","insel","inseln","stadt","dorf","fest","party","tag","nacht","spiel","spiele","buch","buecher","karte","karten","geschenk","geschenke","geschenken","kugel","kugeln","stern","sterne","sternen","glocke","glocken","kerze","kerzen","laterne","laternen","lampe","lampen","kette","ketten","kranz","kraenze","schmuck","deko","dekoration","zeit","regen","schnee","eis","feuer","wasser","sonne","mond","himmel","wolke","wolken","blatt","blaetter","blaettern","kleid","kleider","schuh","schuhe","stiefel","socke","socken","strumpf","struempfe","handschuh","handschuhe","schal","mantel","jacke","hose","hemd","spieler","spielerin","torwart","huette","huetten","nest","nester","ei","eier","eiern","sack","saecke","tasche","taschen","rucksack","brille","krone","schwert","schild","anhaenger","anhaengern","markt","maerkte","kobold","wichtel","zwerg","aufgabe","aufgaben","kopf","gesicht","fuchs","eule","hase","hasen","baer","wolf","igel","maus","vogel","ente","enten","fisch","pferd","apfel","aepfel","kessel","stiefeln","schuhen","laubhaufen","haufen","junges","kaetzchen","haeschen","entchen","laemmchen","papagei","set","vorlage","vorlagen"];
 var uploadCompoundRules=new Map([
- ["weihnachten",{roots:["weihnachts"],heads:["anhaenger","anhaengern","kugel","kugeln","baum","baeume","baeumen","stern","sterne","sternen","geschenk","geschenke","geschenken","deko","dekoration","dekorationen","schmuck","markt","maerkte","kranz","kraenze","stiefel","zeit"]}],
+ ["weihnachten",{roots:["weihnachts","lebkuchen","christbaum","tannen"],heads:["zweig","zweige","zweigen","zapfen","glocke","glocken","strumpf","struempfe","socke","socken","engel","kobold","haus","haeuser","dorf","fest","feier","karte","karten","brief","wunsch","liste","plaetzchen","keks","kekse"]}],
  ["ostern",{roots:["oster"],heads:["ei","eier","eiern","hase","hasen","nest","nester","korb","koerbe","schmuck","deko"]}],
  ["advent",{roots:["advents"],heads:["kranz","kraenze","kalender","kerze","kerzen","stern","sterne","zeit"]}],
  ["nikolaus",{roots:["nikolaus"],heads:["stiefel","muetze","muetzen","sack","saecke","geschenk","geschenke"]}],
  ["winter",{roots:["winter"],heads:["anhaenger","anhaengern","tier","tiere","tieren","landschaft","landschaften","wald","waelder","sport","schuh","schuhe","stiefel","muetze","muetzen","kleidung","zeit","deko","schmuck"]}],
  ["herbst",{roots:["herbst"],heads:["blatt","blaetter","blaettern","laub","wald","waelder","landschaft","landschaften","tier","tiere","zeit","deko"]}],
  ["fruehling",{roots:["fruehlings"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","deko"]}],
- ["sommer",{roots:["sommer"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","ferien","sport"]}]
+ ["sommer",{roots:["sommer"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","ferien","sport"]}],
+ ["martinstag",{roots:["martins"],heads:["zug","feuer","brezel","gans","laterne","laternen","umzug","tag"]}],
+ ["tanzen",{roots:["tanz","taenz"],heads:["er","erin","ende","ender","sprung","bewegung","schritt","schritte","schritten","stunde","schule","kurs","paar"]}]
 ]);
-function uploadTermMatch(phrase,term){
- if(term.length<4)return "";
- if(phrase.includes(" "+term+" "))return term;
- if(term.includes(" "))return "";
- var rule=uploadCompoundRules.get(term),roots=rule?[term].concat(rule.roots):[term];
- var heads=rule?uploadNeutralHeads.concat(rule.heads):uploadNeutralHeads;
- for(var root of new Set(roots)){
-  for(var head of heads){
-   var joined=root+head,split=root+" "+head;
-   if(phrase.includes(" "+joined+" "))return joined;
-   if(phrase.includes(" "+split+" "))return split;
+// Terms that describe clothing/accessories do not establish a Topic when they
+// are only the head of a compound (Hexenstiefel is not Nikolaus, a pumpkin
+// costume is not Fasching). Exact whole-word matches still count.
+var uploadSuffixExcluded=new Set(["kostuem","stiefel","schuh","schuhe","socke","socken","seehund"]);
+var uploadVariantCache=new Map();
+function uploadUmlaut(w){
+ var m=w.match(/au|[aou]/);if(!m)return w;
+ var rep=m[0]==="au"?"aeu":m[0]==="a"?"ae":m[0]==="o"?"oe":"ue";
+ return w.slice(0,m.index)+rep+w.slice(m.index+m[0].length);
+}
+function uploadTermVariants(term){
+ if(uploadVariantCache.has(term))return uploadVariantCache.get(term);
+ var out=new Set();
+ [term,uploadUmlaut(term)].forEach(function(base){
+  out.add(base);
+  ["e","en","er","n","s","es"].forEach(function(end){out.add(base+end)});
+  if(base.endsWith("mann"))out.add(base.slice(0,-4)+"maenner");
+  var stem=base.replace(/e$/,"");
+  [stem,uploadUmlaut(stem)].forEach(function(s){out.add(s+"chen");out.add(s+"lein")});
+ });
+ uploadVariantCache.set(term,out);return out;
+}
+function uploadTermHeads(term){
+ var rule=uploadCompoundRules.get(term);
+ return rule?uploadNeutralHeads.concat(rule.heads):uploadNeutralHeads;
+}
+function uploadTermRoots(term,variants){
+ var roots=new Set(variants||uploadTermVariants(term)),rule=uploadCompoundRules.get(term);
+ if(rule)rule.roots.forEach(function(r){roots.add(r)});
+ return roots;
+}
+function uploadWordMatch(word,term,allowSuffix){
+ // Returns {exact:boolean} or null for one normalized title word.
+ if(term.length<3||term.includes(" "))return null;
+ var variants=uploadTermVariants(term);
+ if(variants.has(word))return {exact:true};
+ if(term.length<4)return null;
+ var heads=uploadTermHeads(term),roots=uploadTermRoots(term,variants);
+ for(var root of roots){
+  if(root.length<3||!word.startsWith(root))continue;
+  if(heads.includes(word.slice(root.length)))return {exact:false};
+ }
+ // Known term as compound head noun: Schaeferhund, Mohnblume, Weintrauben.
+ if(allowSuffix===false||uploadSuffixExcluded.has(word))return null;
+ for(var variant of variants){
+  if(variant.length<4||uploadSuffixExcluded.has(variant))continue;
+  if(word.length>variant.length+2&&word.endsWith(variant))return {exact:false};
+ }
+ return null;
+}
+function uploadTermMatchDetail(phrase,term){
+ if(term.includes(" ")){
+  return phrase.includes(" "+term+" ")?{term:term,exact:true,word:term}:null;
+ }
+ if(term.length<3)return null;
+ var words=phrase.trim().split(" ").filter(Boolean),compound=null;
+ for(var word of words){
+  var hit=uploadWordMatch(word,term);
+  if(hit&&hit.exact)return {term:word,exact:true,word:word};
+  if(hit&&!compound)compound={term:word,exact:false,word:word};
+ }
+ if(!compound&&term.length>=4){
+  // Split compound spelling: "Weihnachts Anhaenger", "Schweine Familie".
+  var roots=uploadTermRoots(term),heads=uploadTermHeads(term);
+  for(var i=0;i+1<words.length;i++){
+   if(roots.has(words[i])&&heads.includes(words[i+1]))
+    return {term:words[i]+" "+words[i+1],exact:false,word:words[i]};
   }
  }
- return "";
+ return compound;
+}
+function uploadTermMatch(phrase,term){
+ var hit=uploadTermMatchDetail(phrase,term);return hit?hit.term:"";
 }
 function uploadWeakAlias(t,term){
  var canonical=[uploadPhrase(t.label),uploadPhrase(t.id)];
  // Generic footwear does not establish a holiday. Winter is a seasonal
  // context, not proof of Christmas or another specific holiday Topic.
  if(canonical.includes("nikolaus")&&["stiefel","schuh","schuhe","socke","socken"].includes(term))return true;
+ // Generic family words do not establish Muttertag either.
+ if(canonical.includes("muttertag")&&["mama","mutter"].includes(term))return true;
+ // A single leaf or a generic habitat does not establish Herbst/Lebensraeume;
+ // compounds like Herbstblatt or Winterwald still match via the direct term.
+ if(canonical.includes("herbst")&&["blatt","blaetter"].includes(term))return true;
+ if(canonical.includes("lebensraeume")&&["wald","wiese"].includes(term))return true;
  return !canonical.includes("winter")&&!!uploadTermMatch(" "+term+" ","winter");
 }
-function uploadTitleSuggestion(title,index,filename){
- var phrase=" "+uploadPhrase(title)+" ",matches=[];
- var winter=uploadTermMatch(phrase,"winter");
- index.topics.forEach(function(t){
-  var direct=[t.label,t.id].map(uploadPhrase).map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
-  var alias=direct||filename?"":t.legacy_terms.map(uploadPhrase).filter(function(v){return !uploadWeakAlias(t,v)})
-   .map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
-  if(direct||alias)matches.push({topic:t.id,term:direct||alias});
+// Category-level evidence from common title nouns. Used only when no Topic
+// matches, or to choose between the linked Categories of one matched Topic.
+// A category is suggested only if it exists with its expected label in the
+// validated snapshot; ambiguous evidence (several Categories) suggests none.
+var uploadCategoryNouns=[
+ ["tiere","Tiere",["affe","alpaka","ameise","biene","biber","dachs","dackel","eichhoernchen","ente","esel","eule","flamingo","frosch","gans","hase","igel","kaefer","kamel","koala","krokodil","lamm","marienkaefer","maus","nilpferd","otter","panda","pferd","pinguin","pony","reh","kitz","robbe","schmetterling","schnecke","storch","schwan","taube","vogel","walross","waschbaer","welpe","libelle","faultier","ziege","schaf","bueffel","pfau","schildkroete","tier","saurus","yak"]],
+ ["fahrzeuge","Fahrzeuge",["flugzeug","segelboot","boot","schiff","bus","gabelstapler","lastwagen","lkw","zug","lokomotive","hubschrauber","motorrad","roller","jeep","gokart","offroader","gelaendewagen","abschleppwagen","wohnmobil","camper","quad"]],
+ ["figuren","Figuren & Helden",["junge","maedchen","baby","ballerina","prinzessin","ritter","pirat","cowboy","freund","freundin","kind","zwerg","wichtel","kobold","fee","held","heldin"]],
+ ["natur","Natur & Essen",["baum","krokus","narzisse","hibiskus","margerite","lilie","berg","fluss","see","insel","apfel","birne","banane","erdbeere","orange","zitrone","kirsche","traube","ananas","melone","pfirsich","karotte","tomate","gurke","paprika","brokkoli","blumenkohl","kartoffel","zwiebel","rose","tulpe","blume","sonnenblume","obst","gemuese"]],
+ ["lernen","Lernen",["eishockey","handball","zahl"]],
+ ["jahreszeiten","Jahreszeiten & Feste",["eiskristall","eiszapfen","iglu","nordlicht","nussknacker","lebkuchen","christmas"]]
+];
+var uploadEvidenceSuffixExcluded=new Set(["junge","maedchen","baby","kind","see","bus","zug","fee","reh","zahl"]);
+var uploadActivityWords=["zaehlen","zaehl","zuordnen","ausschneiden","zusammenbauen","zusammensetzen","kleben","ueben","mengen","arbeitsblatt","uebungsblatt","raetsel","basteln","bastel","lernen","aktivitaet"];
+var uploadActivityTopicWords=["zuordnen","ausschneiden","zusammenbauen","zusammensetzen","kleben","basteln","bastel"];
+var uploadSpookyWords=["vampir","mumie","skelett","werwolf","frankenstein","teufel","spukhaus","zauberkessel"];
+var uploadMonthWords=["januar","februar","maerz","april","juni","juli","august","september","oktober","november","dezember","monatsausmalbild"];
+function uploadEvidenceWords(words,list){
+ var hits=[];
+ words.forEach(function(word){
+  list.forEach(function(noun){if(uploadWordMatch(word,noun,!uploadEvidenceSuffixExcluded.has(noun)))hits.push(word)});
  });
- if(!matches.length){
-  if(!filename&&winter&&index.seasonalCategory)return {category:index.seasonalCategory,reason:"Suggested Category: "+categoryLabels[index.seasonalCategory]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
-  return {reason:"No matching Topic. Review image and choose manually."};
- }
+ return hits;
+}
+function uploadCategoryEvidence(words,exactWords){
+ var evidence=new Map();
+ uploadCategoryNouns.forEach(function(entry){
+  if(categoryLabels[entry[0]]!==entry[1])return;
+  var hits=uploadEvidenceWords(words,entry[2]);
+  if(hits.length)evidence.set(entry[0],hits[0]);
+ });
+ return evidence;
+}
+function uploadTitleSuggestion(title,index,filename){
+ var phrase=" "+uploadPhrase(title)+" ",words=phrase.trim().split(" ").filter(Boolean),matches=[];
+ var winter=uploadTermMatch(phrase,"winter");
+ // How many Topics share each legacy term: a shared alias (Kuerbis, Tulpe)
+ // is weaker evidence than a term unique to one Topic (Hexe, Fuchs).
+ var aliasOwners=new Map();
+ index.topics.forEach(function(t){
+  new Set(t.legacy_terms.map(uploadPhrase)).forEach(function(term){
+   aliasOwners.set(term,(aliasOwners.get(term)||0)+1);
+  });
+ });
+ index.topics.forEach(function(t){
+  var direct=[t.label,t.id].map(uploadPhrase).map(function(v){return uploadTermMatchDetail(phrase,v)})
+   .filter(Boolean).sort(function(a,b){return (b.exact?1:0)-(a.exact?1:0)})[0]||null;
+  var alias=null,aliasTerm="";
+  if(!direct&&!filename){
+   var aliasHits=[];
+   for(var raw of t.legacy_terms){
+    var term=uploadPhrase(raw);
+    if(uploadWeakAlias(t,term))continue;
+    var hit=uploadTermMatchDetail(phrase,term);
+    if(hit)aliasHits.push({hit:hit,term:term,score:(aliasOwners.get(term)>1?0:2)+(hit.exact?1:0)});
+   }
+   aliasHits.sort(function(a,b){return b.score-a.score});
+   if(aliasHits.length){alias=aliasHits[0].hit;aliasTerm=aliasHits[0].term}
+  }
+  var hit=direct||alias;
+  if(hit)matches.push({topic:t.id,kind:t.kind,term:hit.term,word:hit.word,exact:hit.exact,
+   strength:direct?3:(aliasOwners.get(aliasTerm)>1?1:2)});
+ });
+ // An exact whole-word term match explains that word; compound readings of
+ // the same word for other Topics are suppressed (Sonnenblume is Blumen,
+ // not Sommer; Blumenkohl is Gemuese, not Blumen).
+ var exactWords=new Set(matches.filter(function(m){return m.exact}).map(function(m){return m.word}));
+ if(exactWords.size)matches=matches.filter(function(m){return m.exact||!exactWords.has(m.word)});
+ // Rank: direct label/id over legacy alias, unique alias over shared alias,
+ // seasonal Topic breaks ties. A clear winner needs strength at least 2.
+ var winner=null;
+ if(matches.length>1){
+  var ranked=matches.slice().sort(function(a,b){
+   return (b.strength+(b.kind==="seasonal"?0.5:0))-(a.strength+(a.kind==="seasonal"?0.5:0));
+  });
+  var top=ranked[0].strength+(ranked[0].kind==="seasonal"?0.5:0);
+  var second=ranked[1].strength+(ranked[1].kind==="seasonal"?0.5:0);
+  if(top>=2&&top>second)winner=ranked[0];
+ }else if(matches.length===1)winner=matches[0];
  var labels=matches.map(function(m){return topicLabels[m.topic]}).join(", ");
+ if(!filename){
+  var evidence=uploadCategoryEvidence(words,exactWords);
+  var verified=function(id,label){return categoryLabels[id]===label?id:null};
+  // Strong form evidence: alphabet pages and learning activities are
+  // classified by their form, not by the motif drawn on them.
+  var alphabet=verified("alphabet","Alphabet");
+  if(alphabet&&(words.includes("alphabet")||words.includes("buchstabe")||words.includes("buchstaben")||
+     (words.length>=3&&(words[0].length===1||["ss","ae","oe","ue"].includes(words[0]))))){
+   return {category:alphabet,reason:"Suggested Category: "+categoryLabels[alphabet]+" (alphabet page). No Topic was selected. Verify image."};
+  }
+  var activity=uploadEvidenceWords(words,uploadActivityWords)[0]||
+   (phrase.includes(" schreiben lernen ")?"schreiben lernen":"");
+  var lernen=verified("lernen","Lernen");
+  if(activity&&lernen){
+   if(winner&&uploadEvidenceWords(words,uploadActivityTopicWords).length&&index.assignments.get(winner.topic).includes(lernen))
+    return {category:lernen,topic:winner.topic,reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels[winner.topic]+" (activity: "+activity+"; title match: "+winner.term+"). Verify image."};
+   return {category:lernen,reason:"Suggested Category: "+categoryLabels[lernen]+" (activity: "+activity+"). No Topic was selected. Verify image."};
+  }
+  var seasonal=index.seasonalCategory;
+  var spooky=uploadEvidenceWords(words,uploadSpookyWords)[0];
+  var month=uploadEvidenceWords(words,uploadMonthWords)[0];
+  if(seasonal&&(spooky||month)&&(!winner||winner.kind!=="seasonal")){
+   return {category:seasonal,reason:"Suggested Category: "+categoryLabels[seasonal]+" ("+(spooky?"seasonal motif: "+spooky:"month: "+month)+"). No unambiguous Topic. Choose a Topic only if appropriate."};
+  }
+  if(!matches.length){
+   if(winter&&seasonal)return {category:seasonal,reason:"Suggested Category: "+categoryLabels[seasonal]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
+   if(evidence.size===2&&evidence.has("figuren")&&evidence.has("fahrzeuge"))evidence.delete("figuren");
+   if(evidence.size===1){
+    var only=Array.from(evidence.entries())[0];
+    return {category:only[0],reason:"Suggested Category: "+categoryLabels[only[0]]+" (title noun: "+only[1]+"). No matching Topic. Choose a Topic only if appropriate."};
+   }
+   return {reason:"No matching Topic. Review image and choose manually."};
+  }
+  if(winner){
+   var linkedWinner=index.assignments.get(winner.topic);
+   if(linkedWinner.length>1){
+    var choices=linkedWinner.filter(function(c){return evidence.has(c)});
+    var outside=Array.from(evidence.keys()).filter(function(c){return !linkedWinner.includes(c)});
+    if(choices.length===1&&!outside.length&&!(winter&&choices[0]!==seasonal))
+     return {category:choices[0],topic:winner.topic,reason:"Suggested: "+categoryLabels[choices[0]]+" / "+topicLabels[winner.topic]+" (title match: "+winner.term+"). Verify image."};
+    return {blocked:true,topic:winner.topic,reason:"Suggested Topic: "+topicLabels[winner.topic]+" (title match: "+winner.term+"). It has multiple linked Categories ("+linkedWinner.map(function(c){return categoryLabels[c]}).join(", ")+"). Choose the Category, then the Topic."};
+   }
+   if(linkedWinner.length===1&&!(winter&&linkedWinner[0]!==seasonal))
+    return {category:linkedWinner[0],topic:winner.topic,reason:"Suggested: "+categoryLabels[linkedWinner[0]]+" / "+topicLabels[winner.topic]+" (title match: "+winner.term+"). Verify image."};
+   if(!linkedWinner.length)
+    return {blocked:true,topic:winner.topic,reason:"Topic "+topicLabels[winner.topic]+" has no linked Category. Choose manually."};
+   return {blocked:true,reason:"Topic "+topicLabels[winner.topic]+". Conflicting or unresolved Categories. Review image and choose manually."};
+  }
+ }else if(winner){
+  var linkedHint=index.assignments.get(winner.topic);
+  if(linkedHint.length===1&&!(winter&&linkedHint[0]!==index.seasonalCategory))
+   return {category:linkedHint[0],topic:winner.topic,reason:"Suggested: "+categoryLabels[linkedHint[0]]+" / "+topicLabels[winner.topic]+" (title match: "+winner.term+"). Verify image."};
+  if(linkedHint.length!==1)
+   return {blocked:true,topic:winner.topic,reason:"Topic "+topicLabels[winner.topic]+" has "+(linkedHint.length?"multiple linked Categories":"no linked Category")+". Choose manually."};
+ }
+ if(!matches.length)return {reason:"No matching Topic. Review image and choose manually."};
  var linked=matches.map(function(m){return index.assignments.get(m.topic)});
- if(matches.length===1&&linked[0].length!==1)return {blocked:true,reason:"Topic "+labels+" has "+(linked[0].length?"multiple linked Categories":"no linked Category")+". Choose manually."};
  var category=linked[0].length===1?linked[0][0]:null;
  if(!category||!linked.every(function(cs){return cs.length===1&&cs[0]===category})||
     (winter&&category!==index.seasonalCategory)){
