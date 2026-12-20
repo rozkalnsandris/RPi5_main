@@ -100,7 +100,7 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  assert.match(cardText(firstCard),/\+ Hund/,"only the added Topic is shown as an addition");
  assert.doesNotMatch(cardText(firstCard),/Suggested/,"unchanged chips are not repeated under Suggested");
  assert.doesNotMatch(cardText(firstCard),/Auto-apply adds only/,"boilerplate reason removed from card");
- assert.match(ids.classificationApplySummary.textContent,/^\d+ pages · \d+ Topics filled · \d+ need review$/,"sticky bar summary is one short line");
+ assert.match(ids.classificationApplySummary.textContent,/^\d+ pages · \d+ filled · \d+ to review$/,"sticky bar summary is one short line");
  // Bulk select is labeled by purpose and swaps the sticky bar to bulk actions.
  const bulkBox=findAll(firstCard,x=>x.tag==="input"&&x.attrs["aria-label"]&&/bulk approve/.test(x.attrs["aria-label"]))[0];
  assert.ok(bulkBox,"bulk checkbox has a purpose label");
@@ -115,10 +115,10 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  assert.equal(ids.classificationBulkBar.hidden,true,"clear hides bulk bar");
  assert.equal(ids.classificationApply.hidden,false);
  // Explicit image-reviewed decision in the UI.
- const first=ids.classificationRows.children[0].children[1].children.at(-1);
+ const first=ids.classificationRows.children[0].children[2].children.at(-1);
  first.children[0].click();
  assert.match(metricText(),/1 Approved/);
- assert.equal(ids.classificationRows.children[0].children[1].children.at(-2).tag,"details");
+ assert.equal(ids.classificationRows.children[0].children[2].children.at(-2).tag,"details");
  // Manual multi-topic selection never auto-removes existing values or assumes title correctness.
  api.choose(rows[2],"topics","hund",true);
  api.choose(rows[2],"categories","lernen",true);
