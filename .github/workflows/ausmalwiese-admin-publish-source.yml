@@ -240,7 +240,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 3ec3e6051cbc86b839a2fbfa6dd4714fca0a26b0
+          ref: 206b50a9ec1eb2f0b53834e8eae0126aec32667f
           path: counterpart-runtime-v2
           persist-credentials: false
       - name: Verify coordinated immutable worker source and host transport contract

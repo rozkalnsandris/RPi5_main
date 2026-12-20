@@ -41,6 +41,21 @@ def legacy_safe_print(root, activity, index, url):
     return True
 
 
+def legacy_single_media(root, activity, role, url):
+    """Validate historical single-page derivatives; not replacement history."""
+    if not isinstance(url, str) or role not in ('print', 'preview'):
+        return False
+    stem, suffix = ('print-a4', 'png') if role == 'print' else ('preview', 'webp')
+    if not re.search(rf'/{stem}-{writer.HASH}', url):
+        return False
+    match = re.fullmatch(rf'/media/{re.escape(activity)}/{stem}-({writer.HASH})\.{suffix}', url)
+    require(writer.matches(r'[a-z0-9]+(?:-[a-z0-9]+)*', activity) and match is not None
+            and root is not None, 'historical single media path')
+    require(pub.sha(writer.read_bytes(root/'public'/url[1:])) == match[1],
+            'historical single media identity mismatch')
+    return True
+
+
 def verify_tips(entries, history, *, root=None):
     tips = {}
     parents = set()
@@ -56,7 +71,15 @@ def verify_tips(entries, history, *, root=None):
         activity = entry['id']
         if 'pages' not in entry:
             require(not any(a == activity for a, _ in tips), 'lost activity slots')
-            legacy_safe_print(root, activity, None, entry.get('print'))
+            legacy = {
+                'print': legacy_safe_print(root, activity, None, entry.get('print'))
+                         or legacy_single_media(root, activity, 'print', entry.get('print')),
+                'preview': legacy_single_media(root, activity, 'preview', entry.get('preview')),
+            }
+            require(not any(isinstance(entry.get(k), str) and re.search(
+                rf'-{writer.HASH}\.(?:png|webp)', entry[k])
+                for k in ('print','preview','thumb') if not legacy.get(k)),
+                'current version lacks committed tip')
             continue
         pages = entry['pages']
         require(type(pages) is list and 2 <= len(pages) <= 12, 'activity page count')
