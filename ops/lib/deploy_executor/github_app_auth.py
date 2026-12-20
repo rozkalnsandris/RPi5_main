@@ -29,9 +29,11 @@ class AppAuthError(RuntimeError):
         http_status: int | None = None,
     ):
         super().__init__(message)
-        self.stage = stage
-        self.reason = reason
-        self.http_status = http_status
+        # Keep these distinct from P9SourceTokenStageError.stage and any
+        # other consumer-specific exception metadata.
+        self.p8_stage = stage
+        self.p8_reason = reason
+        self.p8_http_status = http_status
 
 
 @dataclass(frozen=True)
@@ -423,7 +425,7 @@ class GitHubAppInstallationTokenProvider:
             stage = "token_validation"
             return validate_token_response(token_payload, self.config, now=server_time)
         except AppAuthError as exc:
-            exc.stage = stage
+            exc.p8_stage = stage
             raise
         except Exception:
             # Do not expose an unexpected requester's exception or credentials.
