@@ -4,7 +4,7 @@ Tracking #1657 and rozkalnsandris/coloring-pages#676; initial application counte
 [PR #679](https://github.com/rozkalnsandris/coloring-pages/pull/679) at exact head
 `3ec3e6051cbc86b839a2fbfa6dd4714fca0a26b0`. The corrective coordinated candidate is
 [coloring-pages PR #680](https://github.com/rozkalnsandris/coloring-pages/pull/680)
-head `206b50a9ec1eb2f0b53834e8eae0126aec32667f`, RPi base
+head `83e0c26aec1dbd2859aeb63254de170348e56e89`, RPi base
 `d69f8ba4254c643bfd9331cb71e5077af049ca28`. Both corrective PRs are one coordinated candidate. Do not merge either independently or regard source acceptance as
 production enablement.
 
@@ -314,7 +314,7 @@ historical process exit reason. The reviewed worker/host recognize exactly
 They do not change targets, historical multipage grammar, or committed tips.
 
 The worker source aggregate is
-`075b4b02b6c3ab7eb4a15dc10adf28b4780d7298063327f3aa78f2e4333837fa`.
+`59a1b015c3b66242de9659494de1c80cb78851ca973668ef57a9c2023a8dcda4`.
 Worker source/tests alone do not trigger the public application deploy.
 A separately authorized, reviewed immutable image, installed runtime/source
 participant pins and corresponding coverage attestation are required.

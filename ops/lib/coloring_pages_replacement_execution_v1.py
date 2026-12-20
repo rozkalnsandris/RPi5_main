@@ -18,11 +18,11 @@ LEDGER = 'state/activity-page-replacement'
 RESERVATION = 'state/drive-ingest/' + ROOT_NAME
 ADMIN = 'state/admin-publish/page-replacements'
 # Exact coloring-pages source-only fixture bundle; never an installed operator.
-ACTUAL_BASE = '3fbc9b08a667898a4c0f6bc6ae1168ec77f71234'
+ACTUAL_BASE = '83e0c26aec1dbd2859aeb63254de170348e56e89'
 ACTUAL_FIXTURE = REPO / 'tests/fixtures/coloring-pages-replacement'
 ACTUAL_PINS = {
-    'tools/coloring_pages_replacement_dispatch.py': 'bb73d41c3719cecef73a87580e6f40196d4858b68befc007ce7e2865d13f57f4',
-    'tools/coloring_pages_replacement_writer.py': '01f81df21e8e0250c168e77a014f2bd1b571706b40fb316a89ed0886fbc4240a',
+    'tools/coloring_pages_replacement_dispatch.py': 'cc4c73d18a1d5d25fb6eefabdac2cc5cfc77db3c3636b77962863cad69c119e1',
+    'tools/coloring_pages_replacement_writer.py': '6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384',
     'tools/coloring-pages-import': '33c41bb86aa4d0edb55cd2ab872be67d3a3349a8b1b5bc41a9c218a720ca7a80',
     'tools/coloring-pages-print-master': 'f0f8b307b837eb11ccf116ed4d62ca3230cb98fd27d5b711c1a4a93d7379a064',
     'tools/coloring_pages_categories.py': '7d718d43a7230e74f154f3856a060ad1f26d45f75ae57f0da814fbd666e2552e',
@@ -31,7 +31,7 @@ ACTUAL_PINS = {
     'metadata/topics.json': 'f9ab0c7064d8404b337b09e9253909924953f6b2ebcb8d2406cc6382d8765770',
     'requirements-build.txt': 'ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07',
 }
-WRITER_SOURCE = '3db53cb09996bd24b1f1d568cd7f51cbccc0c24bf5953f47aa91b66dcbed094c'
+WRITER_SOURCE = 'f026dc7a84ced57bfed0a03c4f04938a6e4b7ad09ad2f2190f967d690f95e888'
 EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 0678119 0901643 2314419 2775405 2889626 3798896
 7297970 6815543 5809727 0613080 1377848 2381761
