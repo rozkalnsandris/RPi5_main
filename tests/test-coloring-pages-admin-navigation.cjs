@@ -25,6 +25,22 @@ assert.match(html,/\.topic-option:has\(input:checked\)\{[^}]*background:var\(--b
 assert.match(html,/\.toggle-chip\[aria-pressed="true"\]\{[^}]*background:var\(--blue\)/,"pressed toggle chip is filled");
 assert.match(html,/\.chip-group\{[^}]*flex-wrap:wrap[^}]*gap:8px/,"choice chips wrap cleanly");
 assert.match(html,/\.classification-apply-bar\{[^}]*position:sticky[^}]*bottom:12px/,"Apply bar stays reachable");
+// Mobile layout regression: global .primary{width:100%} must not size flex items in the Apply bar.
+assert.match(html,/\.classification-apply-bar \.primary\{flex:none;width:auto/,"Apply button width is explicit, not inherited 100%");
+assert.match(html,/@media\(max-width:767px\)\{[\s\S]*?\.classification-apply-bar\{flex-direction:column;align-items:stretch/,"Apply bar stacks on mobile");
+assert.match(html,/\.classification-apply-bar\{flex-direction:column[\s\S]*?\.classification-apply-bar \.primary\{flex:none;width:100%/,"stacked Apply button is full width below summary");
+assert.match(html,/env\(safe-area-inset-bottom/,"sticky bar respects safe area");
+assert.match(html,/viewport-fit=cover/,"safe-area insets are enabled");
+assert.match(html,/html\{scroll-padding-bottom:150px\}/,"focused content is not hidden behind sticky bar");
+assert.match(html,/\.classification-head h4\{[^}]*overflow-wrap:normal;word-break:normal;hyphens:none/,"card titles wrap at word boundaries only");
+assert.match(html,/\.classification-head>div:first-child\{flex:1 1 auto;min-width:0\}/,"title column can shrink without crushing");
+assert.match(html,/\.classification-meta-line \.bulk-select\{margin-left:auto;flex:none\}/,"bulk approve lives in meta line, not title row");
+assert.match(html,/metaLine\.appendChild\(bulkLabel\)/,"bulk approve rendered in meta line");
+assert.match(html,/\.classification-apply-main\{flex:1 1 auto;min-width:0/,"apply summary can shrink");
+assert.match(html,/\.classification-actions\{display:grid;grid-template-columns:minmax\(0,1\.5fr\) minmax\(0,1fr\) minmax\(0,\.8fr\)/,"action grid tracks cannot overflow");
+assert.match(html,/\.classification-body\{grid-area:body;min-width:0;display:grid;grid-template-columns:minmax\(0,1fr\)/,"card body track cannot overflow card");
+assert.match(html,/grid-template-areas:"thumb head" "body body"/,"mobile card body spans full width");
+assert.match(html,/\.classification-rows\{display:grid;grid-template-columns:minmax\(0,1fr\)/,"rows track cannot overflow");
 assert.match(html,/\.diff-chip\.added\{/,"suggested additions are highlighted");
 assert.match(html,/id="classificationFilterChips" class="classification-filter-chips"/,"status filter chips present");
 assert.match(html,/\.classification-filter-chips\{[^}]*flex-wrap:wrap/,"filter chips wrap instead of cutting off");
