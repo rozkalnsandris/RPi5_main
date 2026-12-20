@@ -92,9 +92,31 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  assert.ok(ids.classificationFilterChips.children.length===8,"status filter chips rendered");
  assert.equal(ids.classificationFilterChips.children[0].attrs["aria-pressed"],"true");
  assert.equal(calls.length,10,"read-only snapshot and all five sources reread");
+ // Compact card: Now row, Add row with only the addition, one-line reason.
+ const findAll=(n,pred,out=[])=>{if(pred(n))out.push(n);(n.children||[]).forEach(c=>findAll(c,pred,out));return out};
+ const cardText=n=>findAll(n,x=>x.textContent).map(x=>x.textContent).join(" | ");
+ const firstCard=ids.classificationRows.children[0];
+ assert.match(cardText(firstCard),/Now/);assert.match(cardText(firstCard),/Add/);
+ assert.match(cardText(firstCard),/\+ Hund/,"only the added Topic is shown as an addition");
+ assert.doesNotMatch(cardText(firstCard),/Suggested/,"unchanged chips are not repeated under Suggested");
+ assert.doesNotMatch(cardText(firstCard),/Auto-apply adds only/,"boilerplate reason removed from card");
+ assert.match(ids.classificationApplySummary.textContent,/^\d+ pages · \d+ Topics filled · \d+ need review$/,"sticky bar summary is one short line");
+ // Bulk select is labeled by purpose and swaps the sticky bar to bulk actions.
+ const bulkBox=findAll(firstCard,x=>x.tag==="input"&&x.attrs["aria-label"]&&/bulk approve/.test(x.attrs["aria-label"]))[0];
+ assert.ok(bulkBox,"bulk checkbox has a purpose label");
+ assert.match(cardText(firstCard),/Bulk approve/);
+ bulkBox.checked=true;bulkBox.onchange();
+ assert.equal(ids.classificationBulkBar.hidden,false,"bulk bar appears on selection");
+ assert.equal(ids.classificationApply.hidden,true,"apply button swaps out in bulk mode");
+ assert.equal(ids.classificationBulkSummary.textContent,"1 selected for bulk approve");
+ assert.equal(ids.classificationApproveSelected.textContent,"Approve selected (1)");
+ assert.match(firstCard.className,/selected/,"selected card is ringed");
+ ids.classificationClearSelected.click();
+ assert.equal(ids.classificationBulkBar.hidden,true,"clear hides bulk bar");
+ assert.equal(ids.classificationApply.hidden,false);
  // Explicit image-reviewed decision in the UI.
  const first=ids.classificationRows.children[0].children[1].children.at(-1);
- first.children[1].click();
+ first.children[0].click();
  assert.match(metricText(),/1 Approved/);
  assert.equal(ids.classificationRows.children[0].children[1].children.at(-2).tag,"details");
  // Manual multi-topic selection never auto-removes existing values or assumes title correctness.
@@ -128,7 +150,7 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  assert.deepEqual(exported.revisions,{category_revision:4,topic_revision:7,links_revision:9});
  assert.ok(calls.every(x=>x.o.method==="GET"));
  // One-press apply sends only unambiguous additions with snapshot hashes.
- assert.match(ids.classificationApply.textContent,/Apply suggested classifications \(\d+ pages\)/);
+ assert.match(ids.classificationApply.textContent,/^Apply to \d+ pages$/);
  assert.equal(ids.classificationApply.disabled,false);
  await api.applySuggested();
  const applyCall=calls.find(x=>x.u==="/api/catalog/classification/apply");

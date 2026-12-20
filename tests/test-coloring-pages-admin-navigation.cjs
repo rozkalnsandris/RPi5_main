@@ -27,6 +27,11 @@ assert.match(html,/\.chip-group\{[^}]*flex-wrap:wrap[^}]*gap:8px/,"choice chips 
 assert.match(html,/\.classification-apply-bar\{[^}]*position:sticky[^}]*bottom:12px/,"Apply bar stays reachable");
 assert.match(html,/\.diff-chip\.added\{/,"suggested additions are highlighted");
 assert.match(html,/id="classificationFilterChips" class="classification-filter-chips"/,"status filter chips present");
+assert.match(html,/\.classification-filter-chips\{[^}]*flex-wrap:wrap/,"filter chips wrap instead of cutting off");
+assert.match(html,/\.diff-chip\{[^}]*white-space:nowrap/,"diff chips stay on one line");
+assert.match(html,/id="classificationBulkBar" hidden/,"contextual bulk bar present");
+assert.match(html,/id="classificationApplyDetails"/,"full apply explanation lives behind Details");
+assert.doesNotMatch(html,/Approve checked proposals/,"old unclear bulk label removed");
 assert.match(html,/\.primary,\.secondary,\.danger\{min-height:44px\}/,"global primary and destructive action sizing unchanged");
 for (const id of ["chosenCategories","chosenTopic","editChosenCategories","editChosenTopics"]) {
   assert.ok(html.includes('id="'+id+'" class="category-chips" aria-live="polite"'),id+" shared chip styling and live region");
