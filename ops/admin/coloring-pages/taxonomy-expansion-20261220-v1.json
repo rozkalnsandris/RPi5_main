@@ -1,0 +1,225 @@
+{
+  "schema": "ausmalwiese.taxonomy-expansion-20261220.v1",
+  "note": "Additive topics/aliases/links so Review classifications can fill missing Topics. Applied to LIVE via admin manage endpoints; catalog entries unchanged until owner presses Apply.",
+  "new_topics": [
+    {
+      "id": "buchstaben",
+      "label": "Buchstaben",
+      "icon": "🔤",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "buchstabe",
+        "buchstaben",
+        "alphabet"
+      ]
+    },
+    {
+      "id": "menschen",
+      "label": "Menschen",
+      "icon": "🧑",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "mensch",
+        "menschen",
+        "junge",
+        "mädchen",
+        "maedchen",
+        "kind",
+        "kinder",
+        "person",
+        "personen"
+      ]
+    },
+    {
+      "id": "babys",
+      "label": "Babys",
+      "icon": "👶",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "baby",
+        "babys",
+        "säugling",
+        "saeugling"
+      ]
+    },
+    {
+      "id": "blockwelt",
+      "label": "Blockwelt",
+      "icon": "🧱",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "blockwelt",
+        "blockfreunde",
+        "blockig",
+        "block-figur",
+        "spitzhacke",
+        "minecraft",
+        "steve"
+      ]
+    },
+    {
+      "id": "maerchen",
+      "label": "Märchen & Fantasie",
+      "icon": "🏰",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "märchen",
+        "maerchen",
+        "fantasie",
+        "gartenzwerg",
+        "hofnarr",
+        "rattenfänger",
+        "rattenfaenger",
+        "schloss",
+        "monster",
+        "zwerg"
+      ]
+    },
+    {
+      "id": "lesen",
+      "label": "Lesen",
+      "icon": "📚",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "lesen",
+        "liest",
+        "buch",
+        "bücher",
+        "buecher"
+      ]
+    },
+    {
+      "id": "alltag",
+      "label": "Alltag",
+      "icon": "🏠",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "alltag",
+        "alltagsgegenstände",
+        "alltagsgegenstaende"
+      ]
+    },
+    {
+      "id": "verkehrsmittel",
+      "label": "Verkehrsmittel",
+      "icon": "🚦",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "verkehrsmittel",
+        "verkehr",
+        "flugzeug",
+        "segelboot",
+        "bus"
+      ]
+    },
+    {
+      "id": "tierwissen",
+      "label": "Tierwissen",
+      "icon": "🐾",
+      "kind": "evergreen",
+      "legacy_terms": [
+        "tierwissen",
+        "tiere und futter",
+        "tier und futter",
+        "tiere und passende dinge"
+      ]
+    }
+  ],
+  "alias_additions": {
+    "autos": [
+      "muellauto",
+      "müllauto"
+    ],
+    "baufahrzeuge": [
+      "gabelstapler"
+    ],
+    "lebensraeume": [
+      "pilz",
+      "eichel",
+      "eichel ausschneiden"
+    ],
+    "tanzen": [
+      "tanzen",
+      "tanz",
+      "tänzer",
+      "taenzer",
+      "tänzerin",
+      "taenzerin",
+      "ballerina"
+    ],
+    "zahlen-lernen": [
+      "zaehlen",
+      "zählen",
+      "zaehlaufgabe",
+      "zaehlaufgaben",
+      "mengen",
+      "vergleichen",
+      "zerlegen",
+      "zahl",
+      "zahlen",
+      "malen nach zahlen"
+    ]
+  },
+  "new_links": [
+    {
+      "category": "alphabet",
+      "topic": "buchstaben"
+    },
+    {
+      "category": "fahrzeuge",
+      "topic": "bauernhof"
+    },
+    {
+      "category": "fahrzeuge",
+      "topic": "verkehrsmittel"
+    },
+    {
+      "category": "figuren",
+      "topic": "babys"
+    },
+    {
+      "category": "figuren",
+      "topic": "blockwelt"
+    },
+    {
+      "category": "figuren",
+      "topic": "lesen"
+    },
+    {
+      "category": "figuren",
+      "topic": "maerchen"
+    },
+    {
+      "category": "figuren",
+      "topic": "menschen"
+    },
+    {
+      "category": "lernen",
+      "topic": "alltag"
+    },
+    {
+      "category": "lernen",
+      "topic": "blockwelt"
+    },
+    {
+      "category": "lernen",
+      "topic": "lebensraeume"
+    },
+    {
+      "category": "lernen",
+      "topic": "lesen"
+    },
+    {
+      "category": "lernen",
+      "topic": "maerchen"
+    },
+    {
+      "category": "lernen",
+      "topic": "tierwissen"
+    },
+    {
+      "category": "lernen",
+      "topic": "verkehrsmittel"
+    }
+  ]
+}
