@@ -166,7 +166,29 @@ def browser_replace(test,browser,qa,origin,public_origin,f,variant,width):
         expect(page.locator('#replaceOld')).to_have_attribute('src','https://ausmalwiese.de'+clean_print)
         expect(page.locator('#replaceConfirm')).to_be_disabled()
         expect(page.locator('#replaceStatus')).to_have_text('Select one corrected PNG.',timeout=30000)
-        page.locator('#replaceFile').set_input_files({'name':'corrected.png','mimeType':'image/png','buffer':fixture.fixture.prepared_master(variant)})
+        expect(page.locator('#replacePrepare')).to_be_disabled()
+        expect(page.locator('#replaceFilename')).to_have_text('No file selected')
+        expect(page.locator('#replaceTitle')).to_have_text('Replace page 2')
+        expect(page.locator('#replaceMeta')).to_have_text('ID '+ident)
+        expect(page.locator('#replaceNew')).to_be_hidden()
+        expect(page.get_by_text('Preview after preparation',exact=True)).to_be_visible()
+        # Check both layouts before real fixture preparation: no horizontal overflow,
+        # correctly ordered actions, and both equal-sized comparison frames.
+        test.assertTrue(page.locator('#replaceDialog').evaluate("""d=>{
+            const r=d.getBoundingClientRect(), frames=[...d.querySelectorAll('.replacement-preview-frame')].map(e=>e.getBoundingClientRect());
+            const a=['replacePrepare','replaceConfirm','replaceCancel'].map(id=>document.getElementById(id).getBoundingClientRect());
+            return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1
+                && d.scrollWidth<=d.clientWidth+1 && frames[0].top===frames[1].top
+                && Math.abs(frames[0].width-frames[1].width)<1 && Math.abs(frames[0].height-frames[1].height)<1
+                && a[0].left<a[1].left && a[0].top===a[1].top
+                && (a[2].top>a[1].top || a[2].left>a[1].left)
+                && a.every(b=>b.height>=44);
+        }"""))
+        filename='corrected-'+'long-name-'*12+'.png'
+        page.locator('#replaceFile').set_input_files({'name':filename,'mimeType':'image/png','buffer':fixture.fixture.prepared_master(variant)})
+        expect(page.locator('#replaceFilename')).to_have_text(filename)
+        expect(page.locator('#replacePrepare')).to_be_enabled()
+        test.assertTrue(page.locator('#replaceDialog').evaluate('d=>d.scrollWidth<=d.clientWidth+1'))
         with page.expect_response(lambda response:response.url.endswith('/2/prepare'),timeout=180000) as event:
             page.locator('#replacePrepare').click()
         test.assertEqual(event.value.status,201)
@@ -174,6 +196,8 @@ def browser_replace(test,browser,qa,origin,public_origin,f,variant,width):
         verify_confirmation_guards(test,origin,record)
         expect(page.locator('#replaceConfirm')).to_be_enabled(timeout=60000)
         expect(page.locator('#replaceNew')).to_be_visible()
+        expect(page.get_by_text('Preview after preparation',exact=True)).to_be_hidden()
+        expect(page.locator('#replacePrepare')).to_be_disabled()
         test.assertTrue(page.locator('#replaceOld').evaluate('(img)=>img.complete && img.naturalWidth>0'))
         test.assertTrue(page.locator('#replaceNew').evaluate('(img)=>img.complete && img.naturalWidth>0'))
         test.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'))

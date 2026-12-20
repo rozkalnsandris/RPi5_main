@@ -975,9 +975,17 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     flow.s.fetch=async(url,opt)=>url.endsWith("/preview")?{ok:true,blob:async()=>({})}:originalFetch(url,opt);
     flow.s.FileReader=class{readAsDataURL(){this.result="data:image/png;base64,AA==";this.onload()}};
     await button.onclick();assert.equal(flow.ids.replaceDialog.open,true);assert.equal(flow.ids.replaceOld.src,"https://ausmalwiese.de"+print);flow.ids.replaceOld.onload();
-    flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];await flow.ids.replacePrepare.onclick();
+    assert.equal(flow.ids.replaceTitle.textContent,"Replace page 2");
+    assert.equal(flow.ids.replaceMeta.textContent,"ID "+id);
+    assert.equal(flow.ids.replaceFilename.textContent,"No file selected");
+    assert.equal(flow.ids.replacePrepare.disabled,true);
+    flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];flow.ids.replaceFile.onchange();
+    assert.equal(flow.ids.replaceFilename.textContent,"corrected.png");assert.equal(flow.ids.replacePrepare.disabled,false);
+    flow.ids.replaceFile.files=[];flow.ids.replaceFile.onchange();assert.equal(flow.ids.replacePrepare.disabled,true);
+    flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];flow.ids.replaceFile.onchange();await flow.ids.replacePrepare.onclick();
     assert.equal(flow.ids.replaceConfirm.disabled,true);flow.ids.replaceNew.onload();assert.equal(flow.ids.replaceConfirm.disabled,false);
     await flow.ids.replaceConfirm.onclick();assert.equal(flow.ids.replaceDialog.open,false);
+    assert.equal(flow.ids.replaceFilename.textContent,"No file selected");
     const confirm=requests.find(x=>x.url.endsWith("/confirm"));
     assert.equal(confirm.opt.headers["If-Match"],'"'+flow.state.catalogSha+'"');
     assert.deepEqual(JSON.parse(confirm.opt.body),{activity_id:id,page_index:2,prepared_sha256:prepared});
