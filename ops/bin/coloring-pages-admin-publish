@@ -1832,6 +1832,71 @@ def cancel_replacement(token):
         replacement_save(directory, record)
         return replacement_view(record)
 
+
+def recover_replacement(token):
+    """Release a reservation whose replacement is already published.
+
+    A failure after the catalog and sitemap were published (phase
+    SITEMAP_READY or PUBLIC_VERIFIED) used to leave the active reservation
+    in place forever, blocking all ordinary publishing with no way out.
+    Recovery is allowed only when the live catalog and sitemap still match
+    the reservation evidence exactly; the reservation directory is archived
+    under its request ID, never deleted.
+    """
+    with CREATE_LOCK:
+        directory, record = replacement_record(token)
+        if record['state'] != 'DISPATCHING' or replacement_active() != record:
+            raise ReplacementHTTP(409, 'Replacement cannot be recovered')
+        root = PUBLISH_LOCK.parent / '.page-replacement-reservations'
+        active = root / 'active'
+        target = root / token
+        try:
+            current = json.loads((active / 'current.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            stop('Replacement reservation is unavailable')
+        binding = current.get('binding') if type(current) is dict else None
+        evidence = current.get('evidence') if type(current) is dict else None
+        if (current.get('phase') not in {'SITEMAP_READY', 'PUBLIC_VERIFIED'}
+                or type(binding) is not dict or type(evidence) is not dict
+                or binding.get('request_id') != token
+                or binding.get('activity_id') != record['activity_id']
+                or binding.get('page_index') != record['page_index']):
+            raise ReplacementHTTP(409, 'Replacement is not published yet; cannot recover')
+
+        def file_sha256(path):
+            try:
+                return hashlib.sha256(path.read_bytes()).hexdigest()
+            except OSError:
+                return None
+
+        sitemap_sha = evidence.get('candidate_sitemap_sha256') or evidence.get('sitemap_sha256')
+        if (file_sha256(CATALOG) != evidence.get('catalog_sha256')
+                or file_sha256(PUBLIC / 'sitemap.xml') != sitemap_sha):
+            raise ReplacementHTTP(409, 'Published catalog or sitemap does not match the replacement; cannot recover')
+        if os.path.lexists(target):
+            stop('Replacement reservation archive already exists')
+        try:
+            handle = os.fdopen(os.open(PUBLISH_LOCK, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC), 'r+b', buffering=0)
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            stop('another publication or catalog mutation is active')
+        except OSError as exc:
+            stop(f'publication lock is unavailable: {exc}')
+        try:
+            if json.loads((active / 'current.json').read_text(encoding='utf-8')) != current:
+                stop('Replacement reservation changed; reopen before recovering')
+            os.rename(active, target)
+            dir_fd = os.open(root, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+            record['state'] = 'VERIFIED'
+            replacement_save(directory, record)
+        finally:
+            handle.close()
+        return replacement_view(record)
+
 def archive_path(page_id: str) -> Path:
     page_id = validate_catalog_id(page_id)
     return ARCHIVE / f"{page_id}.json"
@@ -2228,10 +2293,11 @@ def acquire_catalog_lock():
         if handle is not None:
             handle.close()
         stop("another publication or catalog mutation is active")
-    except (OSError, RuntimeError):
+    except (OSError, RuntimeError) as exc:
         if handle is not None:
             handle.close()
-        stop("publication lock or replacement reservation blocked")
+        reason = str(exc) or exc.__class__.__name__
+        stop(f"publication lock or replacement reservation blocked: {reason}")
     return handle
 
 
@@ -3776,16 +3842,17 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw) != int(length):
                 stop('PNG upload ended early')
             return self.send_json(201, prepare_replacement(backend, match[1], int(match[2]), expected, raw))
-        match = re.fullmatch(r'/api/catalog/replacement/([0-9a-f]{32})/(confirm|cancel)', path)
+        match = re.fullmatch(r'/api/catalog/replacement/([0-9a-f]{32})/(confirm|cancel|recover)', path)
         if not match:
             return self.send_error_json(404, 'Replacement request not found')
         if self.headers.get_content_type() != 'application/json':
             stop('Replacement confirmation must be JSON')
         raw = self.read_request_json()
-        if match[2] == 'cancel':
+        if match[2] in {'cancel', 'recover'}:
             if raw != {}:
                 stop('Replacement cancellation is invalid')
-            return self.send_json(200, cancel_replacement(match[1]))
+            action = cancel_replacement if match[2] == 'cancel' else recover_replacement
+            return self.send_json(200, action(match[1]))
         expected = self.expected_catalog_sha256()
         return self.send_json(200, confirm_replacement(backend, match[1], expected, raw))
 

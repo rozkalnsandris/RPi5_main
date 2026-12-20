@@ -253,7 +253,13 @@ class SourceWiringTests(unittest.TestCase):
                         flocks.append((name, node.lineno))
                     if isinstance(node.func, ast.Name) and node.func.id == 'guard_ordinary_writer':
                         guards.append((name, node.lineno))
-            self.assertEqual([x[0] for x in flocks], [entrypoint], path)
+            # recover_replacement flocks without the guard on purpose: the
+            # guard would block on the very reservation recovery releases,
+            # after verifying the replacement is already published.
+            allowed_flocks = [entrypoint] + (
+                ['recover_replacement']
+                if path == 'ops/bin/coloring-pages-admin-publish' else [])
+            self.assertEqual(sorted(x[0] for x in flocks), sorted(allowed_flocks), path)
             self.assertEqual([x[0] for x in guards], [entrypoint], path)
             self.assertLess(flocks[0][1], guards[0][1], path)
         functions = self.functions('ops/bin/coloring-pages-admin-publish')
