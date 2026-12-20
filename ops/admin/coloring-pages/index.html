@@ -1286,13 +1286,13 @@ function uploadWordMatch(word,term,allowSuffix){
  var heads=uploadTermHeads(term),roots=uploadTermRoots(term,variants);
  for(var root of roots){
   if(root.length<3||!word.startsWith(root))continue;
-  if(heads.includes(word.slice(root.length)))return {exact:false};
+  if(heads.includes(word.slice(root.length)))return {exact:false,prefix:true};
  }
  // Known term as compound head noun: Schaeferhund, Mohnblume, Weintrauben.
  if(allowSuffix===false||uploadSuffixExcluded.has(word))return null;
  for(var variant of variants){
   if(variant.length<4||uploadSuffixExcluded.has(variant))continue;
-  if(word.length>variant.length+2&&word.endsWith(variant))return {exact:false};
+  if(word.length>variant.length+2&&word.endsWith(variant))return {exact:false,prefix:false};
  }
  return null;
 }
@@ -1305,7 +1305,7 @@ function uploadTermMatchDetail(phrase,term){
  for(var word of words){
   var hit=uploadWordMatch(word,term);
   if(hit&&hit.exact)return {term:word,exact:true,word:word};
-  if(hit&&!compound)compound={term:word,exact:false,word:word};
+  if(hit&&(!compound||(hit.prefix&&!compound.prefix)))compound={term:word,exact:false,word:word,prefix:!!hit.prefix};
  }
  if(!compound&&term.length>=4){
   // Split compound spelling: "Weihnachts Anhaenger", "Schweine Familie".
@@ -1338,9 +1338,9 @@ function uploadWeakAlias(t,term){
 // A category is suggested only if it exists with its expected label in the
 // validated snapshot; ambiguous evidence (several Categories) suggests none.
 var uploadCategoryNouns=[
- ["tiere","Tiere",["affe","alpaka","ameise","biene","biber","dachs","dackel","eichhoernchen","ente","esel","eule","flamingo","frosch","gans","hase","igel","kaefer","kamel","koala","krokodil","lamm","marienkaefer","maus","nilpferd","otter","panda","pferd","pinguin","pony","reh","kitz","robbe","schmetterling","schnecke","storch","schwan","taube","vogel","walross","waschbaer","welpe","libelle","faultier","ziege","schaf","bueffel","pfau","schildkroete","tier","saurus","yak"]],
- ["fahrzeuge","Fahrzeuge",["flugzeug","segelboot","boot","schiff","bus","gabelstapler","lastwagen","lkw","zug","lokomotive","hubschrauber","motorrad","roller","jeep","gokart","offroader","gelaendewagen","abschleppwagen","wohnmobil","camper","quad"]],
- ["figuren","Figuren & Helden",["junge","maedchen","baby","ballerina","prinzessin","ritter","pirat","cowboy","freund","freundin","kind","zwerg","wichtel","kobold","fee","held","heldin"]],
+ ["tiere","Tiere",["affe","alpaka","ameise","biene","biber","dachs","dackel","eichhoernchen","ente","esel","eule","flamingo","frosch","gans","hase","igel","kaefer","kamel","koala","krokodil","lamm","marienkaefer","maus","nilpferd","otter","panda","pferd","pinguin","pony","reh","kitz","robbe","schmetterling","schnecke","storch","schwan","taube","vogel","walross","waschbaer","welpe","libelle","faultier","ziege","schaf","bueffel","pfau","schildkroete","tier","saurus","yak","schwein","kuh","huhn","hahn","schaf","ziege"]],
+ ["fahrzeuge","Fahrzeuge",["flugzeug","segelboot","boot","schiff","bus","gabelstapler","lastwagen","lkw","zug","lokomotive","hubschrauber","motorrad","roller","jeep","gokart","offroader","gelaendewagen","abschleppwagen","wohnmobil","camper","quad","traktor"]],
+ ["figuren","Figuren & Helden",["junge","maedchen","baby","ballerina","prinzessin","ritter","pirat","cowboy","freund","freundin","kind","zwerg","wichtel","kobold","fee","held","heldin","blockfreunde","blockwelt","blockig","steve","minecraft","gartenzwerg","hofnarr"]],
  ["natur","Natur & Essen",["baum","krokus","narzisse","hibiskus","margerite","lilie","berg","fluss","see","insel","apfel","birne","banane","erdbeere","orange","zitrone","kirsche","traube","ananas","melone","pfirsich","karotte","tomate","gurke","paprika","brokkoli","blumenkohl","kartoffel","zwiebel","rose","tulpe","blume","sonnenblume","obst","gemuese"]],
  ["lernen","Lernen",["eishockey","handball","zahl"]],
  ["jahreszeiten","Jahreszeiten & Feste",["eiskristall","eiszapfen","iglu","nordlicht","nussknacker","lebkuchen","christmas"]]
@@ -1394,23 +1394,24 @@ function uploadTitleSuggestion(title,index,filename){
   }
   var hit=direct||alias;
   if(hit)matches.push({topic:t.id,kind:t.kind,term:hit.term,word:hit.word,exact:hit.exact,
-   strength:direct?3:(aliasOwners.get(aliasTerm)>1?1:2)});
+   strength:direct?(hit.exact?3:2):(aliasOwners.get(aliasTerm)>1?1:2),prefix:!!hit.prefix});
  });
  // An exact whole-word term match explains that word; compound readings of
  // the same word for other Topics are suppressed (Sonnenblume is Blumen,
  // not Sommer; Blumenkohl is Gemuese, not Blumen).
+ // A series/activity Topic (Blockwelt, Tanzen) is more specific than the
+ // generic subject Topics Menschen/Babys in the same title.
+ if(matches.some(function(m){return ["blockwelt","tanzen"].includes(m.topic)&&m.strength>=2}))
+  matches=matches.filter(function(m){return !["menschen","babys"].includes(m.topic)});
  var exactWords=new Set(matches.filter(function(m){return m.exact}).map(function(m){return m.word}));
  if(exactWords.size)matches=matches.filter(function(m){return m.exact||!exactWords.has(m.word)});
  // Rank: direct label/id over legacy alias, unique alias over shared alias,
  // seasonal Topic breaks ties. A clear winner needs strength at least 2.
  var winner=null;
  if(matches.length>1){
-  var ranked=matches.slice().sort(function(a,b){
-   return (b.strength+(b.kind==="seasonal"?0.5:0))-(a.strength+(a.kind==="seasonal"?0.5:0));
-  });
-  var top=ranked[0].strength+(ranked[0].kind==="seasonal"?0.5:0);
-  var second=ranked[1].strength+(ranked[1].kind==="seasonal"?0.5:0);
-  if(top>=2&&top>second)winner=ranked[0];
+  var score=function(m){return m.strength+(m.kind==="seasonal"?0.5:0)+(m.exact?0.25:0)+(m.prefix?0.1:0)+(m.strength<3?Math.min(m.term.length,20)/100:0)};
+  var ranked=matches.slice().sort(function(a,b){return score(b)-score(a)});
+  if(ranked[0].strength>=2&&score(ranked[0])>score(ranked[1]))winner=ranked[0];
  }else if(matches.length===1)winner=matches[0];
  var labels=matches.map(function(m){return topicLabels[m.topic]}).join(", ");
  if(!filename){
@@ -1421,14 +1422,22 @@ function uploadTitleSuggestion(title,index,filename){
   var alphabet=verified("alphabet","Alphabet");
   if(alphabet&&(words.includes("alphabet")||words.includes("buchstabe")||words.includes("buchstaben")||
      (words.length>=3&&(words[0].length===1||["ss","ae","oe","ue"].includes(words[0]))))){
+   if(index.topics.has("buchstaben")&&index.assignments.get("buchstaben").includes(alphabet))
+    return {category:alphabet,topic:"buchstaben",reason:"Suggested: "+categoryLabels[alphabet]+" / "+topicLabels["buchstaben"]+" (alphabet page). Verify image."};
    return {category:alphabet,reason:"Suggested Category: "+categoryLabels[alphabet]+" (alphabet page). No Topic was selected. Verify image."};
   }
   var activity=uploadEvidenceWords(words,uploadActivityWords)[0]||
    (phrase.includes(" schreiben lernen ")?"schreiben lernen":"");
   var lernen=verified("lernen","Lernen");
   if(activity&&lernen){
-   if(winner&&uploadEvidenceWords(words,uploadActivityTopicWords).length&&index.assignments.get(winner.topic).includes(lernen))
-    return {category:lernen,topic:winner.topic,reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels[winner.topic]+" (activity: "+activity+"; title match: "+winner.term+"). Verify image."};
+   var craft=uploadEvidenceWords(words,uploadActivityTopicWords).length;
+   var specific=matches.filter(function(m){return m.topic!=="zahlen-lernen"&&m.strength>=2&&index.assignments.get(m.topic).includes(lernen)})
+    .sort(function(a,b){return b.term.length-a.term.length})[0];
+   if(craft&&specific)
+    return {category:lernen,topic:specific.topic,reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels[specific.topic]+" (activity: "+activity+"; title match: "+specific.term+"). Verify image."};
+   var counting=words.some(function(w){return w.startsWith("zaehl")||["mengen","vergleichen","zerlegen","ueben"].includes(w)});
+   if(counting&&index.topics.has("zahlen-lernen")&&index.assignments.get("zahlen-lernen").includes(lernen))
+    return {category:lernen,topic:"zahlen-lernen",reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels["zahlen-lernen"]+" (activity: "+activity+"). Verify image."};
    return {category:lernen,reason:"Suggested Category: "+categoryLabels[lernen]+" (activity: "+activity+"). No Topic was selected. Verify image."};
   }
   var seasonal=index.seasonalCategory;
@@ -2698,6 +2707,10 @@ function classify(x,index,suggest){
   return row;
  }
  row.matched=true;
+ if(suggestion.blocked&&suggestion.topic&&index.links.has(before.categories.find(function(c){return index.links.has(c+"/"+suggestion.topic)})+"/"+suggestion.topic)){
+  var rescueCat=before.categories.find(function(c){return index.links.has(c+"/"+suggestion.topic)});
+  suggestion={category:rescueCat,topic:suggestion.topic,reason:suggestion.reason+" Existing Category "+categoryLabels[rescueCat]+" disambiguates."};
+ }
  if(suggestion.blocked||!suggestion.topic){
   // Ambiguous suggestions are never auto-applied. A clear Category-only
   // suggestion may still add that Category when the page lacks it.

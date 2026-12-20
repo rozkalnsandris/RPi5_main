@@ -369,7 +369,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     ["obst","Obst","evergreen",["apfel","erdbeere"],"lernen"],
     ["gemuese","Gemüse","evergreen",["kürbis","karotte","blumenkohl"],"lernen"],
     ["blumen","Blumen","evergreen",["blume","sonnenblume","tulpe"],"lernen"],
-    ["lebensraeume","Lebensräume","evergreen",["wald","wiese"],"natur"],
+    ["lebensraeume","Lebensräume","evergreen",["wald","wiese","pilz","eichel"],"natur"],
     ["halloween","Halloween","seasonal",["kürbis","hexe","spinne"],"jahreszeiten"],
     ["herbst","Herbst","seasonal",["blatt","laub"],"jahreszeiten"],
     ["fruehling","Frühling","seasonal",["tulpe"],"jahreszeiten"],
@@ -379,11 +379,21 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     ["sankt-martin","Sankt Martin","seasonal",["martinstag","laterne"],"jahreszeiten"],
     ["muttertag","Muttertag","seasonal",["mama","mutter"],"jahreszeiten"],
     ["nikolaus","Nikolaus","seasonal",["stiefel"],"jahreszeiten"],
-    ["fasching","Fasching","seasonal",["kostüm","clown"],"jahreszeiten"]
+    ["fasching","Fasching","seasonal",["kostüm","clown"],"jahreszeiten"],
+    ["buchstaben","Buchstaben","evergreen",["buchstabe","buchstaben","alphabet"],"alphabet"],
+    ["menschen","Menschen","evergreen",["mensch","menschen","junge","mädchen","maedchen","kind","kinder"],"figuren"],
+    ["babys","Babys","evergreen",["baby","babys"],"figuren"],
+    ["blockwelt","Blockwelt","evergreen",["blockwelt","blockfreunde","blockig","spitzhacke","minecraft","steve"],"figuren"],
+    ["maerchen","Märchen & Fantasie","evergreen",["märchen","maerchen","gartenzwerg","hofnarr","schloss","monster"],"figuren"],
+    ["lesen","Lesen","evergreen",["lesen","liest","buch"],"figuren"],
+    ["zahlen-lernen","Zahlen lernen","evergreen",["zahlen lernen","zaehlen","mengen","vergleichen","zerlegen"],"lernen"],
+    ["verkehrsmittel","Verkehrsmittel","evergreen",["verkehrsmittel","verkehr","flugzeug","segelboot","bus"],"fahrzeuge"]
   ];
   mstate.taxonomy.topics=morphTopics.map(([id,label,kind])=>({id,label,kind}));
   mstate.links.links=morphTopics.map(([id,,,,category])=>({category,topic:id}));
-  mstate.links.links.push({category:"natur",topic:"obst"},{category:"natur",topic:"gemuese"},{category:"natur",topic:"blumen"});
+  mstate.links.links.push({category:"natur",topic:"obst"},{category:"natur",topic:"gemuese"},{category:"natur",topic:"blumen"},
+    {category:"lernen",topic:"blockwelt"},{category:"lernen",topic:"maerchen"},{category:"lernen",topic:"lesen"},
+    {category:"lernen",topic:"lebensraeume"},{category:"lernen",topic:"verkehrsmittel"},{category:"fahrzeuge",topic:"bauernhof"});
   mstate.managed={enabled:true,registry_sha256:mstate.links.category_sha256,categories:mstate.taxonomy.categories};
   mstate.managedTopics={enabled:true,registry_sha256:mstate.links.topic_sha256,
     topics:morphTopics.map(([id,label,kind,legacy_terms])=>({id,label,kind,legacy_terms}))};
@@ -416,11 +426,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Sonnenblume","natur","blumen");
   expect("Blumenkohl","natur","gemuese");
   expect("Obst","natur","obst");
-  const obstOnly=sug("Mädchen mit Blumenkorb");
-  assert.equal(obstOnly.category,undefined,"evidence outside the linked Categories never auto-selects");
-  assert.equal(obstOnly.topic,"blumen");
-  assert.equal(obstOnly.blocked,true);
-  assert.match(obstOnly.reason,/multiple linked Categories/);
+  expect("Mädchen mit Blumenkorb","figuren","menschen");
   // Direct label outranks shared/legacy aliases; shared aliases alone block.
   expect("Halloween-Kürbis","jahreszeiten","halloween");
   expect("Hexenstiefel","jahreszeiten","halloween");
@@ -439,16 +445,28 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Krokodil","tiere",undefined);
   expect("Waldtiere","tiere",undefined);
   expect("Igel im Wald","tiere",undefined);
-  expect("Flugzeug","fahrzeuge",undefined);
-  expect("Junge im Gokart","fahrzeuge",undefined);
-  expect("Baby mit Teddy","figuren",undefined);
+  expect("Junge im Gokart","figuren","menschen");
   expect("Eishockeyspieler","lernen",undefined);
   expect("Dezember Monatsausmalbild","jahreszeiten",undefined);
   expect("Kleiner Vampir","jahreszeiten",undefined);
   // Form evidence: alphabet pages and learning activities.
-  expect("A Apfel Affe","alphabet",undefined);
-  expect("Buchstabe B schreiben lernen","alphabet",undefined);
-  expect("Weihnachten zählen","lernen",undefined);
+  expect("A Apfel Affe","alphabet","buchstaben");
+  expect("Buchstabe B schreiben lernen","alphabet","buchstaben");
+  expect("Weihnachten zählen","lernen","zahlen-lernen");
+  expect("Herbst Vier Zaehlaufgaben Mais","lernen","zahlen-lernen");
+  expect("Die Fuenf Zerlegen Und Mengen Vergleichen","lernen","zahlen-lernen");
+  // New subject Topics for the previously unmatched clusters.
+  expect("Baby Blockfreunde","figuren","blockwelt");
+  expect("Blockiger Abenteurer mit Spitzhacke","figuren","blockwelt");
+  expect("Baby mit Teddy","figuren","babys");
+  expect("Junge und Mädchen winken","figuren","menschen");
+  expect("Mädchen im Blumenkleid","figuren","menschen");
+  expect("Mädchen liest ein Buch","figuren","menschen");
+  expect("Gartenzwerg","figuren","maerchen");
+  expect("Pilz Ausschneiden Zusammenbauen","lernen","lebensraeume");
+  expect("Segelboot","fahrzeuge","verkehrsmittel");
+  expect("Bus","fahrzeuge","verkehrsmittel");
+  expect("Fröhlicher Traktor","fahrzeuge","bauernhof");
   expect("Kürbis ausschneiden","lernen",undefined);
   expect("Karotte ausschneiden","lernen","gemuese");
   // ZIP filename hints still use direct label matches only.
@@ -1107,5 +1125,21 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];await flow.ids.replacePrepare.onclick();await flow.ids.replaceCancel.onclick();
     assert.equal(flow.ids.replaceDialog.open,false);assert.equal(requests.filter(x=>x.url.endsWith("/confirm")).length,1);assert.equal(requests.filter(x=>x.url.endsWith("/cancel")).length,1);
   }
-  console.log("Admin navigation, pagination, deep links, dirty guard, save and stale-write regressions: PASS");
+  // Taxonomy expansion manifest (2026-12-20) stays internally consistent:
+// new Topic ids unique, every new link points at a new or known Topic.
+{
+  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,"../ops/admin/coloring-pages/taxonomy-expansion-20261220-v1.json"),"utf8"));
+  const ids=manifest.new_topics.map(t=>t.id);
+  assert.equal(new Set(ids).size,ids.length,"manifest topic ids unique");
+  for(const t of manifest.new_topics){
+    assert.equal(t.kind,"evergreen");
+    assert.ok(t.label&&t.icon&&t.legacy_terms.length,"manifest topic complete: "+t.id);
+  }
+  const known=new Set([...ids,...Object.keys(manifest.alias_additions),"bauernhof"]);
+  for(const link of manifest.new_links)
+    assert.ok(known.has(link.topic),"manifest link topic known: "+link.topic);
+  for(const id of ["buchstaben","menschen","babys","blockwelt","maerchen"])
+    assert.ok(ids.includes(id),"manifest covers cluster topic "+id);
+}
+console.log("Admin navigation, pagination, deep links, dirty guard, save and stale-write regressions: PASS");
 })().catch(error=>{console.error(error);process.exitCode=1});
