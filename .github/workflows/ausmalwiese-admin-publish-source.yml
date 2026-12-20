@@ -49,6 +49,7 @@ on:
       - "tests/test-ausmalwiese-goatcounter-report-v1.py"
       - "tests/test-coloring-pages-admin-origin.cjs"
       - "tests/test-coloring-pages-admin-classification.cjs"
+      - "tests/test-coloring-pages-classification-apply.py"
       - "tests/goatcounter-report-isolated-v27.py"
       - "tests/test-goatcounter-v27-release-fetch.sh"
       - "scripts/fetch-pinned-goatcounter-v27.sh"
@@ -106,6 +107,7 @@ on:
       - "tests/test-ausmalwiese-goatcounter-report-v1.py"
       - "tests/test-coloring-pages-admin-origin.cjs"
       - "tests/test-coloring-pages-admin-classification.cjs"
+      - "tests/test-coloring-pages-classification-apply.py"
       - "tests/goatcounter-report-isolated-v27.py"
       - "tests/test-goatcounter-v27-release-fetch.sh"
       - "scripts/fetch-pinned-goatcounter-v27.sh"
@@ -140,6 +142,7 @@ jobs:
           bash tests/test-goatcounter-v27-release-fetch.sh
           node tests/test-coloring-pages-admin-origin.cjs
           node tests/test-coloring-pages-admin-classification.cjs
+          python3 tests/test-coloring-pages-classification-apply.py
           python3 -m py_compile ops/bin/coloring-pages-admin-publish
           python3 -m json.tool ops/contracts/coloring-pages-admin-publish-v1.json >/dev/null
           bash -n scripts/install-coloring-pages-admin-publish-v1.sh

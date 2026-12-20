@@ -579,7 +579,7 @@ html{overflow-y:scroll}
 
         <section class="classification-review" id="classificationReview" aria-labelledby="classificationTitle">
           <h3 id="classificationTitle">Review classifications</h3>
-          <p>Inspect every published page. Proposals are read-only and never saved to LIVE.</p>
+          <p>Inspect every published page. Analyze proposes Categories/Topics with the current suggestion logic; Apply writes the unambiguous additions to the LIVE catalog (additive only, with a backup).</p>
           <div class="classification-tools">
             <button type="button" class="secondary" id="classificationAnalyze">Analyze Catalog</button>
             <button type="button" class="secondary" id="classificationDiscard" disabled>Discard review</button>
@@ -605,8 +605,9 @@ html{overflow-y:scroll}
             <div class="classification-tools">
               <button type="button" class="secondary" id="classificationApproveSelected" disabled>Approve checked proposals</button>
               <button type="button" class="secondary" id="classificationExport">Export reviewed dry-run JSON</button>
+              <button type="button" class="primary" id="classificationApply" disabled>Apply suggested classifications</button>
             </div>
-            <p>Review every activity ID, including unchanged entries. Select multiple linked Categories and Topics after checking the image. Recurring title words are research leads, not automatic new Topics. The export is read-only and cannot apply LIVE changes.</p>
+            <p id="classificationApplySummary">Analyze first: unambiguous suggested additions can then be applied to LIVE in one step. Ambiguous pages stay listed for manual review and are never auto-applied. The export remains a read-only dry-run.</p>
           </div>
         </section>
       </article>
@@ -2604,7 +2605,7 @@ var nodes={analyze:el("classificationAnalyze"),discard:el("classificationDiscard
  work:el("classificationWorkspace"),metrics:el("classificationMetrics"),rows:el("classificationRows"),
  search:el("classificationSearch"),filter:el("classificationFilter"),prev:el("classificationPrev"),
  next:el("classificationNext"),pager:el("classificationPager"),bulk:el("classificationApproveSelected"),
- export:el("classificationExport")};
+ export:el("classificationExport"),apply:el("classificationApply"),applySummary:el("classificationApplySummary")};
 var run=0,report=null,page=1,checked=new Set(),expanded=new Set();
 function sha(v){return typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)}
 function slug(v){return typeof v==="string"&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)&&v.length<=48}
@@ -2648,38 +2649,81 @@ function selectionError(v,index,requireTopic){
  if(v.topics.some(function(t){return !v.categories.some(function(c){return index.links.has(c+"/"+t)})}))return "Topic is not linked to a selected Category.";
  return "";
 }
-function classify(x,index){
+function suggestionIndex(index){
+ var assignments=new Map();
+ index.topics.forEach(function(t,id){assignments.set(id,[])});
+ index.links.forEach(function(pair){
+  var cut=pair.lastIndexOf("/");assignments.get(pair.slice(cut+1)).push(pair.slice(0,cut));
+ });
+ var seasonal=index.cats.has("jahreszeiten")&&Array.from(index.topics.values()).some(function(t){
+  return t.kind==="seasonal"&&assignments.get(t.id).includes("jahreszeiten");
+ })?"jahreszeiten":null;
+ return {topics:index.topics,assignments:assignments,seasonalCategory:seasonal};
+}
+function classify(x,index,suggest){
  var before=memberships(x);
  var row={id:x.id,title:x.title,thumb:x.thumb||"",before:before,
   after:{categories:before.categories.slice(),topics:before.topics.slice()},
-  status:"unchanged",decision:"pending",confidence:"none",manual:false,matched:false,
+  status:"unchanged",decision:"pending",confidence:"none",manual:false,matched:false,auto:false,
   reason:"Current classification requires review."};
  var existingError=selectionError(before,index,false);
  if(existingError){row.status="review";row.reason="Existing membership needs review: "+existingError;return row}
- var title=" "+norm(x.title)+" ",matches=[];
- index.topics.forEach(function(t){
-  if(before.topics.includes(t.id))return;
-  var term=[t.label,t.id].concat(t.legacy_terms).map(norm).filter(function(v){return v.length>=4})
-   .find(function(v){return title.includes(" "+v+" ")});
-  if(term)matches.push({topic:t,term:term});
- });
- row.matched=matches.length>0;
- if(!matches.length){
-  if(!before.topics.length){row.status="review";row.reason="No matching existing Topic: inspect thumbnail; propose a verified Topic or defer."}
+ var suggestion=null;
+ if(typeof uploadTitleSuggestion==="function"&&suggest){
+  try{suggestion=uploadTitleSuggestion(x.title,suggest)}catch(e){suggestion=null}
+ }
+ if(!suggestion){
+  // Standalone fallback (tests): exact phrase only.
+  var title=" "+norm(x.title)+" ",matches=[];
+  index.topics.forEach(function(t){
+   if(before.topics.includes(t.id))return;
+   var term=[t.label,t.id].concat(t.legacy_terms).map(norm).filter(function(v){return v.length>=4})
+    .find(function(v){return title.includes(" "+v+" ")});
+   if(term)matches.push({topic:t,term:term});
+  });
+  row.matched=matches.length>0;
+  if(matches.length===1){
+   var linked=Array.from(index.links).filter(function(v){return v.endsWith("/"+matches[0].topic.id)})
+    .map(function(v){return v.slice(0,v.lastIndexOf("/"))});
+   if(linked.length===1)suggestion={category:linked[0],topic:matches[0].topic.id,
+    reason:"Title-only exact phrase "+JSON.stringify(matches[0].term)+" suggests "+matches[0].topic.id+"."};
+   else suggestion={blocked:true,reason:"Ambiguous or absent linked Category for "+matches[0].topic.id};
+  }else if(matches.length>1){
+   suggestion={blocked:true,reason:"Multiple possible Topics: "+matches.map(function(v){return v.topic.id}).join(", ")+"; inspect thumbnail."};
+  }
+ }
+ if(!suggestion||(!suggestion.category&&!suggestion.topic)){
+  if(!before.topics.length){row.status="review";
+   row.reason=(suggestion&&suggestion.reason)||"No matching existing Topic: inspect thumbnail; propose a verified Topic or defer."}
   return row;
  }
- if(matches.length>1){row.status="review";row.reason="Multiple possible Topics: "+matches.map(function(v){return v.topic.id}).join(", ")+"; inspect thumbnail.";return row}
- var topic=matches[0].topic,linked=Array.from(index.links).filter(function(s){return s.endsWith("/"+topic.id)}).map(function(s){return s.slice(0,s.lastIndexOf("/"))});
- var selected=linked.filter(function(c){return before.categories.includes(c)});
- if(!selected.length){
-  if(linked.length!==1||before.categories.length>=6){row.status="review";row.reason="Ambiguous or absent linked Category for "+topic.id;return row}
-  row.after.categories.push(linked[0]);
+ row.matched=true;
+ if(suggestion.blocked||!suggestion.topic){
+  // Ambiguous suggestions are never auto-applied. A clear Category-only
+  // suggestion may still add that Category when the page lacks it.
+  if(!suggestion.blocked&&suggestion.category&&!before.categories.includes(suggestion.category)
+     &&before.categories.length<6){
+   var catAfter={categories:before.categories.concat(suggestion.category),topics:before.topics.slice()};
+   if(!selectionError(catAfter,index,false)){
+    row.after=catAfter;row.status="proposed";row.confidence="high";row.auto=true;
+    row.reason=suggestion.reason+" Auto-apply adds the Category only.";
+    return row;
+   }
+  }
+  if(!before.topics.length||(suggestion.category&&!before.categories.includes(suggestion.category))){
+   row.status="review";row.reason=suggestion.reason+" Not auto-applied: no unambiguous Topic.";
+  }else row.reason=suggestion.reason;
+  return row;
  }
- row.after.topics.push(topic.id);
- if(selectionError(row.after,index,true)){row.status="review";row.after=memberships(x);row.reason="Topic / Category linkage requires review.";return row}
- row.status="proposed";row.confidence="high";
- row.reason="Title-only exact phrase "+JSON.stringify(matches[0].term)+" suggests "+topic.id+
-  (selected.length?" in an existing Category.":" with its sole linked Category.")+" Verify image before approval.";
+ var after={categories:before.categories.slice(),topics:before.topics.slice()};
+ if(!after.categories.includes(suggestion.category))after.categories.push(suggestion.category);
+ if(!after.topics.includes(suggestion.topic))after.topics.push(suggestion.topic);
+ if(same(before,after)){row.reason="Already matches suggestion. "+suggestion.reason;return row}
+ if(after.categories.length>6||selectionError(after,index,true)){
+  row.status="review";row.reason="Suggested addition needs review: "+suggestion.reason;return row;
+ }
+ row.after=after;row.status="proposed";row.confidence="high";row.auto=true;
+ row.reason=suggestion.reason+" Auto-apply adds only; existing memberships are kept.";
  return row;
 }
 function gaps(rows){
@@ -2691,18 +2735,19 @@ function gaps(rows){
  return Array.from(terms).filter(function(p){return p[1].length>=2}).sort(function(a,b){return b[1].length-a[1].length||a[0].localeCompare(b[0])})
   .slice(0,20).map(function(p){return {term:p[0],count:p[1].length,sample_ids:p[1].slice(0,3)}});
 }
-function audit(s){var index=validate(s),rows=s.catalog.entries.map(function(x){return classify(x,index)});
+function audit(s){var index=validate(s),suggest=suggestionIndex(index),rows=s.catalog.entries.map(function(x){return classify(x,index,suggest)});
  return {total:s.catalog.count,index:index,rows:rows,gaps:gaps(rows),
  hashes:{catalog_sha256:s.catalog.catalog_sha256,taxonomy_sha256:s.taxonomy.version,
  category_sha256:s.categories.registry_sha256,topic_sha256:s.topics.registry_sha256,links_sha256:s.links.registry_sha256},
  revisions:{category_revision:s.categories.revision,topic_revision:s.topics.revision,links_revision:s.links.revision}};
 }
-function totals(a){var c={published:a.total,missingTopic:0,proposed:0,needsReview:0,approved:0,rejected:0,deferred:0,pending:0,reviewed:0,unmatched:0};
+function totals(a){var c={published:a.total,missingTopic:0,proposed:0,autoApplicable:0,needsReview:0,approved:0,rejected:0,deferred:0,pending:0,reviewed:0,unmatched:0};
  a.rows.forEach(function(r){
   if(!r.before.topics.length)c.missingTopic++;
   if(!r.matched&&!r.before.topics.length)c.unmatched++;
   if(r.status==="review")c.needsReview++;
   if(r.status==="proposed")c.proposed++;
+  if(r.auto&&r.status==="proposed")c.autoApplicable++;
   if(r.decision in {approved:1,rejected:1,deferred:1,pending:1})c[r.decision]++;
   if(r.decision!=="pending")c.reviewed++;
  });
@@ -2820,11 +2865,22 @@ function render(){
   body.appendChild(actions);article.append(img,body);nodes.rows.appendChild(article);
  });
  nodes.bulk.disabled=!checked.size;
+ var auto=report.rows.filter(function(r){return r.auto&&r.status==="proposed"});
+ var filled=auto.filter(function(r){return !r.before.topics.length}).length;
+ var addedCat=auto.filter(function(r){return r.after.categories.length>r.before.categories.length}).length;
+ var ambiguous=report.rows.filter(function(r){return r.status==="review"}).length;
+ nodes.apply.disabled=!auto.length;
+ nodes.apply.textContent="Apply suggested classifications ("+auto.length+" pages)";
+ nodes.applySummary.textContent=auto.length?
+  "Apply will add suggested Categories/Topics to "+auto.length+" pages ("+filled+" missing Topics filled, "+
+  addedCat+" Categories added). Existing memberships are kept, primary Category unchanged, a catalog backup is written first. "+
+  ambiguous+" ambiguous pages are NOT auto-applied.":
+  "No unambiguous suggested additions to apply. "+ambiguous+" pages need manual review.";
 }
 async function analyze(){var ticket=++run;report=null;checked.clear();expanded.clear();nodes.work.hidden=true;nodes.analyze.disabled=true;
  nodes.status.textContent="Reading full Catalog and canonical registries…";
  try{var s=await snapshot();if(ticket!==run)return;report=audit(s);page=1;nodes.search.value="";nodes.filter.value="all";
- nodes.work.hidden=false;nodes.discard.disabled=false;nodes.status.textContent="Read-only coverage audit ready. Review all IDs; defer uncertain images.";render();
+ nodes.work.hidden=false;nodes.discard.disabled=false;nodes.status.textContent="Coverage audit ready. Apply writes unambiguous additions to LIVE; ambiguous pages stay for manual review.";render();
  }catch(e){if(ticket===run)invalidate("Analysis blocked: "+e.message)}
  finally{if(ticket===run)nodes.analyze.disabled=false}
 }
@@ -2841,6 +2897,34 @@ async function exportPlan(){if(!report)return;var original=report,ticket=run;nod
  }catch(e){invalidate("Export blocked: "+e.message)}
  finally{nodes.export.disabled=!report}
 }
+async function applySuggested(){
+ if(!report)return;
+ var original=report,ticket=run;
+ var auto=original.rows.filter(function(r){return r.auto&&r.status==="proposed"});
+ if(!auto.length)return;
+ if(!window.confirm("Apply suggested Categories/Topics to "+auto.length+" LIVE pages? Additions only; a catalog backup is written first."))return;
+ nodes.apply.disabled=true;nodes.status.textContent="Applying suggested classifications to LIVE…";
+ try{
+  var result=await adminFetch("/api/catalog/classification/apply",{method:"POST",
+   headers:{"Content-Type":"application/json","If-Match":'"'+original.hashes.catalog_sha256+'"'},
+   body:JSON.stringify({catalog_sha256:original.hashes.catalog_sha256,
+    category_sha256:original.hashes.category_sha256,topic_sha256:original.hashes.topic_sha256,
+    links_sha256:original.hashes.links_sha256,
+    changes:auto.map(function(r){return {id:r.id,categories:r.after.categories,topics:r.after.topics}})})});
+  if(ticket!==run)return;
+  var message="Applied to LIVE: "+result.changed+" pages changed ("+(result.filled_missing_topic||0)+
+   " missing Topics filled, "+(result.added_category||0)+" Categories added), "+result.unchanged+
+   " unchanged. Backup: "+(result.backup||"none")+". Sitemap: "+result.sitemap_status+".";
+  if(typeof loadCatalog==="function")await loadCatalog();
+  await analyze();
+  nodes.status.textContent=message;
+ }catch(e){
+  if(ticket!==run)return;
+  nodes.status.textContent="Apply blocked: "+e.message;
+  nodes.apply.disabled=false;
+ }
+}
+nodes.apply.onclick=applySuggested;
 nodes.analyze.onclick=analyze;
 nodes.discard.onclick=function(){invalidate("Review discarded without changes")};
 nodes.search.oninput=nodes.filter.onchange=function(){page=1;render()};
@@ -2848,12 +2932,12 @@ nodes.prev.onclick=function(){if(report&&page>1){page--;render()}};
 nodes.next.onclick=function(){if(report){page++;render()}};
 nodes.bulk.onclick=function(){if(!report||!checked.size)return;
  var selected=report.rows.filter(function(x){return x.status==="proposed"&&x.confidence==="high"&&checked.has(x.id)&&!selectionError(x.after,report.index,true)});
- if(!selected.length||!window.confirm("Confirm image review of "+selected.length+" exact-phrase suggestions in this DRY-RUN only?"))return;
+ if(!selected.length||!window.confirm("Confirm image review of "+selected.length+" suggestions in this DRY-RUN only?"))return;
  selected.forEach(function(x){x.decision="approved"});checked.clear();render();
 };
 nodes.export.onclick=exportPlan;
 window.AdminClassification={audit:audit,validate:validate,totals:totals,manifest:manifest,choose:choose,decision:decision,
- selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,invalidate:invalidate};
+ selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,applySuggested:applySuggested,invalidate:invalidate};
 })();
 </script>
 </body>

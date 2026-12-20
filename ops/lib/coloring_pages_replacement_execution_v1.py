@@ -38,7 +38,7 @@ EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 1066839 1182412 2326012 3912267 3147286 7078476 7884237
 2612596 0821068 0254850 6573390 8919636 0930109 1785175 5710253""".split())
 SOURCE_PINS = {
-    'admin': {'ops/bin/coloring-pages-admin-publish': 'd45eee8b575dee8f138ecdd99e4beec693fa23b1134b5785e5134bcd4ea46b95'},
+    'admin': {'ops/bin/coloring-pages-admin-publish': 'd6d3c29481f16e7df28ff5965aa63c98d8bf30ab305970f2289339328d481169'},
     'classification': {'scripts/ausmalwiese_catalog_classification_apply_v1.py': 'ec89f71ef83126daa59eb3bb2d0d7d8165acd76cac7cbbaf6931e25bf7b9f122'},
     'category-topic-projection': {'scripts/ausmalwiese_category_topic_public_projection_v1.py': '9ba5589a356a1b1910643fa7abbdf670e6dfe1d66e3c21834baaa22b211845c2'},
     'taxonomy-expansion': {'scripts/ausmalwiese_taxonomy_expansion_apply_v1.py': '59da303548bf162776cabe82273aa086f10fe3c8b8a12317990239dd2c277e62'},
