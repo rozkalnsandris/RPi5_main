@@ -181,7 +181,9 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   queue(uploadFixture("d","Bärchen Weihnachten","Obst","Unlinked","Barkeeper","Bärchenbude"));
   await sx.sendZip({name:"ambiguous.zip"});
   assert.equal(sx.selectedCategories.length,0);
-  assert.match(sx.uploadReasonNodes[0].textContent,/Several/);
+  // Direct seasonal label outranks a legacy alias (Halloween-Katze pattern);
+  // the ZIP as a whole still blocks on the ambiguous rows below.
+  assert.match(sx.uploadReasonNodes[0].textContent,/Weihnachten/);
   assert.match(sx.uploadReasonNodes[1].textContent,/multiple linked/);
   assert.match(sx.uploadReasonNodes[2].textContent,/no linked/);
   assert.match(sx.uploadReasonNodes[3].textContent,/No matching/);
@@ -231,7 +233,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   for(let n=0;n<3;n++)assert.match(sx.uploadReasonNodes[n].textContent,/No matching Topic/);
   assert.match(sx.uploadReasonNodes[3].textContent,/Conflicting/);
   const index=sx.uploadSuggestionIndex(ss.managed,ss.managedTopics,ss.links,sx.topicLinks);
-  assert.equal(sx.uploadTitleSuggestion("Wintertiere",{...index,seasonalCategory:null}).category,undefined,"seasonal fallback requires a verified seasonal link");
+  assert.equal(sx.uploadTitleSuggestion("Wintertiere",{...index,seasonalCategory:null}).category,"tiere","without a verified seasonal link only the animal noun evidence remains");
   ss.taxonomy.topics.push({id:"winter",label:"Winter",kind:"seasonal"});
   ss.links.links.push({category:"jahreszeiten",topic:"winter"});
   ss.links.topic_sha256="7".repeat(64);ss.links.registry_sha256="8".repeat(64);ss.taxonomy.version="6".repeat(64);
@@ -294,9 +296,9 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.equal(zs.selectedTopics.length,0);
   assert.equal(zi.uploadSuggestionApply.hidden,false);
   assert.match(zi.uploadSuggestionApply.textContent,/Weihnachten/);
-  assert.match(zi.uploadSuggestionStatus.textContent,/2 of 5 image titles unresolved/);
+  assert.match(zi.uploadSuggestionStatus.textContent,/5 of 5 titles/,"Lebkuchenhaus and Weihnachtsstrumpf now resolve via bounded compounds");
   assert.match(zs.uploadReasonNodes[2].textContent,/Winter/);
-  assert.match(zs.uploadReasonNodes[3].textContent,/No matching/);
+  assert.match(zs.uploadReasonNodes[3].textContent,/Weihnachten/);
   const staleApply=zi.uploadSuggestionApply.onclick;
   const edited=zi.previews.children[0].children[1];
   edited.value="Bär";edited.oninput();staleApply();
@@ -342,6 +344,117 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.deepEqual(JSON.parse(simple.calls.find(x=>x.url==="/api/jobs").options.body),{upload_id:"a".repeat(32),category:"jahreszeiten",categories:["jahreszeiten"],topic:"weihnachten",topics:["weihnachten"],taxonomy_sha256:zstate.taxonomy.version,titles:screenshotTitles});
   }
 
+
+
+  // Taxonomy suggestion morphology: German inflection, bounded compounds,
+  // direct-over-alias ranking and category-noun evidence. Suggestions only;
+  // ambiguous evidence still blocks instead of auto-selecting.
+  {
+  const morph=harness();await ready(morph);
+  const ms=morph.s,mstate=morph.state;
+  mstate.taxonomy.categories=[
+    {id:"tiere",label:"Tiere"},{id:"fahrzeuge",label:"Fahrzeuge"},{id:"alphabet",label:"Alphabet"},
+    {id:"lernen",label:"Lernen"},{id:"figuren",label:"Figuren & Helden"},
+    {id:"jahreszeiten",label:"Jahreszeiten & Feste"},{id:"natur",label:"Natur & Essen"}];
+  const morphTopics=[
+    ["bauernhof","Bauernhof","evergreen",["schwein","kuh","huhn","traktor"],"tiere"],
+    ["haustiere","Haustiere","evergreen",["hund","katze"],"tiere"],
+    ["wildtiere","Wildtiere","evergreen",["fuchs","bär"],"tiere"],
+    ["meerestiere","Meerestiere","evergreen",["meer","fisch","seepferd"],"tiere"],
+    ["autos","Autos","evergreen",["auto"],"fahrzeuge"],
+    ["tanzen","Tanzen","evergreen",[],"figuren"],
+    ["sport","Sport","evergreen",["fußball"],"lernen"],
+    ["berufe","Berufe","evergreen",["feuerwehrmann"],"lernen"],
+    ["einsatzfahrzeuge","Einsatzfahrzeuge","evergreen",["feuerwehr","polizei"],"fahrzeuge"],
+    ["obst","Obst","evergreen",["apfel","erdbeere"],"lernen"],
+    ["gemuese","Gemüse","evergreen",["kürbis","karotte","blumenkohl"],"lernen"],
+    ["blumen","Blumen","evergreen",["blume","sonnenblume","tulpe"],"lernen"],
+    ["lebensraeume","Lebensräume","evergreen",["wald","wiese"],"natur"],
+    ["halloween","Halloween","seasonal",["kürbis","hexe","spinne"],"jahreszeiten"],
+    ["herbst","Herbst","seasonal",["blatt","laub"],"jahreszeiten"],
+    ["fruehling","Frühling","seasonal",["tulpe"],"jahreszeiten"],
+    ["sommer","Sommer","seasonal",["sonne","strand"],"jahreszeiten"],
+    ["winter","Winter","seasonal",["schnee","schneemann"],"jahreszeiten"],
+    ["weihnachten","Weihnachten","seasonal",["weihnachtsbaum","rentier"],"jahreszeiten"],
+    ["sankt-martin","Sankt Martin","seasonal",["martinstag","laterne"],"jahreszeiten"],
+    ["muttertag","Muttertag","seasonal",["mama","mutter"],"jahreszeiten"],
+    ["nikolaus","Nikolaus","seasonal",["stiefel"],"jahreszeiten"],
+    ["fasching","Fasching","seasonal",["kostüm","clown"],"jahreszeiten"]
+  ];
+  mstate.taxonomy.topics=morphTopics.map(([id,label,kind])=>({id,label,kind}));
+  mstate.links.links=morphTopics.map(([id,,,,category])=>({category,topic:id}));
+  mstate.links.links.push({category:"natur",topic:"obst"},{category:"natur",topic:"gemuese"},{category:"natur",topic:"blumen"});
+  mstate.managed={enabled:true,registry_sha256:mstate.links.category_sha256,categories:mstate.taxonomy.categories};
+  mstate.managedTopics={enabled:true,registry_sha256:mstate.links.topic_sha256,
+    topics:morphTopics.map(([id,label,kind,legacy_terms])=>({id,label,kind,legacy_terms}))};
+  await ms.loadCategories();
+  const morphIndex=ms.uploadSuggestionIndex(mstate.managed,mstate.managedTopics,mstate.links,ms.topicLinks);
+  const sug=(title,filename)=>ms.uploadTitleSuggestion(title,morphIndex,filename);
+  const expect=(title,category,topic)=>{
+    const r=sug(title);
+    assert.equal(r.category,category,title+" category: "+r.reason);
+    assert.equal(r.topic,topic,title+" topic: "+r.reason);
+  };
+  // Plural/compound stems and diminutives (the Schweinefamilie report).
+  expect("Schweinefamilie","tiere","bauernhof");
+  expect("Hundefamilie","tiere","haustiere");
+  expect("Katzenbaby","tiere","haustiere");
+  expect("Schweinchen","tiere","bauernhof");
+  expect("Kätzchen","tiere","haustiere");
+  expect("Seepferdchen","tiere","meerestiere");
+  expect("Autos","fahrzeuge","autos");
+  expect("Kuh","tiere","bauernhof");
+  expect("Schäferhund","tiere","haustiere");
+  expect("Herbstfuchs","jahreszeiten","herbst");
+  expect("Martinszug","jahreszeiten","sankt-martin");
+  expect("Fußballspieler","lernen","sport");
+  expect("Tanzender Junge","figuren","tanzen");
+  expect("Fröhlicher Tänzer","figuren","tanzen");
+  // Multi-category Topics are disambiguated by category-noun evidence.
+  expect("Erdbeeren","natur","obst");
+  expect("Apfel","natur","obst");
+  expect("Sonnenblume","natur","blumen");
+  expect("Blumenkohl","natur","gemuese");
+  expect("Obst","natur","obst");
+  const obstOnly=sug("Mädchen mit Blumenkorb");
+  assert.equal(obstOnly.category,undefined,"evidence outside the linked Categories never auto-selects");
+  assert.equal(obstOnly.topic,"blumen");
+  assert.equal(obstOnly.blocked,true);
+  assert.match(obstOnly.reason,/multiple linked Categories/);
+  // Direct label outranks shared/legacy aliases; shared aliases alone block.
+  expect("Halloween-Kürbis","jahreszeiten","halloween");
+  expect("Hexenstiefel","jahreszeiten","halloween");
+  expect("Laterne","jahreszeiten","sankt-martin");
+  for(const title of ["Kürbis","Tulpe","Kürbiskostüm"]){
+    assert.equal(sug(title).category,undefined,title+" stays ambiguous: "+sug(title).reason);
+  }
+  // False-positive guards: unbounded substrings and weak generic aliases.
+  for(const title of ["Bärchenbude","Barkeeper","Weihnachtsanhängerbude","Seehund","Stiefel","Mama"]){
+    const r=sug(title);
+    assert.equal(r.category,undefined,title+" must not suggest a Category: "+r.reason);
+    assert.equal(r.topic,undefined,title+" must not suggest a Topic: "+r.reason);
+  }
+  expect("Kostüm","jahreszeiten","fasching");
+  // Category-noun evidence when no Topic matches.
+  expect("Krokodil","tiere",undefined);
+  expect("Waldtiere","tiere",undefined);
+  expect("Igel im Wald","tiere",undefined);
+  expect("Flugzeug","fahrzeuge",undefined);
+  expect("Junge im Gokart","fahrzeuge",undefined);
+  expect("Baby mit Teddy","figuren",undefined);
+  expect("Eishockeyspieler","lernen",undefined);
+  expect("Dezember Monatsausmalbild","jahreszeiten",undefined);
+  expect("Kleiner Vampir","jahreszeiten",undefined);
+  // Form evidence: alphabet pages and learning activities.
+  expect("A Apfel Affe","alphabet",undefined);
+  expect("Buchstabe B schreiben lernen","alphabet",undefined);
+  expect("Weihnachten zählen","lernen",undefined);
+  expect("Kürbis ausschneiden","lernen",undefined);
+  expect("Karotte ausschneiden","lernen","gemuese");
+  // ZIP filename hints still use direct label matches only.
+  assert.equal(sug("Schweinefamilie",true).category,undefined,"filename alias hint stays off");
+  assert.equal(sug("Weihnachten",true).topic,"weihnachten");
+  }
 
   // #1633: one ZIP, explicit mode, one title, exact ordered identities and one confirmation.
   const activity=harness();await ready(activity);
