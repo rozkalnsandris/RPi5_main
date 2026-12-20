@@ -28,11 +28,12 @@ MAX_OPEN_ISSUES = 100
 REGISTRY_ROOT_FIELDS = frozenset({"schema_version", "execution_enabled", "operations"})
 AUTH_STAGES = frozenset({
     "preflight", "credential", "provider", "clock", "signer", "installation_probe",
-    "installation_validation", "mint", "token_validation",
+    "installation_validation", "mint", "mint_clock", "token_validation",
 })
 AUTH_REASONS = frozenset({
     "validation", "http_status", "response", "network", "identity",
-    "scope", "permissions", "expiry", "unexpected",
+    "scope", "permissions", "expiry_missing", "expiry_invalid", "expiry_timezone",
+    "expiry_too_short", "expiry_too_long", "unexpected",
 })
 
 

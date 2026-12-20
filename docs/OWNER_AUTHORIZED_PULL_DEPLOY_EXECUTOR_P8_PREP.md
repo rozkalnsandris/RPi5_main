@@ -82,6 +82,30 @@ Existing deployment/dispatch permissions and timer cadence are unchanged.
 Installation of the reviewed source requires a separate exact LIVE decision;
 verify subsequent naturally scheduled poll outcomes before claiming recovery.
 
+### Expiry validation follow-up (#1670)
+
+The first natural poll after the initial fix reported
+`auth_stage=token_validation auth_reason=expiry`. This established expiry
+validation as the observed failure stage, but not its subtype or cause.
+The previous validation used the earlier unauthenticated root GET's Date
+as the reference for the token minted later. A stale/older root Date can
+make a normal one-hour token appear outside the 3000–3700 second window.
+
+GitHub documents the one-hour installation token lifetime:
+https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app
+and HTTP Date represents the generation time of its own message:
+https://www.rfc-editor.org/rfc/rfc9110.html#section-6.6.1 .
+P8 now validates the expiry against the successful mint response's Date;
+missing or invalid mint Date fails closed rather than falling back.
+The exact 3000–3700 second guard, JWT clock probe, transport expiry check,
+permission/scope checks, one-mint-per-poll and no-retry behavior remain.
+Five fixed expiry reason codes distinguish missing/invalid/timezone/short/long;
+`mint_clock` identifies an unusable mint Date. No timestamp values, raw
+headers, exception text or credential material are emitted. This corrects
+a reproducible source timing defect but does not prove that stale Date was
+the actual incident cause. Separate LIVE authorization and natural polls are
+still required for runtime confirmation.
+
 ## Hard P8 mutation disable
 
 P8 intentionally has no production execution authority.
