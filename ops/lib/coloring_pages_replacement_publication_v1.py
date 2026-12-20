@@ -218,9 +218,10 @@ def verify_candidate(root, store, binding, plan, candidate_module):
     return history, raw, entry, media, xml
 
 
-def write_once(path, raw):
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+def write_once(path, raw, mode=0o600):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
     with os.fdopen(fd, 'wb') as handle:
+        os.fchmod(handle.fileno(), mode)
         handle.write(raw)
         handle.flush()
         os.fsync(handle.fileno())
@@ -265,7 +266,7 @@ def apply_sitemap(lock, binding, plan, candidate_module):
         require(sha(prior) == plan['prior_sitemap_sha256'], 'prior sitemap drift')
         if prior != xml:
             stage = root / 'public/.replacement-sitemap.partial'
-            write_once(stage, xml)
+            write_once(stage, xml, 0o644)
             again, _, _, _, rechecked = verify_candidate(root, store, binding, plan, candidate_module)
             require(again == history and rechecked == xml and read_fixed(root, 'public/sitemap.xml') == prior
                     and read_fixed(root, 'public/.replacement-sitemap.partial') == xml, 'sitemap commit drift')

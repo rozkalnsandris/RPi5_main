@@ -260,7 +260,7 @@ def _execute(lock, token, activity, index, prepared, expected_prefix, evidence, 
         store.advance(binding,'LOCAL_VERIFIED','SITEMAP_READY',pub.sitemap_evidence(plan,local))
         write('sitemap-apply-intent.json',pub.sitemap_intent(binding,plan))
         if prior!=xml:
-            partial=root/'public/.replacement-sitemap.partial';pub.write_once(partial,xml)
+            partial=root/'public/.replacement-sitemap.partial';pub.write_once(partial,xml,0o644)
             store.check();os.replace(partial,root/'public/sitemap.xml');fsync_dir(partial.parent)
         write('sitemap-apply-receipt.json',pub.sitemap_receipt(binding,plan))
         expected={'/catalog.json':actual,'/sitemap.xml':xml,**media}
