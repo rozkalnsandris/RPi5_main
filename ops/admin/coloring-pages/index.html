@@ -382,9 +382,11 @@ html{overflow-y:scroll}
 .classification-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0}
 .classification-tools .secondary{min-height:44px}
 #classificationStatus{margin:0;padding:10px 14px;border-radius:12px;background:#eef6ff;color:#275a91;font-size:13px;font-weight:800;line-height:1.5}
-.classification-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:16px 0 4px}
-.classification-metric{padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#f8fbff}
-.classification-metric strong{display:block;font-family:var(--font-display);font-size:24px;line-height:1.1}
+.classification-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin:14px 0 4px}
+.classification-metric{padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#f8fbff;text-align:left;font:inherit;color:inherit}
+button.classification-metric{cursor:pointer}
+button.classification-metric:hover,button.classification-metric:focus-visible{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px rgb(20 116 212 / 12%)}
+.classification-metric strong{display:block;font-family:var(--font-display);font-size:20px;line-height:1.1}
 .classification-metric span{display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
 .classification-metric.highlight{background:#eefaf2;border-color:#cbe8d4}
 .classification-metric.warn{background:#fff7e7;border-color:#f3dfae}
@@ -392,15 +394,19 @@ html{overflow-y:scroll}
 .classification-filterbar{display:grid;gap:10px;margin:14px 0}
 .classification-filterbar input[type="search"]{width:100%;min-height:48px;padding:11px 14px;border:1px solid #cfdaea;border-radius:14px;background:#fff;color:var(--text);font-size:16px;font-weight:700;outline:none}
 .classification-filterbar input[type="search"]:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgb(20 116 212 / 12%)}
-.classification-filter-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
-.classification-filter-chips::-webkit-scrollbar{display:none}
-.classification-filter-chips .toggle-chip{flex:none;min-height:40px;padding:7px 13px;font-size:13px}
+.classification-filter-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px}
+.classification-filter-chips .toggle-chip{min-height:38px;padding:6px 12px;font-size:13px}
 .classification-rows{display:grid;gap:12px}
 @media(min-width:1200px){.classification-rows{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .classification-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;padding:14px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 3px 14px rgb(23 58 102 / 4%)}
-.classification-row>img{width:84px;height:112px;object-fit:contain;border:1px solid #edf1f6;border-radius:12px;background:#fff}
-.classification-body{min-width:0;display:grid;gap:9px;align-content:start}
+.classification-row.selected{border-color:var(--blue);box-shadow:0 0 0 2px rgb(20 116 212 / 35%)}
+.classification-thumb{display:block;border-radius:12px}
+.classification-thumb img{width:84px;height:112px;object-fit:contain;border:1px solid #edf1f6;border-radius:12px;background:#fff;display:block}
+.classification-thumb:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px}
+.classification-body{min-width:0;display:grid;gap:7px;align-content:start}
 .classification-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.classification-head>div:first-child{flex:1;min-width:0}
+.classification-head-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
 .classification-head h4{margin:0;font-size:17px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
 .classification-meta{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:800}
 .status-badge{flex:none;display:inline-flex;align-items:center;min-height:28px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:900;white-space:nowrap;background:#eef5ff;color:#275a91}
@@ -410,13 +416,14 @@ html{overflow-y:scroll}
 .status-badge.deferred{background:#eef1f6;color:#596b89}
 .classification-diff{display:grid;gap:6px}
 .diff-line{display:flex;align-items:flex-start;gap:8px;min-width:0}
-.diff-label{flex:0 0 74px;padding-top:5px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
+.diff-label{flex:0 0 46px;padding-top:4px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
 .diff-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.diff-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:30px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;color:var(--muted);font-size:13px;font-weight:800;line-height:1.3}
-.diff-chip>span{min-width:0;overflow-wrap:anywhere}
+.diff-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:28px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;color:var(--muted);font-size:12.5px;font-weight:800;line-height:1.25;white-space:nowrap}
+.diff-chip>span{white-space:nowrap}
 .diff-chip.added{background:#e3f4e8;border-color:#a5d4b2;color:#14532d}
+.diff-chip.removed{background:#fff0f0;border-color:#efc7c7;color:#9c2424;text-decoration:line-through}
 .diff-chip.none{border-style:dashed;background:transparent}
-.classification-reason{margin:0;color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.classification-reason{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .classification-editor{border:1px solid #e5ecf5;border-radius:14px;background:#fbfdff}
 .classification-editor>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 14px;color:var(--blue-deep);font-size:14px;font-weight:900;cursor:pointer;list-style:none}
 .classification-editor>summary::-webkit-details-marker{display:none}
@@ -426,7 +433,7 @@ html{overflow-y:scroll}
 .classification-editor .editor-group:last-child{padding-bottom:14px}
 .editor-group-label{display:block;margin-bottom:8px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
 .classification-editor .editor-error{margin:0;padding:0 14px 12px;color:#9c2424;font-size:13px;font-weight:800}
-.classification-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.classification-actions{display:grid;grid-template-columns:1.5fr 1fr .8fr;gap:8px}
 .classification-actions button{min-height:44px;padding:9px 16px;border-radius:999px;font-size:14px;font-weight:900;cursor:pointer}
 .classification-actions .approve{border:0;background:var(--blue);color:#fff}
 .classification-actions .approve:not(:disabled):hover{background:var(--blue-deep)}
@@ -434,23 +441,31 @@ html{overflow-y:scroll}
 .classification-actions .reject:not(:disabled):hover{background:#fff2f2}
 .classification-actions .defer{border:1px solid transparent;background:transparent;color:var(--muted)}
 .classification-actions .defer:not(:disabled):hover{background:#eef5ff;color:var(--blue-deep)}
-.bulk-select{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 12px;border:1.5px solid #c3d5ec;border-radius:999px;font-size:13px;font-weight:900;cursor:pointer}
-.bulk-select input{width:18px;height:18px;accent-color:var(--blue-deep)}
+.bulk-select{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 10px;border:1.5px solid #c3d5ec;border-radius:999px;font-size:12px;font-weight:900;color:var(--muted);cursor:pointer;white-space:nowrap}
+.bulk-select input{width:17px;height:17px;margin:0;accent-color:var(--blue-deep)}
 .bulk-select:has(input:checked){background:#eef6ff;border-color:var(--blue);color:var(--blue-deep)}
 .classification-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;color:var(--muted);font-size:13px;font-weight:800}
 .classification-pager .secondary{min-height:44px}
-.classification-apply-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px;border:1px solid #cfe3fb;border-radius:18px;background:rgb(255 255 255 / 96%);box-shadow:0 14px 34px rgb(23 58 102 / 16%);backdrop-filter:blur(10px)}
-.classification-apply-bar p{margin:0;color:var(--muted);font-size:13px;font-weight:700;line-height:1.5}
-.classification-apply-bar .primary{flex:none;min-height:52px;padding:13px 22px;font-size:15px}
+.classification-apply-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 12px;border:1px solid #cfe3fb;border-radius:16px;background:rgb(255 255 255 / 96%);box-shadow:0 14px 34px rgb(23 58 102 / 16%);backdrop-filter:blur(10px)}
+.classification-apply-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.classification-apply-bar p{margin:0;color:var(--text);font-size:14px;font-weight:900;line-height:1.35}
+.classification-apply-details{font-size:12.5px;color:var(--muted)}
+.classification-apply-details summary{cursor:pointer;font-weight:900;color:var(--blue-deep);padding:6px 2px}
+.classification-apply-details p{font-weight:700;color:var(--muted);max-width:64ch;padding:2px 0 6px}
+.classification-apply-bar .primary{flex:none;min-height:48px;padding:11px 20px;font-size:15px;white-space:nowrap}
+.classification-bulk-bar{flex:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.classification-bulk-bar span{font-size:14px;font-weight:900}
+.classification-bulk-bar button{min-height:44px}
+#classificationWorkspace{padding-bottom:18px}
 @media(max-width:620px){
  .classification-row{grid-template-columns:64px minmax(0,1fr);gap:11px;padding:12px;border-radius:16px}
- .classification-row>img{width:64px;height:86px}
- .classification-head{flex-direction:column;gap:6px}
- .diff-label{flex-basis:62px}
- .classification-actions button{flex:1;padding-inline:10px}
- .bulk-select{flex:1;justify-content:center}
- .classification-apply-bar{flex-direction:column;align-items:stretch;bottom:8px}
- .classification-apply-bar .primary{width:100%}
+ .classification-thumb img{width:64px;height:86px}
+ .classification-head h4{font-size:16px}
+ .classification-actions button{padding-inline:8px}
+ .classification-apply-bar{bottom:8px;padding:9px 10px;gap:10px}
+ .classification-apply-bar p{font-size:13px}
+ .classification-apply-bar .primary{padding:10px 14px;font-size:14px}
+ .classification-bulk-bar button{flex:1}
  .classification-tools .secondary{flex:1}
 }
 
@@ -655,12 +670,12 @@ html{overflow-y:scroll}
 
         <section class="classification-review" id="classificationReview" aria-labelledby="classificationTitle">
           <h3 id="classificationTitle">Review classifications</h3>
-          <p>Inspect every published page. Analyze proposes Categories/Topics with the current suggestion logic; Apply writes the unambiguous additions to the LIVE catalog (additive only, with a backup).</p>
+          <p>Analyze proposes additions for every published page; Apply writes the unambiguous ones to LIVE.</p>
           <div class="classification-tools">
             <button type="button" class="secondary" id="classificationAnalyze">Analyze Catalog</button>
             <button type="button" class="secondary" id="classificationDiscard" disabled>Discard review</button>
           </div>
-          <p role="status" aria-live="polite" id="classificationStatus">Select Analyze Catalog to start a read-only audit.</p>
+          <p role="status" aria-live="polite" id="classificationStatus">Press Analyze Catalog to start.</p>
           <div id="classificationWorkspace" hidden>
             <div id="classificationMetrics" class="classification-metrics" aria-label="Audit totals"></div>
             <div class="classification-filterbar">
@@ -681,12 +696,22 @@ html{overflow-y:scroll}
               <button type="button" class="secondary" id="classificationNext">Next →</button>
             </nav>
             <div class="classification-tools">
-              <button type="button" class="secondary" id="classificationApproveSelected" disabled>Approve checked proposals</button>
               <button type="button" class="secondary" id="classificationExport">Export reviewed dry-run JSON</button>
             </div>
             <div class="classification-apply-bar">
-              <p id="classificationApplySummary">Analyze first: unambiguous suggested additions can then be applied to LIVE in one step. Ambiguous pages stay listed for manual review and are never auto-applied. The export remains a read-only dry-run.</p>
-              <button type="button" class="primary" id="classificationApply" disabled>Apply suggested classifications</button>
+              <div class="classification-apply-main" id="classificationApplyMain">
+                <p id="classificationApplySummary">Analyze first to see suggested additions.</p>
+                <details class="classification-apply-details">
+                  <summary>Details</summary>
+                  <p id="classificationApplyDetails">Apply adds only unambiguous suggested Categories/Topics to the LIVE catalog. Existing memberships are kept, the primary Category is unchanged, and a catalog backup is written first. Ambiguous pages are never auto-applied; they stay listed for manual review. The export remains a read-only dry-run.</p>
+                </details>
+              </div>
+              <div class="classification-bulk-bar" id="classificationBulkBar" hidden>
+                <span id="classificationBulkSummary"></span>
+                <button type="button" class="primary" id="classificationApproveSelected" disabled>Approve selected</button>
+                <button type="button" class="secondary" id="classificationClearSelected">Clear</button>
+              </div>
+              <button type="button" class="primary" id="classificationApply" disabled>Apply</button>
             </div>
           </div>
         </section>
@@ -2697,7 +2722,9 @@ var nodes={analyze:el("classificationAnalyze"),discard:el("classificationDiscard
  work:el("classificationWorkspace"),metrics:el("classificationMetrics"),rows:el("classificationRows"),
  search:el("classificationSearch"),filter:el("classificationFilter"),filterChips:el("classificationFilterChips"),prev:el("classificationPrev"),
  next:el("classificationNext"),pager:el("classificationPager"),bulk:el("classificationApproveSelected"),
- export:el("classificationExport"),apply:el("classificationApply"),applySummary:el("classificationApplySummary")};
+ export:el("classificationExport"),apply:el("classificationApply"),applySummary:el("classificationApplySummary"),
+ applyMain:el("classificationApplyMain"),bulkBar:el("classificationBulkBar"),bulkSummary:el("classificationBulkSummary"),
+ clearSelected:el("classificationClearSelected")};
 var run=0,report=null,page=1,checked=new Set(),expanded=new Set();
 function sha(v){return typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)}
 function slug(v){return typeof v==="string"&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)&&v.length<=48}
@@ -2934,24 +2961,43 @@ function editor(r){
  if(error){var p=node("p","Not eligible for approval: "+error);p.className="editor-error";d.appendChild(p)}
  return d;
 }
-function diffLine(labelText,before,after){
- var line=document.createElement("div");line.className="diff-line";
- var label=node("span",labelText);label.className="diff-label";line.appendChild(label);
+function diffChips(entries){
  var chips=document.createElement("div");chips.className="diff-chips";
- var entries=[];
- after.categories.forEach(function(id){entries.push({field:"categories",id:id,added:!before.categories.includes(id)})});
- after.topics.forEach(function(id){entries.push({field:"topics",id:id,added:!before.topics.includes(id)})});
  if(!entries.length){
   var none=document.createElement("span");none.className="diff-chip none";
   none.appendChild(node("span","No Topic"));chips.appendChild(none);
  }
  entries.forEach(function(e){
-  var chip=document.createElement("span");chip.className="diff-chip"+(e.added?" added":"");
-  chip.appendChild(node("span",(e.added?"+ ":"")+labelFor(e.field,e.id)));
+  var chip=document.createElement("span");
+  chip.className="diff-chip"+(e.kind==="added"?" added":e.kind==="removed"?" removed":e.kind==="none"?" none":"");
+  chip.appendChild(node("span",e.label||((e.kind==="added"?"+ ":e.kind==="removed"?"− ":"")+labelFor(e.field,e.id))));
   chips.appendChild(chip);
  });
- line.appendChild(chips);
+ return chips;
+}
+function diffLine(labelText,entries){
+ var line=document.createElement("div");line.className="diff-line";
+ var label=node("span",labelText);label.className="diff-label";line.appendChild(label);
+ line.appendChild(diffChips(entries));
  return line;
+}
+function shortReason(r){
+ var text=String(r.reason||"");
+ var match=text.match(/\(title match: ([^)]+)\)/);
+ if(match)return "Match: "+match[1];
+ var inner=text.match(/^Suggested[^()]*\(([^)]+)\)/);
+ if(inner)return inner[1].replace(/^activity: /,"Activity: ");
+ var first=text.split(". ")[0].replace(/\.$/,"");
+ return first.length>96?first.slice(0,95)+"…":first;
+}
+function updateBulkBar(){
+ var n=checked.size;
+ nodes.bulkBar.hidden=!n;
+ nodes.applyMain.hidden=!!n;
+ nodes.apply.hidden=!!n;
+ nodes.bulk.disabled=!n;
+ nodes.bulk.textContent="Approve selected ("+n+")";
+ nodes.bulkSummary.textContent=n+" selected for bulk approve";
 }
 function statusBadge(r){
  var text,cls="status-badge";
@@ -2970,15 +3016,21 @@ var metricLabels={published:"Published",missingTopic:"Missing Topic",proposed:"P
 function render(){
  if(!report)return;
  nodes.metrics.replaceChildren();var count=totals(report);
+ var metricFilter={proposed:"proposed",autoApplicable:"proposed",needsReview:"review",pending:"pending",
+  approved:"approved",rejected:"rejected",deferred:"deferred"};
  Object.keys(count).forEach(function(k){
-  var tile=document.createElement("div");
+  var tile=document.createElement(metricFilter[k]?"button":"div");
+  if(metricFilter[k]){tile.type="button";
+   tile.setAttribute("aria-label","Show "+(metricLabels[k]||k)+" pages");
+   tile.onclick=(function(f){return function(){nodes.filter.value=f;page=1;render()}})(metricFilter[k]);}
   tile.className="classification-metric"+(k==="autoApplicable"&&count[k]?" highlight":k==="needsReview"&&count[k]?" warn":"");
   tile.append(node("strong",String(count[k])),node("span",metricLabels[k]||k));
   nodes.metrics.appendChild(tile);
  });
  var note=document.createElement("p");note.className="classification-gaps";
- note.textContent="Unmatched title words are research leads only, NOT verified Topic labels: "+
-  (report.gaps.length?report.gaps.slice(0,8).map(function(g){return g.term+" ("+g.count+")"}).join(", "):"no recurring terms");
+ note.title="Research leads only, NOT verified Topic labels";
+ note.textContent="Unmatched words: "+
+  (report.gaps.length?report.gaps.slice(0,8).map(function(g){return g.term+" ("+g.count+")"}).join(", "):"none");
  nodes.metrics.appendChild(note);
  nodes.filterChips.replaceChildren();
  filterOptions.forEach(function(pair){
@@ -2997,30 +3049,57 @@ function render(){
  nodes.rows.replaceChildren();nodes.pager.textContent="Page "+page+" / "+pages+" · "+rows.length+" results";
  nodes.prev.disabled=page===1;nodes.next.disabled=page===pages;
  rows.slice((page-1)*20,page*20).forEach(function(r){
-  var article=document.createElement("article");article.className="classification-row";
+  var article=document.createElement("article");
+  article.className="classification-row"+(checked.has(r.id)?" selected":"");
   var img=document.createElement("img");img.alt="";img.loading="lazy";
-  if(/^\/[a-zA-Z0-9/_-]+[.][a-zA-Z0-9]+$/.test(r.thumb))img.src="https://ausmalwiese.de"+r.thumb;
+  var thumb=document.createElement("a");thumb.className="classification-thumb";
+  thumb.setAttribute("aria-label","Open larger preview of "+r.title);
+  if(/^\/[a-zA-Z0-9/_-]+[.][a-zA-Z0-9]+$/.test(r.thumb)){
+   img.src="https://ausmalwiese.de"+r.thumb;thumb.href=img.src;thumb.target="_blank";thumb.rel="noopener";
+  }
+  thumb.appendChild(img);
   var body=document.createElement("div");body.className="classification-body";
   var head=document.createElement("div");head.className="classification-head";
   var titleBox=document.createElement("div");
   var meta=node("small","ID "+r.id);meta.className="classification-meta";
   titleBox.append(node("h4",r.title),meta);
-  head.append(titleBox,statusBadge(r));
-  var diff=document.createElement("div");diff.className="classification-diff";
-  diff.appendChild(diffLine("Now",r.before,r.before));
-  if(!same(r.before,r.after))diff.appendChild(diffLine("Suggested",r.before,r.after));
-  var reason=node("p",r.reason);reason.className="classification-reason";
-  body.append(head,diff,reason);
-  body.appendChild(editor(r));
-  var actions=document.createElement("div");actions.className="classification-actions";
+  var headSide=document.createElement("div");headSide.className="classification-head-side";
+  headSide.appendChild(statusBadge(r));
   if(r.status==="proposed"&&r.confidence==="high"){
    var bulkLabel=document.createElement("label");bulkLabel.className="bulk-select";
    var input=document.createElement("input");input.type="checkbox";input.checked=checked.has(r.id);
-   input.setAttribute("aria-label","Select image-reviewed proposal "+r.id);
-   input.onchange=function(){if(input.checked)checked.add(r.id);else checked.delete(r.id);nodes.bulk.disabled=!checked.size};
-   bulkLabel.append(input,node("span","Select"));
-   actions.appendChild(bulkLabel);
+   input.setAttribute("aria-label","Select "+r.title+" for bulk approve");
+   input.onchange=function(){
+    if(input.checked)checked.add(r.id);else checked.delete(r.id);
+    article.className="classification-row"+(checked.has(r.id)?" selected":"");
+    updateBulkBar();
+   };
+   bulkLabel.append(input,node("span","Bulk approve"));
+   headSide.appendChild(bulkLabel);
   }
+  head.append(titleBox,headSide);
+  var diff=document.createElement("div");diff.className="classification-diff";
+  var nowEntries=r.before.categories.map(function(id){return {field:"categories",id:id}})
+   .concat(r.before.topics.map(function(id){return {field:"topics",id:id}}));
+  if(!r.before.topics.length)nowEntries.push({label:"No Topic",kind:"none"});
+  diff.appendChild(diffLine("Now",nowEntries));
+  var added=r.after.categories.filter(function(id){return !r.before.categories.includes(id)})
+    .map(function(id){return {field:"categories",id:id,kind:"added"}})
+   .concat(r.after.topics.filter(function(id){return !r.before.topics.includes(id)})
+    .map(function(id){return {field:"topics",id:id,kind:"added"}}));
+  if(added.length)diff.appendChild(diffLine("Add",added));
+  var removed=r.before.categories.filter(function(id){return !r.after.categories.includes(id)})
+    .map(function(id){return {field:"categories",id:id,kind:"removed"}})
+   .concat(r.before.topics.filter(function(id){return !r.after.topics.includes(id)})
+    .map(function(id){return {field:"topics",id:id,kind:"removed"}}));
+  if(removed.length)diff.appendChild(diffLine("Remove",removed));
+  body.append(head,diff);
+  if(r.status!=="unchanged"){
+   var reason=node("p",shortReason(r));reason.className="classification-reason";reason.title=r.reason;
+   body.appendChild(reason);
+  }
+  body.appendChild(editor(r));
+  var actions=document.createElement("div");actions.className="classification-actions";
   ["approved","rejected","deferred"].forEach(function(value){
    var button=document.createElement("button");button.type="button";
    button.className=value==="approved"?"approve":value==="rejected"?"reject":"defer";
@@ -3029,25 +3108,22 @@ function render(){
    button.setAttribute("aria-label",button.textContent+" classification "+r.id);
    button.onclick=function(){decision(r,value)};actions.appendChild(button);
   });
-  body.appendChild(actions);article.append(img,body);nodes.rows.appendChild(article);
+  body.appendChild(actions);article.append(thumb,body);nodes.rows.appendChild(article);
  });
- nodes.bulk.disabled=!checked.size;
+ updateBulkBar();
  var auto=report.rows.filter(function(r){return r.auto&&r.status==="proposed"});
  var filled=auto.filter(function(r){return !r.before.topics.length}).length;
- var addedCat=auto.filter(function(r){return r.after.categories.length>r.before.categories.length}).length;
  var ambiguous=report.rows.filter(function(r){return r.status==="review"}).length;
  nodes.apply.disabled=!auto.length;
- nodes.apply.textContent="Apply suggested classifications ("+auto.length+" pages)";
+ nodes.apply.textContent=auto.length?"Apply to "+auto.length+" pages":"Apply";
  nodes.applySummary.textContent=auto.length?
-  "Apply will add suggested Categories/Topics to "+auto.length+" pages ("+filled+" missing Topics filled, "+
-  addedCat+" Categories added). Existing memberships are kept, primary Category unchanged, a catalog backup is written first. "+
-  ambiguous+" ambiguous pages are NOT auto-applied.":
-  "No unambiguous suggested additions to apply. "+ambiguous+" pages need manual review.";
+  auto.length+" pages · "+filled+" Topics filled · "+ambiguous+" need review":
+  "Nothing to auto-apply · "+ambiguous+" need review";
 }
 async function analyze(){var ticket=++run;report=null;checked.clear();expanded.clear();nodes.work.hidden=true;nodes.analyze.disabled=true;
  nodes.status.textContent="Reading full Catalog and canonical registries…";
  try{var s=await snapshot();if(ticket!==run)return;report=audit(s);page=1;nodes.search.value="";nodes.filter.value="all";
- nodes.work.hidden=false;nodes.discard.disabled=false;nodes.status.textContent="Coverage audit ready. Apply writes unambiguous additions to LIVE; ambiguous pages stay for manual review.";render();
+ nodes.work.hidden=false;nodes.discard.disabled=false;nodes.status.textContent="Audit ready.";render();
  }catch(e){if(ticket===run)invalidate("Analysis blocked: "+e.message)}
  finally{if(ticket===run)nodes.analyze.disabled=false}
 }
@@ -3069,7 +3145,12 @@ async function applySuggested(){
  var original=report,ticket=run;
  var auto=original.rows.filter(function(r){return r.auto&&r.status==="proposed"});
  if(!auto.length)return;
- if(!window.confirm("Apply suggested Categories/Topics to "+auto.length+" LIVE pages? Additions only; a catalog backup is written first."))return;
+ var filledCount=auto.filter(function(r){return !r.before.topics.length}).length;
+ var ambiguousCount=original.rows.filter(function(r){return r.status==="review"}).length;
+ if(!window.confirm("Apply suggested Categories/Topics to "+auto.length+" LIVE pages?\n"+
+  filledCount+" missing Topics will be filled. Additions only: existing memberships are kept, "+
+  "the primary Category is unchanged, and a catalog backup is written first. "+
+  ambiguousCount+" ambiguous pages are NOT auto-applied."))return;
  nodes.apply.disabled=true;nodes.status.textContent="Applying suggested classifications to LIVE…";
  try{
   var result=await adminFetch("/api/catalog/classification/apply",{method:"POST",
@@ -3102,6 +3183,7 @@ nodes.bulk.onclick=function(){if(!report||!checked.size)return;
  if(!selected.length||!window.confirm("Confirm image review of "+selected.length+" suggestions in this DRY-RUN only?"))return;
  selected.forEach(function(x){x.decision="approved"});checked.clear();render();
 };
+nodes.clearSelected.onclick=function(){checked.clear();render()};
 nodes.export.onclick=exportPlan;
 window.AdminClassification={audit:audit,validate:validate,totals:totals,manifest:manifest,choose:choose,decision:decision,
  selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,applySuggested:applySuggested,invalidate:invalidate};
