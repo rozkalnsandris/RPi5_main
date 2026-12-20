@@ -132,27 +132,40 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .upload-suggestion-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
 .upload-suggestion-actions .secondary{min-width:0;max-width:100%;min-height:36px;padding:6px 12px;font-size:13px;font-weight:800;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .category-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-.category-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;border:1px solid #b9d6f3;border-radius:999px;background:#eef6ff;color:#275a91;padding:1px 2px 1px 10px;font-size:13px;font-weight:800;line-height:1.35}
+.category-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;min-height:40px;border:1px solid #b9d6f3;border-radius:999px;background:#eef6ff;color:#275a91;padding:3px 4px 3px 12px;font-size:13px;font-weight:800;line-height:1.35}
 .category-chip>span{min-width:0;overflow-wrap:anywhere}
 .category-chip.primary-chip{background:#e3f4e8;border-color:#a5d4b2;color:#206642}
 .category-chip button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:17px;line-height:1;cursor:pointer}
 .category-chip button:hover,.category-chip button:focus-visible{background:#fff;outline:2px solid var(--blue)}
-.category-help{margin:5px 0 10px;font-size:12px;color:var(--muted);font-weight:700}
-.topic-picker{margin-top:6px;border:1px solid #cfdaea;border-radius:12px;background:#fff}
-.topic-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:6px 10px;font-size:14px;font-weight:700;color:var(--text);cursor:pointer;list-style:none}
+.category-help{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+p.category-help{margin:5px 0 10px;letter-spacing:0;text-transform:none;font-weight:700}
+.topic-picker{margin-top:6px;border:1px solid #cfdaea;border-radius:14px;background:#fff}
+.topic-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:10px 14px;font-size:14px;font-weight:800;color:var(--text);cursor:pointer;list-style:none}
 .topic-picker>summary>span:first-child{min-width:0;overflow-wrap:anywhere}
 .topic-picker>summary::-webkit-details-marker{display:none}
-.topic-picker>summary:focus-visible{outline:3px solid var(--blue-deep);outline-offset:3px;border-radius:12px}
+.topic-picker>summary:focus-visible{outline:3px solid var(--blue-deep);outline-offset:3px;border-radius:14px}
 .topic-arrow{flex:none;font-size:16px;line-height:1;transition:transform .15s}
 .topic-picker[open] .topic-arrow{transform:rotate(180deg)}
-.topic-options{max-height:260px;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid #cfdaea;padding:6px 10px}
-.topic-options fieldset{border:0;margin:0 0 8px;padding:0;min-width:0}
-.topic-options legend{font-size:12px;font-weight:800;color:var(--muted);padding:8px 0 3px}
-.topic-option{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px;border-radius:8px;cursor:pointer;font-size:14px}
-.topic-option input{width:18px;height:18px;flex:none;accent-color:var(--blue-deep)}
-.field .topic-option input{min-height:18px;padding:0;border:0}
-.topic-option:focus-within{outline:2px solid var(--blue-deep);outline-offset:-2px}
+.topic-options{max-height:320px;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid #e5ecf5;padding:12px}
+.topic-options fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
+.topic-options fieldset:last-child{margin-bottom:2px}
+.topic-options legend{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 0 8px}
+/* Multi-select choices are toggle chips: whole chip tappable, filled + check when on. */
+.chip-group{display:flex;flex-wrap:wrap;gap:8px}
+.topic-option{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:9px 14px;border:1.5px solid #c3d5ec;border-radius:999px;background:#fff;color:var(--text);cursor:pointer;font-size:14px;font-weight:800;line-height:1.3;transition:background .12s,border-color .12s,color .12s}
+.topic-option:hover{border-color:var(--blue);background:#f2f8ff}
+.topic-option>span{min-width:0;overflow-wrap:anywhere}
+.topic-option input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.field .topic-option input{min-height:1px;padding:0;border:0}
+.topic-option:has(input:checked){background:var(--blue);border-color:var(--blue);color:#fff}
+.topic-option:has(input:checked)>span::before{content:"✓ "}
+.topic-option:focus-within{outline:3px solid var(--blue-deep);outline-offset:2px}
 .topic-option:has(input:disabled){opacity:.45;cursor:not-allowed}
+.toggle-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:9px 14px;border:1.5px solid #c3d5ec;border-radius:999px;background:#fff;color:var(--text);font-size:14px;font-weight:800;line-height:1.3;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.toggle-chip:hover{border-color:var(--blue);background:#f2f8ff}
+.toggle-chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.toggle-chip:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px}
+.toggle-chip>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:900px){.overview-grid{gap:12px}.overview-card{padding:20px}.catalog-grid,.archive-grid{grid-template-columns:1fr}.edit-layout{grid-template-columns:220px minmax(0,1fr)}.catalog-toolbar .secondary{grid-column:auto}}
 @media(max-width:620px){.overview-intro,.overview-footer{align-items:stretch;flex-direction:column}.overview-intro{padding:24px}.overview-grid,.edit-layout{grid-template-columns:1fr}.overview-card{padding:24px}.overview-intro h2{font-size:29px}.catalog-toolbar{grid-template-columns:1fr}.activity-item{grid-template-columns:1fr}.activity-item small{grid-row:2}.activity-meta{grid-row:3}.catalog-card{grid-template-columns:64px minmax(0,1fr);padding:12px;column-gap:12px}.catalog-card img{height:90px}.pagination{flex-wrap:wrap}.edit-preview img{max-height:230px}.dialog-actions a{width:100%}.overview-footer .catalog-actions{margin:0}}
 /* Ordered activity previews; the existing single-page card stays unchanged. */
@@ -362,21 +375,84 @@ html{overflow-y:scroll}
 @media(max-width:700px){.topics-create{grid-template-columns:minmax(0,1fr)}}
 
 
-/* Read-only Catalog classification review (#1341) */
-.classification-review{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
-.classification-review h3{margin:0 0 8px;font-size:19px}
-.classification-review p{font-size:13px;line-height:1.5}
-.classification-tools,.classification-metrics{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
-.classification-metrics span{padding:5px 9px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:#f8fafc}
-.classification-tools label{display:flex;align-items:center;gap:5px;font-size:13px}
-.classification-rows{display:grid;gap:10px}
-.classification-row{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:65px minmax(0,1fr);gap:12px}
-.classification-row img{width:65px;max-height:95px;object-fit:contain}
-.classification-row h4{margin:0;overflow-wrap:anywhere}
-.classification-row p{margin:4px 0;overflow-wrap:anywhere}
-.classification-row .classification-tools{margin:6px 0 0}
-.classification-row button{min-height:35px}
-@media(max-width:600px){.classification-row{grid-template-columns:45px minmax(0,1fr)}.classification-row img{width:45px}.classification-tools label{width:100%}.classification-tools input,.classification-tools select{width:100%;max-width:100%}}
+/* Catalog classification review (#1341): queue cards, diff chips, sticky Apply bar. */
+.classification-review{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.classification-review h3{margin:0 0 6px;font-family:var(--font-display);font-size:22px;line-height:1.2}
+.classification-review>p{margin:0;color:var(--muted);font-size:14px;line-height:1.55;max-width:72ch}
+.classification-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0}
+.classification-tools .secondary{min-height:44px}
+#classificationStatus{margin:0;padding:10px 14px;border-radius:12px;background:#eef6ff;color:#275a91;font-size:13px;font-weight:800;line-height:1.5}
+.classification-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:16px 0 4px}
+.classification-metric{padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#f8fbff}
+.classification-metric strong{display:block;font-family:var(--font-display);font-size:24px;line-height:1.1}
+.classification-metric span{display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
+.classification-metric.highlight{background:#eefaf2;border-color:#cbe8d4}
+.classification-metric.warn{background:#fff7e7;border-color:#f3dfae}
+.classification-gaps{grid-column:1/-1;margin:2px 0 0;color:var(--muted);font-size:12px;font-weight:700;line-height:1.5}
+.classification-filterbar{display:grid;gap:10px;margin:14px 0}
+.classification-filterbar input[type="search"]{width:100%;min-height:48px;padding:11px 14px;border:1px solid #cfdaea;border-radius:14px;background:#fff;color:var(--text);font-size:16px;font-weight:700;outline:none}
+.classification-filterbar input[type="search"]:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgb(20 116 212 / 12%)}
+.classification-filter-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.classification-filter-chips::-webkit-scrollbar{display:none}
+.classification-filter-chips .toggle-chip{flex:none;min-height:40px;padding:7px 13px;font-size:13px}
+.classification-rows{display:grid;gap:12px}
+@media(min-width:1200px){.classification-rows{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.classification-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;padding:14px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 3px 14px rgb(23 58 102 / 4%)}
+.classification-row>img{width:84px;height:112px;object-fit:contain;border:1px solid #edf1f6;border-radius:12px;background:#fff}
+.classification-body{min-width:0;display:grid;gap:9px;align-content:start}
+.classification-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.classification-head h4{margin:0;font-size:17px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+.classification-meta{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:800}
+.status-badge{flex:none;display:inline-flex;align-items:center;min-height:28px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:900;white-space:nowrap;background:#eef5ff;color:#275a91}
+.status-badge.review{background:#fff3d6;color:#7a5410}
+.status-badge.approved{background:#e3f4e8;color:#1a753b}
+.status-badge.rejected{background:#fff0f0;color:#9c2424}
+.status-badge.deferred{background:#eef1f6;color:#596b89}
+.classification-diff{display:grid;gap:6px}
+.diff-line{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.diff-label{flex:0 0 74px;padding-top:5px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
+.diff-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.diff-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:30px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;color:var(--muted);font-size:13px;font-weight:800;line-height:1.3}
+.diff-chip>span{min-width:0;overflow-wrap:anywhere}
+.diff-chip.added{background:#e3f4e8;border-color:#a5d4b2;color:#14532d}
+.diff-chip.none{border-style:dashed;background:transparent}
+.classification-reason{margin:0;color:var(--muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.classification-editor{border:1px solid #e5ecf5;border-radius:14px;background:#fbfdff}
+.classification-editor>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 14px;color:var(--blue-deep);font-size:14px;font-weight:900;cursor:pointer;list-style:none}
+.classification-editor>summary::-webkit-details-marker{display:none}
+.classification-editor>summary:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px;border-radius:14px}
+.classification-editor[open]>summary{border-bottom:1px solid #e5ecf5}
+.classification-editor .editor-group{padding:12px 14px 4px}
+.classification-editor .editor-group:last-child{padding-bottom:14px}
+.editor-group-label{display:block;margin-bottom:8px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.classification-editor .editor-error{margin:0;padding:0 14px 12px;color:#9c2424;font-size:13px;font-weight:800}
+.classification-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.classification-actions button{min-height:44px;padding:9px 16px;border-radius:999px;font-size:14px;font-weight:900;cursor:pointer}
+.classification-actions .approve{border:0;background:var(--blue);color:#fff}
+.classification-actions .approve:not(:disabled):hover{background:var(--blue-deep)}
+.classification-actions .reject{border:1px solid #efc7c7;background:#fff;color:#a22d2d}
+.classification-actions .reject:not(:disabled):hover{background:#fff2f2}
+.classification-actions .defer{border:1px solid transparent;background:transparent;color:var(--muted)}
+.classification-actions .defer:not(:disabled):hover{background:#eef5ff;color:var(--blue-deep)}
+.bulk-select{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 12px;border:1.5px solid #c3d5ec;border-radius:999px;font-size:13px;font-weight:900;cursor:pointer}
+.bulk-select input{width:18px;height:18px;accent-color:var(--blue-deep)}
+.bulk-select:has(input:checked){background:#eef6ff;border-color:var(--blue);color:var(--blue-deep)}
+.classification-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;color:var(--muted);font-size:13px;font-weight:800}
+.classification-pager .secondary{min-height:44px}
+.classification-apply-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px;border:1px solid #cfe3fb;border-radius:18px;background:rgb(255 255 255 / 96%);box-shadow:0 14px 34px rgb(23 58 102 / 16%);backdrop-filter:blur(10px)}
+.classification-apply-bar p{margin:0;color:var(--muted);font-size:13px;font-weight:700;line-height:1.5}
+.classification-apply-bar .primary{flex:none;min-height:52px;padding:13px 22px;font-size:15px}
+@media(max-width:620px){
+ .classification-row{grid-template-columns:64px minmax(0,1fr);gap:11px;padding:12px;border-radius:16px}
+ .classification-row>img{width:64px;height:86px}
+ .classification-head{flex-direction:column;gap:6px}
+ .diff-label{flex-basis:62px}
+ .classification-actions button{flex:1;padding-inline:10px}
+ .bulk-select{flex:1;justify-content:center}
+ .classification-apply-bar{flex-direction:column;align-items:stretch;bottom:8px}
+ .classification-apply-bar .primary{width:100%}
+ .classification-tools .secondary{flex:1}
+}
 
 
 /* Catalog Topic discovery (#1313), native controls only */
@@ -587,27 +663,31 @@ html{overflow-y:scroll}
           <p role="status" aria-live="polite" id="classificationStatus">Select Analyze Catalog to start a read-only audit.</p>
           <div id="classificationWorkspace" hidden>
             <div id="classificationMetrics" class="classification-metrics" aria-label="Audit totals"></div>
-            <div class="classification-tools">
-              <label>Search title or ID <input type="search" id="classificationSearch" autocomplete="off"></label>
-              <label>Review status <select id="classificationFilter">
+            <div class="classification-filterbar">
+              <label class="sr-only" for="classificationSearch">Search title or ID</label>
+              <input type="search" id="classificationSearch" placeholder="Search title or ID…" autocomplete="off">
+              <div id="classificationFilterChips" class="classification-filter-chips" role="group" aria-label="Review status filter"></div>
+              <select id="classificationFilter" class="sr-only" tabindex="-1" aria-hidden="true">
                 <option value="all">All</option><option value="proposed">Proposals</option>
                 <option value="review">Needs review</option><option value="pending">Not reviewed</option><option value="approved">Approved</option>
                 <option value="rejected">Rejected</option><option value="deferred">Deferred</option>
                 <option value="unchanged">Unchanged</option>
-              </select></label>
+              </select>
             </div>
             <div class="classification-rows" id="classificationRows" aria-label="Classification entries"></div>
-            <nav class="classification-tools" aria-label="Classification pagination">
-              <button type="button" class="secondary" id="classificationPrev">Previous</button>
+            <nav class="classification-pager" aria-label="Classification pagination">
+              <button type="button" class="secondary" id="classificationPrev">← Previous</button>
               <span role="status" id="classificationPager"></span>
-              <button type="button" class="secondary" id="classificationNext">Next</button>
+              <button type="button" class="secondary" id="classificationNext">Next →</button>
             </nav>
             <div class="classification-tools">
               <button type="button" class="secondary" id="classificationApproveSelected" disabled>Approve checked proposals</button>
               <button type="button" class="secondary" id="classificationExport">Export reviewed dry-run JSON</button>
+            </div>
+            <div class="classification-apply-bar">
+              <p id="classificationApplySummary">Analyze first: unambiguous suggested additions can then be applied to LIVE in one step. Ambiguous pages stay listed for manual review and are never auto-applied. The export remains a read-only dry-run.</p>
               <button type="button" class="primary" id="classificationApply" disabled>Apply suggested classifications</button>
             </div>
-            <p id="classificationApplySummary">Analyze first: unambiguous suggested additions can then be applied to LIVE in one step. Ambiguous pages stay listed for manual review and are never auto-applied. The export remains a read-only dry-run.</p>
           </div>
         </section>
       </article>
@@ -982,17 +1062,19 @@ function decorateCategoryLabel(label,id){
 function makeCategoryOptions(container,inputs,list,refresh){
  var field=document.createElement("fieldset"),legend=document.createElement("legend");
  container.replaceChildren();legend.textContent="Categories (first selected is primary)";field.appendChild(legend);
+ var group=document.createElement("div");group.className="chip-group";field.appendChild(group);
  Object.keys(categoryLabels).forEach(function(id){
   var row=document.createElement("label");row.className="topic-option";
   var input=document.createElement("input");input.type="checkbox";input.name="categories";input.value=id;
   var label=document.createElement("span");label.textContent=categoryText(id);
+  decorateCategoryLabel(label,id);
   input.onchange=function(){
    var index=list.indexOf(id);
    if(input.checked&&index<0)list.push(id);
    if(!input.checked&&index>=0)list.splice(index,1);
    refresh();
   };
-  inputs[id]=input;row.append(input,label);field.appendChild(row);
+  inputs[id]=input;row.append(input,label);group.appendChild(row);
  });
  container.appendChild(field);
 }
@@ -1026,6 +1108,7 @@ function makeTopicOptions(container,inputs,list,categories,refresh,editing){
    if(!items.length)return;
    var field=document.createElement("fieldset"),legend=document.createElement("legend");
    legend.textContent=title;field.appendChild(legend);
+   var group=document.createElement("div");group.className="chip-group";field.appendChild(group);
    items.forEach(function(id){
      if(shown.has(id))return;shown.add(id);
      var row=document.createElement("label");row.className="topic-option";
@@ -1033,7 +1116,7 @@ function makeTopicOptions(container,inputs,list,categories,refresh,editing){
      input.disabled=legacy&&!legacyEditAllowed(id,categories);
      var label=document.createElement("span");label.textContent=(topicLabels[id]||id)+(legacy?" (legacy / unlinked)":"");
      input.onchange=function(){var i=list.indexOf(id);if(input.checked&&i<0)list.push(id);if(!input.checked&&i>=0)list.splice(i,1);refresh()};
-     inputs[id]=input;row.append(input,label);field.appendChild(row);
+     inputs[id]=input;row.append(input,label);group.appendChild(row);
    });
    container.appendChild(field);
  }
@@ -2612,7 +2695,7 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
 var el=function(id){return document.getElementById(id)};
 var nodes={analyze:el("classificationAnalyze"),discard:el("classificationDiscard"),status:el("classificationStatus"),
  work:el("classificationWorkspace"),metrics:el("classificationMetrics"),rows:el("classificationRows"),
- search:el("classificationSearch"),filter:el("classificationFilter"),prev:el("classificationPrev"),
+ search:el("classificationSearch"),filter:el("classificationFilter"),filterChips:el("classificationFilterChips"),prev:el("classificationPrev"),
  next:el("classificationNext"),pager:el("classificationPager"),bulk:el("classificationApproveSelected"),
  export:el("classificationExport"),apply:el("classificationApply"),applySummary:el("classificationApplySummary")};
 var run=0,report=null,page=1,checked=new Set(),expanded=new Set();
@@ -2811,37 +2894,100 @@ async function snapshot(){
  return s;
 }
 function node(tag,content){var n=document.createElement(tag);n.textContent=content;return n}
-function checkGroup(r,field,options,labelText){
- var box=document.createElement("fieldset"),legend=node("legend",labelText);box.appendChild(legend);
+function labelFor(field,id){
+ var item=field==="categories"?report.index.cats.get(id):report.index.topics.get(id);
+ var label=item?item.label:id,icon="";
+ if(field==="categories"&&typeof categoryIcons!=="undefined"&&categoryIcons[id])icon=categoryIcons[id]+" ";
+ else if(item&&(item.icon||item.emoji))icon=(item.icon||item.emoji)+" ";
+ return icon+label;
+}
+function chipGroup(r,field,options,labelText){
+ var box=document.createElement("div");box.className="editor-group";
+ var label=node("span",labelText);label.className="editor-group-label";box.appendChild(label);
+ var group=document.createElement("div");group.className="chip-group";
+ group.setAttribute("role","group");group.setAttribute("aria-label",labelText);
  options.forEach(function(opt){
-  var label=document.createElement("label"),input=document.createElement("input");
-  input.type="checkbox";input.checked=r.after[field].includes(opt.id);
-  input.setAttribute("aria-label",labelText+": "+opt.label);input.onchange=function(){choose(r,field,opt.id,input.checked)};
-  label.append(input,node("span",opt.label));box.appendChild(label);
+  var selected=r.after[field].includes(opt.id);
+  var chip=document.createElement("button");chip.type="button";chip.className="toggle-chip";
+  chip.setAttribute("aria-pressed",selected?"true":"false");
+  chip.setAttribute("aria-label",labelText+": "+opt.label);
+  chip.appendChild(node("span",(selected?"✓ ":"")+labelFor(field,opt.id)));
+  chip.onclick=function(){choose(r,field,opt.id,!selected)};
+  group.appendChild(chip);
  });
+ box.appendChild(group);
  return box;
 }
 function editor(r){
- var d=document.createElement("details");d.open=expanded.has(r.id);
+ var d=document.createElement("details");d.className="classification-editor";d.open=expanded.has(r.id);
  d.ontoggle=function(){if(d.open)expanded.add(r.id);else expanded.delete(r.id)};
- d.appendChild(node("summary","Review Categories / Topics (multiple allowed)"));
+ var summary=document.createElement("summary");
+ summary.append(node("span","Edit Categories / Topics"),node("span","▾"));
+ d.appendChild(summary);
  var cats=Array.from(report.index.cats.values()),topicIDs=new Set(r.after.topics);
  var topics=Array.from(report.index.topics.values()).filter(function(t){
   return topicIDs.has(t.id)||r.after.categories.some(function(c){return report.index.links.has(c+"/"+t.id)});
  });
- d.appendChild(checkGroup(r,"categories",cats,"Categories (first selected is primary)"));
- d.appendChild(checkGroup(r,"topics",topics,"Topics linked to selected Categories"));
+ d.appendChild(chipGroup(r,"categories",cats,"Categories (first selected is primary)"));
+ d.appendChild(chipGroup(r,"topics",topics,"Topics linked to selected Categories"));
  var error=selectionError(r.after,report.index,true);
- if(error)d.appendChild(node("p","Not eligible for approval: "+error));
+ if(error){var p=node("p","Not eligible for approval: "+error);p.className="editor-error";d.appendChild(p)}
  return d;
 }
+function diffLine(labelText,before,after){
+ var line=document.createElement("div");line.className="diff-line";
+ var label=node("span",labelText);label.className="diff-label";line.appendChild(label);
+ var chips=document.createElement("div");chips.className="diff-chips";
+ var entries=[];
+ after.categories.forEach(function(id){entries.push({field:"categories",id:id,added:!before.categories.includes(id)})});
+ after.topics.forEach(function(id){entries.push({field:"topics",id:id,added:!before.topics.includes(id)})});
+ if(!entries.length){
+  var none=document.createElement("span");none.className="diff-chip none";
+  none.appendChild(node("span","No Topic"));chips.appendChild(none);
+ }
+ entries.forEach(function(e){
+  var chip=document.createElement("span");chip.className="diff-chip"+(e.added?" added":"");
+  chip.appendChild(node("span",(e.added?"+ ":"")+labelFor(e.field,e.id)));
+  chips.appendChild(chip);
+ });
+ line.appendChild(chips);
+ return line;
+}
+function statusBadge(r){
+ var text,cls="status-badge";
+ if(r.decision!=="pending"){text=r.decision[0].toUpperCase()+r.decision.slice(1);cls+=" "+r.decision}
+ else if(r.status==="review"){text="Needs review";cls+=" review"}
+ else if(r.status==="proposed")text=r.auto?"Auto-apply":"Proposed";
+ else text="Unchanged";
+ var badge=node("span",text);badge.className=cls;
+ return badge;
+}
+var filterOptions=[["all","All"],["proposed","Proposals"],["review","Needs review"],["pending","Not reviewed"],
+ ["approved","Approved"],["rejected","Rejected"],["deferred","Deferred"],["unchanged","Unchanged"]];
+var metricLabels={published:"Published",missingTopic:"Missing Topic",proposed:"Proposed",autoApplicable:"Auto-apply",
+ needsReview:"Needs review",approved:"Approved",rejected:"Rejected",deferred:"Deferred",pending:"Not reviewed",
+ reviewed:"Reviewed",unmatched:"Unmatched"};
 function render(){
  if(!report)return;
  nodes.metrics.replaceChildren();var count=totals(report);
- Object.keys(count).forEach(function(k){nodes.metrics.appendChild(node("span",k+": "+count[k]))});
- var note=document.createElement("p");note.textContent="Unmatched title words are research leads only, NOT verified Topic labels: "+
+ Object.keys(count).forEach(function(k){
+  var tile=document.createElement("div");
+  tile.className="classification-metric"+(k==="autoApplicable"&&count[k]?" highlight":k==="needsReview"&&count[k]?" warn":"");
+  tile.append(node("strong",String(count[k])),node("span",metricLabels[k]||k));
+  nodes.metrics.appendChild(tile);
+ });
+ var note=document.createElement("p");note.className="classification-gaps";
+ note.textContent="Unmatched title words are research leads only, NOT verified Topic labels: "+
   (report.gaps.length?report.gaps.slice(0,8).map(function(g){return g.term+" ("+g.count+")"}).join(", "):"no recurring terms");
  nodes.metrics.appendChild(note);
+ nodes.filterChips.replaceChildren();
+ filterOptions.forEach(function(pair){
+  var chip=document.createElement("button");chip.type="button";chip.className="toggle-chip";
+  chip.setAttribute("aria-pressed",nodes.filter.value===pair[0]?"true":"false");
+  chip.appendChild(node("span",pair[1]));
+  chip.onclick=function(){nodes.filter.value=pair[0];page=1;render()};
+  nodes.filterChips.appendChild(chip);
+ });
  var q=norm(nodes.search.value),filter=nodes.filter.value;
  var rows=report.rows.filter(function(x){
   return (!q||norm(x.title+" "+x.id).includes(q))&&
@@ -2854,22 +3000,30 @@ function render(){
   var article=document.createElement("article");article.className="classification-row";
   var img=document.createElement("img");img.alt="";img.loading="lazy";
   if(/^\/[a-zA-Z0-9/_-]+[.][a-zA-Z0-9]+$/.test(r.thumb))img.src="https://ausmalwiese.de"+r.thumb;
-  var body=document.createElement("div"),list=function(v){return v.length?v.join(", "):"—"};
-  body.append(node("h4",r.title),node("small","ID: "+r.id),
-   node("p","Current · Categories: "+list(r.before.categories)+" · Topics: "+list(r.before.topics)),
-   node("p","Suggested · Categories: "+list(r.after.categories)+" · Topics: "+list(r.after.topics)),
-   node("p",r.reason),
-   node("strong","Decision: "+r.decision+(r.status==="review"?" · Needs review":"")));
+  var body=document.createElement("div");body.className="classification-body";
+  var head=document.createElement("div");head.className="classification-head";
+  var titleBox=document.createElement("div");
+  var meta=node("small","ID "+r.id);meta.className="classification-meta";
+  titleBox.append(node("h4",r.title),meta);
+  head.append(titleBox,statusBadge(r));
+  var diff=document.createElement("div");diff.className="classification-diff";
+  diff.appendChild(diffLine("Now",r.before,r.before));
+  if(!same(r.before,r.after))diff.appendChild(diffLine("Suggested",r.before,r.after));
+  var reason=node("p",r.reason);reason.className="classification-reason";
+  body.append(head,diff,reason);
   body.appendChild(editor(r));
-  var actions=document.createElement("div");actions.className="classification-tools";
+  var actions=document.createElement("div");actions.className="classification-actions";
   if(r.status==="proposed"&&r.confidence==="high"){
+   var bulkLabel=document.createElement("label");bulkLabel.className="bulk-select";
    var input=document.createElement("input");input.type="checkbox";input.checked=checked.has(r.id);
    input.setAttribute("aria-label","Select image-reviewed proposal "+r.id);
    input.onchange=function(){if(input.checked)checked.add(r.id);else checked.delete(r.id);nodes.bulk.disabled=!checked.size};
-   actions.appendChild(input);
+   bulkLabel.append(input,node("span","Select"));
+   actions.appendChild(bulkLabel);
   }
   ["approved","rejected","deferred"].forEach(function(value){
-   var button=document.createElement("button");button.type="button";button.className="secondary";
+   var button=document.createElement("button");button.type="button";
+   button.className=value==="approved"?"approve":value==="rejected"?"reject":"defer";
    button.textContent=value==="approved"?"Approve":value==="rejected"?"Reject":"Defer";
    button.disabled=r.decision===value||(value==="approved"&&!!selectionError(r.after,report.index,true));
    button.setAttribute("aria-label",button.textContent+" classification "+r.id);

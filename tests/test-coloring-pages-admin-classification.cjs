@@ -87,12 +87,15 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  await api.analyze();
  assert.equal(ids.classificationWorkspace.hidden,false);
  assert.equal(ids.classificationRows.children.length,9);
- assert.ok(ids.classificationMetrics.children.some(x=>x.textContent==="pending: 9"));
+ const metricText=()=>ids.classificationMetrics.children.map(x=>x.children.map(y=>y.textContent).join(" ")).join(" | ");
+ assert.match(metricText(),/9 Not reviewed/,"metric tiles show count and label");
+ assert.ok(ids.classificationFilterChips.children.length===8,"status filter chips rendered");
+ assert.equal(ids.classificationFilterChips.children[0].attrs["aria-pressed"],"true");
  assert.equal(calls.length,10,"read-only snapshot and all five sources reread");
  // Explicit image-reviewed decision in the UI.
  const first=ids.classificationRows.children[0].children[1].children.at(-1);
  first.children[1].click();
- assert.ok(ids.classificationMetrics.children.some(x=>x.textContent==="approved: 1"));
+ assert.match(metricText(),/1 Approved/);
  assert.equal(ids.classificationRows.children[0].children[1].children.at(-2).tag,"details");
  // Manual multi-topic selection never auto-removes existing values or assumes title correctness.
  api.choose(rows[2],"topics","hund",true);
