@@ -400,6 +400,12 @@ button.classification-metric:hover,button.classification-metric:focus-visible{bo
 @media(min-width:1200px){.classification-rows{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .classification-row{display:grid;grid-template-columns:84px minmax(0,1fr);grid-template-areas:"thumb head" "thumb body";gap:7px 14px;padding:14px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 3px 14px rgb(23 58 102 / 4%)}
 .classification-row.selected{border-color:var(--blue);box-shadow:0 0 0 2px rgb(20 116 212 / 35%)}
+.classification-row{transition:opacity .45s ease,transform .45s ease,border-color .2s ease,background .2s ease}
+.classification-row.saved{border-color:#2e9e57;background:#f2fbf5;box-shadow:0 0 0 2px rgb(46 158 87 / 30%)}
+.classification-row.leaving{opacity:0;transform:translateY(-6px)}
+.classification-row .save-error{margin:0;color:#9c2424;font-size:13px;font-weight:800}
+.classification-row .saved-note{margin:0;color:#1a753b;font-size:13px;font-weight:900}
+.classification-actions button:disabled{opacity:.55;cursor:default}
 .classification-thumb{grid-area:thumb;display:block;border-radius:12px}
 .classification-thumb img{width:84px;height:112px;object-fit:contain;border:1px solid #edf1f6;border-radius:12px;background:#fff;display:block}
 .classification-thumb:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px}
@@ -711,14 +717,14 @@ html{scroll-padding-bottom:150px}
               <button type="button" class="secondary" id="classificationNext">Next →</button>
             </nav>
             <div class="classification-tools">
-              <button type="button" class="secondary" id="classificationExport">Export reviewed dry-run JSON</button>
+              <button type="button" class="secondary" id="classificationExport">Export review JSON (pending)</button>
             </div>
             <div class="classification-apply-bar">
               <div class="classification-apply-main" id="classificationApplyMain">
                 <p id="classificationApplySummary">Analyze first to see suggested additions.</p>
                 <details class="classification-apply-details">
                   <summary>Details</summary>
-                  <p id="classificationApplyDetails">Apply adds only unambiguous suggested Categories/Topics to the LIVE catalog. Existing memberships are kept, the primary Category is unchanged, and a catalog backup is written first. Ambiguous pages are never auto-applied; they stay listed for manual review. The export remains a read-only dry-run.</p>
+                  <p id="classificationApplyDetails">Apply adds only unambiguous suggested Categories/Topics to the LIVE catalog. Existing memberships are kept, the primary Category is unchanged, and a catalog backup is written first. Ambiguous pages are never auto-applied; they stay listed for manual review. Approve on a card saves that page to LIVE immediately; every saved change is logged on the server.</p>
                 </details>
               </div>
               <div class="classification-bulk-bar" id="classificationBulkBar" hidden>
@@ -2881,6 +2887,8 @@ function audit(s){var index=validate(s),suggest=suggestionIndex(index),rows=s.ca
 }
 function totals(a){var c={published:a.total,missingTopic:0,proposed:0,autoApplicable:0,needsReview:0,approved:0,rejected:0,deferred:0,pending:0,reviewed:0,unmatched:0};
  a.rows.forEach(function(r){
+  if(r.hidden){if(r.decision in {approved:1,rejected:1,deferred:1,pending:1})c[r.decision]++;
+   if(r.decision!=="pending")c.reviewed++;return}
   if(!r.before.topics.length)c.missingTopic++;
   if(!r.matched&&!r.before.topics.length)c.unmatched++;
   if(r.status==="review")c.needsReview++;
@@ -2915,9 +2923,57 @@ function choose(r,field,id,value){
  r.reason="Manual classification: verify image, topic semantics and Category links before approval.";
  checked.delete(r.id);render();
 }
+function later(fn,ms){if(typeof setTimeout==="function")setTimeout(fn,ms);else fn()}
+function hideCardLater(r,ms){
+ later(function(){
+  var card=nodes.rows.children&&Array.from(nodes.rows.children).find(function(x){return x.dataset&&x.dataset.pageId===r.id});
+  if(card&&card.classList)card.classList.add("leaving");
+  later(function(){r.hidden=true;render()},480);
+ },ms);
+}
+async function saveRows(rows,source){
+ if(!report||!rows.length)return false;
+ var original=report,ticket=run;
+ rows.forEach(function(r){r.saving=true;r.error="";checked.delete(r.id)});
+ render();
+ try{
+  var result=await adminFetch("/api/catalog/classification/apply",{method:"POST",
+   headers:{"Content-Type":"application/json","If-Match":'"'+original.hashes.catalog_sha256+'"'},
+   body:JSON.stringify({catalog_sha256:original.hashes.catalog_sha256,
+    category_sha256:original.hashes.category_sha256,topic_sha256:original.hashes.topic_sha256,
+    links_sha256:original.hashes.links_sha256,source:source,
+    changes:rows.map(function(r){return {id:r.id,categories:r.after.categories,topics:r.after.topics}})})});
+  if(ticket!==run||report!==original)return false;
+  original.hashes.catalog_sha256=result.catalog_sha256;
+  rows.forEach(function(r){
+   r.saving=false;r.saved=true;r.decision="approved";r.status="unchanged";r.auto=false;
+   r.before={categories:r.after.categories.slice(),topics:r.after.topics.slice()};
+   hideCardLater(r,2000);
+  });
+  nodes.status.textContent=rows.length===1?
+   "Approved and saved to LIVE: "+rows[0].title+". Logged in classification-changes.log.":
+   rows.length+" approved and saved to LIVE. Logged in classification-changes.log.";
+  render();
+  return true;
+ }catch(e){
+  if(ticket!==run||report!==original)return false;
+  rows.forEach(function(r){r.saving=false;r.error="Save failed: "+e.message});
+  nodes.status.textContent="Approve failed: "+e.message;
+  render();
+  return false;
+ }
+}
 function decision(r,value){
- if(value==="approved"){var error=selectionError(r.after,report.index,true);if(error){nodes.status.textContent="Cannot approve "+r.id+": "+error;return false}}
- r.decision=value;checked.delete(r.id);render();return true;
+ if(value==="approved"){
+  var error=selectionError(r.after,report.index,true);
+  if(error){nodes.status.textContent="Cannot approve "+r.id+": "+error;return false}
+  if(r.saving||r.saved)return true;
+  saveRows([r],"approve-single");
+  return true;
+ }
+ r.decision=value;checked.delete(r.id);render();
+ hideCardLater(r,1200);
+ return true;
 }
 function invalidate(message){run++;report=null;checked.clear();expanded.clear();page=1;nodes.work.hidden=true;nodes.discard.disabled=true;nodes.analyze.disabled=false;
  if(message)nodes.status.textContent=message}
@@ -3016,7 +3072,8 @@ function updateBulkBar(){
 }
 function statusBadge(r){
  var text,cls="status-badge";
- if(r.decision!=="pending"){text=r.decision[0].toUpperCase()+r.decision.slice(1);cls+=" "+r.decision}
+ if(r.saved){text="✓ Approved";cls+=" approved"}
+ else if(r.decision!=="pending"){text=r.decision[0].toUpperCase()+r.decision.slice(1);cls+=" "+r.decision}
  else if(r.status==="review"){text="Needs review";cls+=" review"}
  else if(r.status==="proposed")text=r.auto?"Auto-apply":"Proposed";
  else text="Unchanged";
@@ -3057,7 +3114,7 @@ function render(){
  });
  var q=norm(nodes.search.value),filter=nodes.filter.value;
  var rows=report.rows.filter(function(x){
-  return (!q||norm(x.title+" "+x.id).includes(q))&&
+  return !x.hidden&&(!q||norm(x.title+" "+x.id).includes(q))&&
    (filter==="all"||filter===x.status||filter===x.decision);
  });
  var pages=Math.max(1,Math.ceil(rows.length/20));page=Math.min(page,pages);
@@ -3065,7 +3122,8 @@ function render(){
  nodes.prev.disabled=page===1;nodes.next.disabled=page===pages;
  rows.slice((page-1)*20,page*20).forEach(function(r){
   var article=document.createElement("article");
-  article.className="classification-row"+(checked.has(r.id)?" selected":"");
+  article.dataset.pageId=r.id;
+  article.className="classification-row"+(checked.has(r.id)?" selected":"")+(r.saved?" saved":"");
   var img=document.createElement("img");img.alt="";img.loading="lazy";
   var thumb=document.createElement("a");thumb.className="classification-thumb";
   thumb.setAttribute("aria-label","Open larger preview of "+r.title);
@@ -3088,7 +3146,7 @@ function render(){
    input.setAttribute("aria-label","Select "+r.title+" for bulk approve");
    input.onchange=function(){
     if(input.checked)checked.add(r.id);else checked.delete(r.id);
-    article.className="classification-row"+(checked.has(r.id)?" selected":"");
+    article.className="classification-row"+(checked.has(r.id)?" selected":"")+(r.saved?" saved":"");
     updateBulkBar();
    };
    bulkLabel.append(input,node("span","Bulk approve"));
@@ -3115,22 +3173,24 @@ function render(){
    var reason=node("p",shortReason(r));reason.className="classification-reason";reason.title=r.reason;
    body.appendChild(reason);
   }
+  if(r.saved){var savedNote=node("p","✓ Approved — saved to LIVE");savedNote.className="saved-note";body.appendChild(savedNote)}
+  if(r.error){var errNote=node("p",r.error);errNote.className="save-error";errNote.setAttribute("role","alert");body.appendChild(errNote)}
   body.appendChild(editor(r));
   var actions=document.createElement("div");actions.className="classification-actions";
   ["approved","rejected","deferred"].forEach(function(value){
    var button=document.createElement("button");button.type="button";
    button.className=value==="approved"?"approve":value==="rejected"?"reject":"defer";
-   button.textContent=value==="approved"?"Approve":value==="rejected"?"Reject":"Defer";
-   button.disabled=r.decision===value||(value==="approved"&&!!selectionError(r.after,report.index,true));
+   button.textContent=value==="approved"?(r.saving?"Saving…":r.saved?"✓ Approved":"Approve"):value==="rejected"?"Reject":"Defer";
+   button.disabled=!!r.saving||!!r.saved||r.decision===value||(value==="approved"&&!!selectionError(r.after,report.index,true));
    button.setAttribute("aria-label",button.textContent+" classification "+r.id);
    button.onclick=function(){decision(r,value)};actions.appendChild(button);
   });
   body.appendChild(actions);article.append(thumb,head,body);nodes.rows.appendChild(article);
  });
  updateBulkBar();
- var auto=report.rows.filter(function(r){return r.auto&&r.status==="proposed"});
+ var auto=report.rows.filter(function(r){return !r.hidden&&r.auto&&r.status==="proposed"});
  var filled=auto.filter(function(r){return !r.before.topics.length}).length;
- var ambiguous=report.rows.filter(function(r){return r.status==="review"}).length;
+ var ambiguous=report.rows.filter(function(r){return !r.hidden&&r.status==="review"}).length;
  nodes.apply.disabled=!auto.length;
  nodes.apply.textContent=auto.length?"Apply to "+auto.length+" pages":"Apply";
  nodes.applySummary.textContent=auto.length?
@@ -3153,7 +3213,7 @@ async function exportPlan(){if(!report)return;var original=report,ticket=run;nod
   var url=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
   try{var link=document.createElement("a");link.download="ausmalwiese-classification-review-dry-run.json";link.href=url;link.click()}
   finally{URL.revokeObjectURL(url)}
-  nodes.status.textContent=plan.complete_review?"Complete reviewed dry-run exported. No LIVE changes.":"Partial dry-run exported (pending decisions). NOT READY for apply.";
+  nodes.status.textContent="Review JSON exported (pending decisions only; approved pages are already saved to LIVE).";
  }catch(e){invalidate("Export blocked: "+e.message)}
  finally{nodes.export.disabled=!report}
 }
@@ -3174,7 +3234,7 @@ async function applySuggested(){
    headers:{"Content-Type":"application/json","If-Match":'"'+original.hashes.catalog_sha256+'"'},
    body:JSON.stringify({catalog_sha256:original.hashes.catalog_sha256,
     category_sha256:original.hashes.category_sha256,topic_sha256:original.hashes.topic_sha256,
-    links_sha256:original.hashes.links_sha256,
+    links_sha256:original.hashes.links_sha256,source:"apply-all",
     changes:auto.map(function(r){return {id:r.id,categories:r.after.categories,topics:r.after.topics}})})});
   if(ticket!==run)return;
   var message="Applied to LIVE: "+result.changed+" pages changed ("+(result.filled_missing_topic||0)+
@@ -3196,14 +3256,14 @@ nodes.search.oninput=nodes.filter.onchange=function(){page=1;render()};
 nodes.prev.onclick=function(){if(report&&page>1){page--;render()}};
 nodes.next.onclick=function(){if(report){page++;render()}};
 nodes.bulk.onclick=function(){if(!report||!checked.size)return;
- var selected=report.rows.filter(function(x){return x.status==="proposed"&&x.confidence==="high"&&checked.has(x.id)&&!selectionError(x.after,report.index,true)});
- if(!selected.length||!window.confirm("Confirm image review of "+selected.length+" suggestions in this DRY-RUN only?"))return;
- selected.forEach(function(x){x.decision="approved"});checked.clear();render();
+ var selected=report.rows.filter(function(x){return checked.has(x.id)&&!x.saving&&!x.saved&&!selectionError(x.after,report.index,true)});
+ if(!selected.length){nodes.status.textContent="Selected pages cannot be approved: check Categories/Topics.";return}
+ saveRows(selected,"bulk-approve");
 };
 nodes.clearSelected.onclick=function(){checked.clear();render()};
 nodes.export.onclick=exportPlan;
 window.AdminClassification={audit:audit,validate:validate,totals:totals,manifest:manifest,choose:choose,decision:decision,
- selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,applySuggested:applySuggested,invalidate:invalidate};
+ selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,applySuggested:applySuggested,saveRows:saveRows,invalidate:invalidate};
 })();
 </script>
 </body>

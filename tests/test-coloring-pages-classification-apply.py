@@ -118,6 +118,52 @@ class ApplyTest(unittest.TestCase):
                 {'id': '0000002', 'categories': ['lernen'], 'topics': ['zahlen']},
             ]), self.sha)
 
+    def test_approve_single_saves_manual_removal_and_logs(self):
+        # Seed an existing topic, then approve a card that removes it.
+        entries = json.loads(self.catalog_path.read_text())
+        entries[0]['topics'] = ['bauernhof']
+        entries[0]['categories'] = ['tiere', 'lernen']
+        self.catalog_path.write_text(json.dumps(entries, indent=2) + '\n')
+        self.sha = hashlib.sha256(self.catalog_path.read_bytes()).hexdigest()
+        raw = self.raw([{'id': '0000001', 'categories': ['lernen'],
+                         'topics': ['zahlen']}])
+        raw['source'] = 'approve-single'
+        result = admin.apply_classification_changes(raw, self.sha)
+        self.assertEqual(result['changed'], 1)
+        self.assertEqual(result['source'], 'approve-single')
+        saved = json.loads(self.catalog_path.read_text())
+        self.assertEqual(saved[0]['categories'], ['lernen'])
+        self.assertEqual(saved[0]['category'], 'lernen')
+        self.assertEqual(saved[0]['topics'], ['zahlen'])
+        log = (self.state / 'classification-changes.log').read_text().strip().splitlines()
+        self.assertEqual(len(log), 1)
+        line = json.loads(log[0])
+        self.assertEqual(line['source'], 'approve-single')
+        self.assertEqual(line['id'], '0000001')
+        self.assertEqual(line['title'], 'Schweinefamilie')
+        self.assertEqual(line['before'], {'categories': ['tiere', 'lernen'],
+                                           'topics': ['bauernhof']})
+        self.assertEqual(line['after'], {'categories': ['lernen'], 'topics': ['zahlen']})
+        self.assertEqual(line['removed_topics'], ['bauernhof'])
+        self.assertEqual(line['added_topics'], ['zahlen'])
+        self.assertEqual(line['backup'], result['backup'])
+        self.assertIn('ts', line)
+
+    def test_apply_all_logs_per_page(self):
+        result = admin.apply_classification_changes(self.raw([
+            {'id': '0000001', 'categories': ['tiere'], 'topics': ['bauernhof']},
+        ]), self.sha)
+        log = (self.state / 'classification-changes.log').read_text().strip().splitlines()
+        self.assertEqual(len(log), 1)
+        self.assertEqual(json.loads(log[0])['source'], 'apply-all')
+        self.assertEqual(result['log'], 'classification-changes.log')
+
+    def test_invalid_source_rejected(self):
+        raw = self.raw([])
+        raw['source'] = 'whatever'
+        with self.assertRaises(admin.Stop):
+            admin.apply_classification_changes(raw, self.sha)
+
     def test_idempotent_no_change(self):
         change = [{'id': '0000001', 'categories': ['tiere'], 'topics': ['bauernhof']}]
         first = admin.apply_classification_changes(self.raw(change), self.sha)

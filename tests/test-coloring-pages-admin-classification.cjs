@@ -6,12 +6,13 @@ assert.equal(html.split(mark).length,2);
 const source=html.split(mark)[1].split("<script>")[1].split("</script>")[0];
 assert.doesNotMatch(source,/\/api\/catalog\/edit|\/api\/jobs/);
 assert.match(source,/\/api\/catalog\/classification\/apply/);
-assert.equal((source.match(/method:\s*["']POST/g)||[]).length,1,"only the classification apply POST");
+assert.equal((source.match(/method:\s*["']POST/g)||[]).length,2,"approve-save and apply-all POSTs, same endpoint");
+assert.doesNotMatch(source,/DRY-RUN only/,"no dry-run approve dialog");
 assert.match(html,/id="classificationReview"/);
 assert.match(html,/<option value="pending">Not reviewed<\/option>/);
 const ids={};
 class Node{
- constructor(tag="div"){this.tag=tag;this.children=[];this.textContent="";this.value="";this.hidden=false;this.disabled=false;this.attrs={};this.open=false}
+ constructor(tag="div"){this.tag=tag;this.children=[];this.textContent="";this.value="";this.hidden=false;this.disabled=false;this.attrs={};this.open=false;this.dataset={}}
  append(...x){this.children.push(...x)}
  appendChild(x){this.append(x)}
  replaceChildren(...x){this.children=x}
@@ -38,14 +39,16 @@ const sha=x=>x.repeat(64),c=[{id:"tiere",label:"Tiere"},{id:"lernen",label:"Lern
 const state={"/api/catalog":snapshot.catalog,"/api/categories":snapshot.taxonomy,"/api/categories/manage":snapshot.categories,
  "/api/topics/manage":snapshot.topics,"/api/category-topics/manage":snapshot.links};
 const calls=[],downloadBytes=[],revoked=[],copy=x=>JSON.parse(JSON.stringify(x));
-const ctx={window:{confirm:()=>true},document:{getElementById:k=>ids[k],createElement:k=>new Node(k)},
+const timers=[];
+const ctx={setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length},window:{confirm:()=>true},document:{getElementById:k=>ids[k],createElement:k=>new Node(k)},
  Set,Map,Promise,URL:{createObjectURL(b){downloadBytes.push(b.bytes[0]);return "blob:test"},revokeObjectURL(u){revoked.push(u)}},
  Blob:class{constructor(bytes){this.bytes=bytes}},
  adminFetch:async(u,o)=>{calls.push({u,o});assert.equal(u,"/api/catalog/classification/apply");
+  if(ctx.failNext){ctx.failNext=false;throw Error("catalog changed; analyze again")}
   const body=JSON.parse(o.body);
   return {status:"applied",changed:body.changes.length,unchanged:0,
    filled_missing_topic:body.changes.length,added_category:1,backup:"catalog-test.json",
-   sitemap_status:"refreshed",catalog_sha256:sha("f")};},
+   sitemap_status:"refreshed",catalog_sha256:body.source==="apply-all"?sha("f"):body.catalog_sha256};},
  fetch:async(u,o)=>{
   calls.push({u,o});assert.equal(o.method,"GET");assert.equal(o.cache,"no-store");
   return {ok:true,json:async()=>copy(state[u])};
@@ -117,7 +120,17 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  // Explicit image-reviewed decision in the UI.
  const first=ids.classificationRows.children[0].children[2].children.at(-1);
  first.children[0].click();
+ await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+ const approveCall=calls.find(x=>x.u==="/api/catalog/classification/apply");
+ assert.ok(approveCall,"approve saves to LIVE endpoint");
+ assert.equal(JSON.parse(approveCall.o.body).source,"approve-single");
+ assert.deepEqual(JSON.parse(approveCall.o.body).changes,[{id:"0000001",categories:["tiere"],topics:["hund"]}]);
  assert.match(metricText(),/1 Approved/);
+ assert.match(ids.classificationStatus.textContent,/Approved and saved to LIVE/);
+ assert.ok(timers.some(t=>t.ms===2000),"saved card hides after ~2s");
+ timers.filter(t=>t.ms===2000).forEach(t=>t.fn());
+ timers.filter(t=>t.ms===480).forEach(t=>t.fn());
+ assert.ok(!ids.classificationRows.children.some(c=>c.dataset&&c.dataset.pageId==="0000001"),"saved card removed from list");
  assert.equal(ids.classificationRows.children[0].children[2].children.at(-2).tag,"details");
  // Manual multi-topic selection never auto-removes existing values or assumes title correctness.
  api.choose(rows[2],"topics","hund",true);
@@ -127,16 +140,20 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  assert.deepEqual(Array.from(rows[2].after.topics),["hund","baum"]);
  assert.equal(api.selectionError(rows[2].after,analysis.index,true),"");
  assert.equal(api.decision(rows[2],"approved"),true);
- assert.equal(api.manifest(analysis).approved_changes.length,1);
+ await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+ assert.equal(rows[2].saved,true,"manual approve saved to LIVE");
+ assert.equal(api.manifest(analysis).approved_changes.length,0,"saved change no longer pending in export");
  assert.equal(api.decision(rows[3],"approved"),false,"no arbitrary Topic to satisfy coverage");
  assert.equal(api.decision(rows[3],"deferred"),true);
  assert.equal(api.decision(rows[4],"approved"),true,"valid unchanged entry can be explicitly reviewed");
- assert.equal(api.manifest(analysis).approved_changes.length,1,"unchanged approval does not trigger a catalog rewrite");
+ await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+ assert.equal(api.manifest(analysis).approved_changes.length,0,"unchanged approval does not trigger a catalog rewrite");
  assert.equal(api.decision(rows[5],"approved"),false,"cannot accept unlinked Topic");
  api.choose(rows[5],"categories","lernen",true);
  assert.equal(api.decision(rows[5],"approved"),true);
+ await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
  assert.deepEqual(Array.from(rows[5].after.topics),["baum"],"original Topic preserved");
- assert.equal(api.manifest(analysis).approved_changes.length,2);
+ assert.equal(api.manifest(analysis).approved_changes.length,0,"all approvals already saved");
  const coverage=api.manifest(analysis);
  assert.equal(coverage.review_decisions.length,9);
  assert.equal(coverage.review_decisions.find(x=>x.id==="0000004").decision,"deferred");
@@ -145,15 +162,20 @@ assert.match(api.selectionError(rows[5].after,analysis.index,true),/not linked/)
  assert.equal(downloadBytes.length,1);assert.equal(revoked.length,1);
  const exported=JSON.parse(downloadBytes[0]);
  assert.equal(exported.mode,"DRY_RUN_ONLY");assert.equal(exported.complete_review,false);
- assert.equal(exported.approved_changes.length,1,"UI review state remains independent of synthetic API sample rows");
+ assert.equal(exported.approved_changes.length,0,"approved pages already saved, export is pending-only");
  assert.equal(exported.review_decisions.length,9);
  assert.deepEqual(exported.revisions,{category_revision:4,topic_revision:7,links_revision:9});
- assert.ok(calls.every(x=>x.o.method==="GET"));
+ assert.ok(calls.filter(x=>x.u.startsWith("/api/catalog/classification")).every(x=>x.o.method==="POST"));
+ // Save failure keeps the card with a visible error, nothing marked saved.
+ ctx.failNext=true;
+ assert.equal(await api.saveRows([rows[7]],"approve-single"),false);
+ assert.match(rows[7].error,/Save failed: catalog changed/);
+ assert.notEqual(rows[7].saved,true);
  // One-press apply sends only unambiguous additions with snapshot hashes.
  assert.match(ids.classificationApply.textContent,/^Apply to \d+ pages$/);
  assert.equal(ids.classificationApply.disabled,false);
  await api.applySuggested();
- const applyCall=calls.find(x=>x.u==="/api/catalog/classification/apply");
+ const applyCall=calls.find(x=>x.u==="/api/catalog/classification/apply"&&JSON.parse(x.o.body).source==="apply-all");
  assert.ok(applyCall,"apply endpoint called");
  assert.equal(applyCall.o.method,"POST");
  assert.equal(applyCall.o.headers["If-Match"],'"'+sha("a")+'"');
