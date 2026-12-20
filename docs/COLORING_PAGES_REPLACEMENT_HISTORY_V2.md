@@ -2,8 +2,8 @@
 
 Tracking: RPi5_main #1655, coloring-pages #676 / #677, roadmap #663.
 Baseline RPi5_main `0359dffd537043a08fbf0c8f30e2200bbaa09392`.
-Accepted counterpart `15e24a632d94d3dce3afe4c1d255dd7a2d26b1eb`,
-[contract](https://github.com/rozkalnsandris/coloring-pages/blob/15e24a632d94d3dce3afe4c1d255dd7a2d26b1eb/docs/ACTIVITY_REPLACEMENT_HISTORY_V2.md).
+Accepted counterpart `83e0c26aec1dbd2859aeb63254de170348e56e89`,
+[contract](https://github.com/rozkalnsandris/coloring-pages/blob/83e0c26aec1dbd2859aeb63254de170348e56e89/docs/ACTIVITY_REPLACEMENT_HISTORY_V2.md).
 
 This is a source-only isolated fixture model, not an installed ADMIN backend,
 migration, production writer, backup implementation or rollout. The v1 fixtures,
@@ -15,7 +15,7 @@ The v2 execution adapter independently checks each raw SHA-256 and Git blob
 in its PINS table from the accepted counterpart, including the writer, dispatch,
 history verifier, importer, print-master, taxonomy helpers, registries and build
 requirements. The aggregate writer identity is
-`d4ebd642f291e415db3193fff573736e758995b9ab4ca77162ec5d5281997731`.
+`b0e00440d091d3f49a56f0c90ac4b6c57c56da3a7a38f7337f8f4205dbe8f7d4`.
 The CI checkout is explicitly pinned to the accepted commit; the worker runs
 in a fresh interpreter against that bundle and the original reservation/publication
 bytes. The versioned executor digest binds the independent retained/lifecycle

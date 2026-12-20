@@ -49,6 +49,7 @@ on:
       - "tests/test-ausmalwiese-goatcounter-report-v1.py"
       - "tests/test-coloring-pages-admin-origin.cjs"
       - "tests/test-coloring-pages-admin-classification.cjs"
+      - "tests/test-coloring-pages-classification-apply.py"
       - "tests/goatcounter-report-isolated-v27.py"
       - "tests/test-goatcounter-v27-release-fetch.sh"
       - "scripts/fetch-pinned-goatcounter-v27.sh"
@@ -106,6 +107,7 @@ on:
       - "tests/test-ausmalwiese-goatcounter-report-v1.py"
       - "tests/test-coloring-pages-admin-origin.cjs"
       - "tests/test-coloring-pages-admin-classification.cjs"
+      - "tests/test-coloring-pages-classification-apply.py"
       - "tests/goatcounter-report-isolated-v27.py"
       - "tests/test-goatcounter-v27-release-fetch.sh"
       - "scripts/fetch-pinned-goatcounter-v27.sh"
@@ -140,6 +142,7 @@ jobs:
           bash tests/test-goatcounter-v27-release-fetch.sh
           node tests/test-coloring-pages-admin-origin.cjs
           node tests/test-coloring-pages-admin-classification.cjs
+          python3 tests/test-coloring-pages-classification-apply.py
           python3 -m py_compile ops/bin/coloring-pages-admin-publish
           python3 -m json.tool ops/contracts/coloring-pages-admin-publish-v1.json >/dev/null
           bash -n scripts/install-coloring-pages-admin-publish-v1.sh
@@ -191,7 +194,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 3fbc9b08a667898a4c0f6bc6ae1168ec77f71234
+          ref: 83e0c26aec1dbd2859aeb63254de170348e56e89
           path: counterpart
           persist-credentials: false
       - name: Install exact synthetic QA dependencies
@@ -226,7 +229,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 15e24a632d94d3dce3afe4c1d255dd7a2d26b1eb
+          ref: 83e0c26aec1dbd2859aeb63254de170348e56e89
           path: counterpart-v2
           persist-credentials: false
       - name: Verify actual composable history and public consumers
@@ -240,7 +243,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 3ec3e6051cbc86b839a2fbfa6dd4714fca0a26b0
+          ref: 83e0c26aec1dbd2859aeb63254de170348e56e89
           path: counterpart-runtime-v2
           persist-credentials: false
       - name: Verify coordinated immutable worker source and host transport contract

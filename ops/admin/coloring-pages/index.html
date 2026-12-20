@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Admin panel – Ausmalwiese</title>
 <link rel="preload" href="/assets/fonts/baloo2-latin-vf-26fb4610d4bc976d.woff2" as="font" type="font/woff2" crossorigin>
@@ -132,27 +132,40 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .upload-suggestion-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
 .upload-suggestion-actions .secondary{min-width:0;max-width:100%;min-height:36px;padding:6px 12px;font-size:13px;font-weight:800;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .category-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-.category-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;border:1px solid #b9d6f3;border-radius:999px;background:#eef6ff;color:#275a91;padding:1px 2px 1px 10px;font-size:13px;font-weight:800;line-height:1.35}
+.category-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;min-height:40px;border:1px solid #b9d6f3;border-radius:999px;background:#eef6ff;color:#275a91;padding:3px 4px 3px 12px;font-size:13px;font-weight:800;line-height:1.35}
 .category-chip>span{min-width:0;overflow-wrap:anywhere}
 .category-chip.primary-chip{background:#e3f4e8;border-color:#a5d4b2;color:#206642}
 .category-chip button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:17px;line-height:1;cursor:pointer}
 .category-chip button:hover,.category-chip button:focus-visible{background:#fff;outline:2px solid var(--blue)}
-.category-help{margin:5px 0 10px;font-size:12px;color:var(--muted);font-weight:700}
-.topic-picker{margin-top:6px;border:1px solid #cfdaea;border-radius:12px;background:#fff}
-.topic-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:6px 10px;font-size:14px;font-weight:700;color:var(--text);cursor:pointer;list-style:none}
+.category-help{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+p.category-help{margin:5px 0 10px;letter-spacing:0;text-transform:none;font-weight:700}
+.topic-picker{margin-top:6px;border:1px solid #cfdaea;border-radius:14px;background:#fff}
+.topic-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:10px 14px;font-size:14px;font-weight:800;color:var(--text);cursor:pointer;list-style:none}
 .topic-picker>summary>span:first-child{min-width:0;overflow-wrap:anywhere}
 .topic-picker>summary::-webkit-details-marker{display:none}
-.topic-picker>summary:focus-visible{outline:3px solid var(--blue-deep);outline-offset:3px;border-radius:12px}
+.topic-picker>summary:focus-visible{outline:3px solid var(--blue-deep);outline-offset:3px;border-radius:14px}
 .topic-arrow{flex:none;font-size:16px;line-height:1;transition:transform .15s}
 .topic-picker[open] .topic-arrow{transform:rotate(180deg)}
-.topic-options{max-height:260px;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid #cfdaea;padding:6px 10px}
-.topic-options fieldset{border:0;margin:0 0 8px;padding:0;min-width:0}
-.topic-options legend{font-size:12px;font-weight:800;color:var(--muted);padding:8px 0 3px}
-.topic-option{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px;border-radius:8px;cursor:pointer;font-size:14px}
-.topic-option input{width:18px;height:18px;flex:none;accent-color:var(--blue-deep)}
-.field .topic-option input{min-height:18px;padding:0;border:0}
-.topic-option:focus-within{outline:2px solid var(--blue-deep);outline-offset:-2px}
+.topic-options{max-height:320px;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid #e5ecf5;padding:12px}
+.topic-options fieldset{border:0;margin:0 0 14px;padding:0;min-width:0}
+.topic-options fieldset:last-child{margin-bottom:2px}
+.topic-options legend{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 0 8px}
+/* Multi-select choices are toggle chips: whole chip tappable, filled + check when on. */
+.chip-group{display:flex;flex-wrap:wrap;gap:8px}
+.topic-option{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:9px 14px;border:1.5px solid #c3d5ec;border-radius:999px;background:#fff;color:var(--text);cursor:pointer;font-size:14px;font-weight:800;line-height:1.3;transition:background .12s,border-color .12s,color .12s}
+.topic-option:hover{border-color:var(--blue);background:#f2f8ff}
+.topic-option>span{min-width:0;overflow-wrap:anywhere}
+.topic-option input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.field .topic-option input{min-height:1px;padding:0;border:0}
+.topic-option:has(input:checked){background:var(--blue);border-color:var(--blue);color:#fff}
+.topic-option:has(input:checked)>span::before{content:"✓ "}
+.topic-option:focus-within{outline:3px solid var(--blue-deep);outline-offset:2px}
 .topic-option:has(input:disabled){opacity:.45;cursor:not-allowed}
+.toggle-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:9px 14px;border:1.5px solid #c3d5ec;border-radius:999px;background:#fff;color:var(--text);font-size:14px;font-weight:800;line-height:1.3;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.toggle-chip:hover{border-color:var(--blue);background:#f2f8ff}
+.toggle-chip[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.toggle-chip:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px}
+.toggle-chip>span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:900px){.overview-grid{gap:12px}.overview-card{padding:20px}.catalog-grid,.archive-grid{grid-template-columns:1fr}.edit-layout{grid-template-columns:220px minmax(0,1fr)}.catalog-toolbar .secondary{grid-column:auto}}
 @media(max-width:620px){.overview-intro,.overview-footer{align-items:stretch;flex-direction:column}.overview-intro{padding:24px}.overview-grid,.edit-layout{grid-template-columns:1fr}.overview-card{padding:24px}.overview-intro h2{font-size:29px}.catalog-toolbar{grid-template-columns:1fr}.activity-item{grid-template-columns:1fr}.activity-item small{grid-row:2}.activity-meta{grid-row:3}.catalog-card{grid-template-columns:64px minmax(0,1fr);padding:12px;column-gap:12px}.catalog-card img{height:90px}.pagination{flex-wrap:wrap}.edit-preview img{max-height:230px}.dialog-actions a{width:100%}.overview-footer .catalog-actions{margin:0}}
 /* Ordered activity previews; the existing single-page card stays unchanged. */
@@ -362,21 +375,114 @@ html{overflow-y:scroll}
 @media(max-width:700px){.topics-create{grid-template-columns:minmax(0,1fr)}}
 
 
-/* Read-only Catalog classification review (#1341) */
-.classification-review{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
-.classification-review h3{margin:0 0 8px;font-size:19px}
-.classification-review p{font-size:13px;line-height:1.5}
-.classification-tools,.classification-metrics{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
-.classification-metrics span{padding:5px 9px;border:1px solid var(--line);border-radius:8px;font-size:12px;background:#f8fafc}
-.classification-tools label{display:flex;align-items:center;gap:5px;font-size:13px}
-.classification-rows{display:grid;gap:10px}
-.classification-row{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:65px minmax(0,1fr);gap:12px}
-.classification-row img{width:65px;max-height:95px;object-fit:contain}
-.classification-row h4{margin:0;overflow-wrap:anywhere}
-.classification-row p{margin:4px 0;overflow-wrap:anywhere}
-.classification-row .classification-tools{margin:6px 0 0}
-.classification-row button{min-height:35px}
-@media(max-width:600px){.classification-row{grid-template-columns:45px minmax(0,1fr)}.classification-row img{width:45px}.classification-tools label{width:100%}.classification-tools input,.classification-tools select{width:100%;max-width:100%}}
+/* Catalog classification review (#1341): queue cards, diff chips, sticky Apply bar. */
+.classification-review{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.classification-review h3{margin:0 0 6px;font-family:var(--font-display);font-size:22px;line-height:1.2}
+.classification-review>p{margin:0;color:var(--muted);font-size:14px;line-height:1.55;max-width:72ch}
+.classification-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:14px 0}
+.classification-tools .secondary{min-height:44px;min-width:0}
+#classificationStatus{margin:0;padding:10px 14px;border-radius:12px;background:#eef6ff;color:#275a91;font-size:13px;font-weight:800;line-height:1.5}
+.classification-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(78px,100%),1fr));gap:6px;margin:14px 0 4px}
+.classification-metric{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#f8fbff;text-align:left;font:inherit;color:inherit}
+button.classification-metric{cursor:pointer}
+button.classification-metric:hover,button.classification-metric:focus-visible{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px rgb(20 116 212 / 12%)}
+.classification-metric strong{display:block;font-family:var(--font-display);font-size:20px;line-height:1.1}
+.classification-metric span{display:block;min-width:0;overflow-wrap:anywhere;margin-top:2px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
+.classification-metric.highlight{background:#eefaf2;border-color:#cbe8d4}
+.classification-metric.warn{background:#fff7e7;border-color:#f3dfae}
+.classification-gaps{grid-column:1/-1;margin:2px 0 0;color:var(--muted);font-size:12px;font-weight:700;line-height:1.5}
+.classification-filterbar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:14px 0}
+.classification-filterbar input[type="search"]{width:100%;min-height:48px;padding:11px 14px;border:1px solid #cfdaea;border-radius:14px;background:#fff;color:var(--text);font-size:16px;font-weight:700;outline:none}
+.classification-filterbar input[type="search"]:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgb(20 116 212 / 12%)}
+.classification-filter-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px}
+.classification-filter-chips .toggle-chip{min-height:38px;max-width:100%;padding:6px 12px;font-size:13px}
+.classification-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:1200px){.classification-rows{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.classification-row{display:grid;grid-template-columns:84px minmax(0,1fr);grid-template-areas:"thumb head" "thumb body";gap:7px 14px;padding:14px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 3px 14px rgb(23 58 102 / 4%)}
+.classification-row.selected{border-color:var(--blue);box-shadow:0 0 0 2px rgb(20 116 212 / 35%)}
+.classification-thumb{grid-area:thumb;display:block;border-radius:12px}
+.classification-thumb img{width:84px;height:112px;object-fit:contain;border:1px solid #edf1f6;border-radius:12px;background:#fff;display:block}
+.classification-thumb:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px}
+.classification-body{grid-area:body;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;align-content:start}
+.classification-body>*{min-width:0}
+.classification-head{grid-area:head;min-width:0;display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.classification-head>div:first-child{flex:1 1 auto;min-width:0}
+.classification-head-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.classification-head h4{margin:0;font-size:17px;font-weight:900;line-height:1.25;overflow-wrap:normal;word-break:normal;hyphens:none}
+.classification-meta-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:3px;min-width:0}
+.classification-meta{display:block;min-width:0;color:var(--muted);font-size:12px;font-weight:800;white-space:nowrap}
+.classification-meta-line .bulk-select{margin-left:auto;flex:none}
+.status-badge{flex:none;display:inline-flex;align-items:center;min-height:28px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:900;white-space:nowrap;background:#eef5ff;color:#275a91}
+.status-badge.review{background:#fff3d6;color:#7a5410}
+.status-badge.approved{background:#e3f4e8;color:#1a753b}
+.status-badge.rejected{background:#fff0f0;color:#9c2424}
+.status-badge.deferred{background:#eef1f6;color:#596b89}
+.classification-diff{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.diff-line{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.diff-label{flex:0 0 46px;padding-top:4px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
+.diff-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.diff-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-height:28px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;color:var(--muted);font-size:12.5px;font-weight:800;line-height:1.25;white-space:nowrap}
+.diff-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.diff-chip.added{background:#e3f4e8;border-color:#a5d4b2;color:#14532d}
+.diff-chip.removed{background:#fff0f0;border-color:#efc7c7;color:#9c2424;text-decoration:line-through}
+.diff-chip.none{border-style:dashed;background:transparent}
+.classification-reason{margin:0;color:var(--muted);font-size:12.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.classification-editor{border:1px solid #e5ecf5;border-radius:14px;background:#fbfdff}
+.classification-editor>summary>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.classification-editor>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 14px;color:var(--blue-deep);font-size:14px;font-weight:900;cursor:pointer;list-style:none}
+.classification-editor>summary::-webkit-details-marker{display:none}
+.classification-editor>summary:focus-visible{outline:3px solid var(--blue-deep);outline-offset:2px;border-radius:14px}
+.classification-editor[open]>summary{border-bottom:1px solid #e5ecf5}
+.classification-editor .editor-group{padding:12px 14px 4px}
+.classification-editor .editor-group:last-child{padding-bottom:14px}
+.editor-group-label{display:block;margin-bottom:8px;color:var(--muted);font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.classification-editor .editor-error{margin:0;padding:0 14px 12px;color:#9c2424;font-size:13px;font-weight:800}
+.classification-actions{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.8fr);gap:8px}
+.classification-actions button{min-width:0;min-height:44px;padding:9px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:999px;font-size:14px;font-weight:900;cursor:pointer}
+.classification-actions .approve{border:0;background:var(--blue);color:#fff}
+.classification-actions .approve:not(:disabled):hover{background:var(--blue-deep)}
+.classification-actions .reject{border:1px solid #efc7c7;background:#fff;color:#a22d2d}
+.classification-actions .reject:not(:disabled):hover{background:#fff2f2}
+.classification-actions .defer{border:1px solid transparent;background:transparent;color:var(--muted)}
+.classification-actions .defer:not(:disabled):hover{background:#eef5ff;color:var(--blue-deep)}
+.bulk-select{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 10px;border:1.5px solid #c3d5ec;border-radius:999px;font-size:12px;font-weight:900;color:var(--muted);cursor:pointer;white-space:nowrap}
+.bulk-select input{width:17px;height:17px;margin:0;accent-color:var(--blue-deep)}
+.bulk-select:has(input:checked){background:#eef6ff;border-color:var(--blue);color:var(--blue-deep)}
+.classification-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:14px 0;color:var(--muted);font-size:13px;font-weight:800}
+.classification-pager .secondary{min-height:44px;flex:none}
+.classification-pager span{min-width:0;text-align:center}
+html{scroll-padding-bottom:150px}
+.classification-apply-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border:1px solid #cfe3fb;border-radius:16px;background:rgb(255 255 255 / 96%);box-shadow:0 14px 34px rgb(23 58 102 / 16%);backdrop-filter:blur(10px)}
+.classification-apply-main{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
+.classification-apply-bar p{flex:1 1 auto;min-width:0;margin:0;color:var(--text);font-size:14px;font-weight:900;line-height:1.35}
+.classification-apply-details{flex:none;font-size:12.5px;color:var(--muted)}
+.classification-apply-details[open]{flex:1 1 100%}
+.classification-apply-details summary{cursor:pointer;font-weight:900;color:var(--blue-deep);padding:6px 2px}
+.classification-apply-details p{font-weight:700;color:var(--muted);max-width:64ch;padding:2px 0 6px}
+.classification-apply-bar .primary{flex:none;width:auto;min-height:48px;padding:11px 20px;font-size:15px;white-space:nowrap}
+.classification-bulk-bar{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.classification-bulk-bar span{flex:1 1 auto;min-width:0;font-size:14px;font-weight:900}
+.classification-bulk-bar button{min-height:44px;min-width:0}
+#classificationWorkspace{padding-bottom:18px}
+@media(max-width:767px){
+ .classification-row{grid-template-columns:64px minmax(0,1fr);grid-template-areas:"thumb head" "body body";gap:9px 11px;padding:12px;border-radius:16px}
+ .classification-thumb img{width:64px;height:86px}
+ .classification-head h4{font-size:16px}
+ .classification-actions button{padding-inline:8px}
+ /* Stacked sticky bar: summary line full width, button full width below.
+    A row cannot fit both on a phone; the global mobile .primary{width:100%}
+    must never size a flex item inside this bar. */
+ .classification-apply-bar{flex-direction:column;align-items:stretch;bottom:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));gap:8px}
+ .classification-apply-main{flex:none;width:100%;justify-content:space-between;flex-wrap:nowrap}
+ .classification-apply-main:has(.classification-apply-details[open]){flex-wrap:wrap}
+ .classification-apply-bar p{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .classification-apply-details{display:none}
+ .classification-apply-bar .primary{flex:none;width:100%;min-height:48px;padding:10px 14px;font-size:15px}
+ .classification-bulk-bar{flex:none;width:100%}
+ .classification-bulk-bar span{flex:1 1 100%}
+ .classification-bulk-bar button{flex:1 1 0;width:auto}
+ .classification-tools .secondary{flex:1 1 140px}
+}
 
 
 /* Catalog Topic discovery (#1313), native controls only */
@@ -579,34 +685,49 @@ html{overflow-y:scroll}
 
         <section class="classification-review" id="classificationReview" aria-labelledby="classificationTitle">
           <h3 id="classificationTitle">Review classifications</h3>
-          <p>Inspect every published page. Proposals are read-only and never saved to LIVE.</p>
+          <p>Analyze proposes additions for every published page; Apply writes the unambiguous ones to LIVE.</p>
           <div class="classification-tools">
             <button type="button" class="secondary" id="classificationAnalyze">Analyze Catalog</button>
             <button type="button" class="secondary" id="classificationDiscard" disabled>Discard review</button>
           </div>
-          <p role="status" aria-live="polite" id="classificationStatus">Select Analyze Catalog to start a read-only audit.</p>
+          <p role="status" aria-live="polite" id="classificationStatus">Press Analyze Catalog to start.</p>
           <div id="classificationWorkspace" hidden>
             <div id="classificationMetrics" class="classification-metrics" aria-label="Audit totals"></div>
-            <div class="classification-tools">
-              <label>Search title or ID <input type="search" id="classificationSearch" autocomplete="off"></label>
-              <label>Review status <select id="classificationFilter">
+            <div class="classification-filterbar">
+              <label class="sr-only" for="classificationSearch">Search title or ID</label>
+              <input type="search" id="classificationSearch" placeholder="Search title or ID…" autocomplete="off">
+              <div id="classificationFilterChips" class="classification-filter-chips" role="group" aria-label="Review status filter"></div>
+              <select id="classificationFilter" class="sr-only" tabindex="-1" aria-hidden="true">
                 <option value="all">All</option><option value="proposed">Proposals</option>
                 <option value="review">Needs review</option><option value="pending">Not reviewed</option><option value="approved">Approved</option>
                 <option value="rejected">Rejected</option><option value="deferred">Deferred</option>
                 <option value="unchanged">Unchanged</option>
-              </select></label>
+              </select>
             </div>
             <div class="classification-rows" id="classificationRows" aria-label="Classification entries"></div>
-            <nav class="classification-tools" aria-label="Classification pagination">
-              <button type="button" class="secondary" id="classificationPrev">Previous</button>
+            <nav class="classification-pager" aria-label="Classification pagination">
+              <button type="button" class="secondary" id="classificationPrev">← Previous</button>
               <span role="status" id="classificationPager"></span>
-              <button type="button" class="secondary" id="classificationNext">Next</button>
+              <button type="button" class="secondary" id="classificationNext">Next →</button>
             </nav>
             <div class="classification-tools">
-              <button type="button" class="secondary" id="classificationApproveSelected" disabled>Approve checked proposals</button>
               <button type="button" class="secondary" id="classificationExport">Export reviewed dry-run JSON</button>
             </div>
-            <p>Review every activity ID, including unchanged entries. Select multiple linked Categories and Topics after checking the image. Recurring title words are research leads, not automatic new Topics. The export is read-only and cannot apply LIVE changes.</p>
+            <div class="classification-apply-bar">
+              <div class="classification-apply-main" id="classificationApplyMain">
+                <p id="classificationApplySummary">Analyze first to see suggested additions.</p>
+                <details class="classification-apply-details">
+                  <summary>Details</summary>
+                  <p id="classificationApplyDetails">Apply adds only unambiguous suggested Categories/Topics to the LIVE catalog. Existing memberships are kept, the primary Category is unchanged, and a catalog backup is written first. Ambiguous pages are never auto-applied; they stay listed for manual review. The export remains a read-only dry-run.</p>
+                </details>
+              </div>
+              <div class="classification-bulk-bar" id="classificationBulkBar" hidden>
+                <span id="classificationBulkSummary"></span>
+                <button type="button" class="primary" id="classificationApproveSelected" disabled>Approve selected</button>
+                <button type="button" class="secondary" id="classificationClearSelected">Clear</button>
+              </div>
+              <button type="button" class="primary" id="classificationApply" disabled>Apply</button>
+            </div>
           </div>
         </section>
       </article>
@@ -712,7 +833,7 @@ html{overflow-y:scroll}
     <label for="replaceFile">Choose corrected PNG</label><span id="replaceFilename">No file selected</span>
   </div>
   <p id="replaceStatus" role="status" aria-live="polite"></p>
-  <div class="dialog-actions"><button id="replacePrepare" class="primary" type="button" disabled>Prepare preview</button><button id="replaceConfirm" class="primary" type="button" disabled>Confirm replacement</button><button id="replaceCancel" class="secondary" type="button">Cancel / close</button></div>
+  <div class="dialog-actions"><button id="replacePrepare" class="primary" type="button" disabled>Prepare preview</button><button id="replaceConfirm" class="primary" type="button" disabled>Confirm replacement</button><button id="replaceRecover" class="primary" type="button" hidden>Recover published replacement</button><button id="replaceCancel" class="secondary" type="button">Cancel / close</button></div>
 </dialog>
 <section id="editDialog" class="container edit-page" data-page="edit" hidden aria-label="Edit catalog entry">
   <a class="back-link" href="#catalog">← Back to catalog</a>
@@ -981,17 +1102,19 @@ function decorateCategoryLabel(label,id){
 function makeCategoryOptions(container,inputs,list,refresh){
  var field=document.createElement("fieldset"),legend=document.createElement("legend");
  container.replaceChildren();legend.textContent="Categories (first selected is primary)";field.appendChild(legend);
+ var group=document.createElement("div");group.className="chip-group";field.appendChild(group);
  Object.keys(categoryLabels).forEach(function(id){
   var row=document.createElement("label");row.className="topic-option";
   var input=document.createElement("input");input.type="checkbox";input.name="categories";input.value=id;
   var label=document.createElement("span");label.textContent=categoryText(id);
+  decorateCategoryLabel(label,id);
   input.onchange=function(){
    var index=list.indexOf(id);
    if(input.checked&&index<0)list.push(id);
    if(!input.checked&&index>=0)list.splice(index,1);
    refresh();
   };
-  inputs[id]=input;row.append(input,label);field.appendChild(row);
+  inputs[id]=input;row.append(input,label);group.appendChild(row);
  });
  container.appendChild(field);
 }
@@ -1025,6 +1148,7 @@ function makeTopicOptions(container,inputs,list,categories,refresh,editing){
    if(!items.length)return;
    var field=document.createElement("fieldset"),legend=document.createElement("legend");
    legend.textContent=title;field.appendChild(legend);
+   var group=document.createElement("div");group.className="chip-group";field.appendChild(group);
    items.forEach(function(id){
      if(shown.has(id))return;shown.add(id);
      var row=document.createElement("label");row.className="topic-option";
@@ -1032,7 +1156,7 @@ function makeTopicOptions(container,inputs,list,categories,refresh,editing){
      input.disabled=legacy&&!legacyEditAllowed(id,categories);
      var label=document.createElement("span");label.textContent=(topicLabels[id]||id)+(legacy?" (legacy / unlinked)":"");
      input.onchange=function(){var i=list.indexOf(id);if(input.checked&&i<0)list.push(id);if(!input.checked&&i>=0)list.splice(i,1);refresh()};
-     inputs[id]=input;row.append(input,label);field.appendChild(row);
+     inputs[id]=input;row.append(input,label);group.appendChild(row);
    });
    container.appendChild(field);
  }
@@ -1229,55 +1353,255 @@ function uploadSuggestionIndex(cats,topics,links,localLinks){
 // #1580: match only complete normalized words or explicitly bounded compounds.
 // Lexical forms do not create taxonomy entries: all memberships still come from
 // the current validated Topic/Category/link snapshots. No arbitrary substrings.
-var uploadNeutralHeads=["motiv","motive","motiven","bild","bilder","bildern","ausmalbild","ausmalbilder","ausmalbildern","familie","familien","baby","babys"];
+// German morphology is bounded: inflection variants of a known term, a known
+// term as compound modifier before a known head noun, or a known term as the
+// compound head noun after a modifier of at least three letters.
+var uploadNeutralHeads=["motiv","motive","motiven","bild","bilder","bildern","ausmalbild","ausmalbilder","ausmalbildern","familie","familien","baby","babys","kind","kinder","maedchen","junge","jungen","mann","frau","figur","figuren","puppe","puppen","freund","freunde","freundin","held","heldin","haus","haeuser","baum","baeume","baeumen","blume","blumen","tier","tiere","tieren","auto","autos","wagen","boot","boote","schiff","schiffe","hut","huete","muetze","muetzen","kostuem","kostueme","kuchen","korb","koerbe","schale","schalen","kiste","kisten","zug","zuege","feld","felder","garten","gaerten","wald","waelder","wiese","wiesen","berg","berge","insel","inseln","stadt","dorf","fest","party","tag","nacht","spiel","spiele","buch","buecher","karte","karten","geschenk","geschenke","geschenken","kugel","kugeln","stern","sterne","sternen","glocke","glocken","kerze","kerzen","laterne","laternen","lampe","lampen","kette","ketten","kranz","kraenze","schmuck","deko","dekoration","zeit","regen","schnee","eis","feuer","wasser","sonne","mond","himmel","wolke","wolken","blatt","blaetter","blaettern","kleid","kleider","schuh","schuhe","stiefel","socke","socken","strumpf","struempfe","handschuh","handschuhe","schal","mantel","jacke","hose","hemd","spieler","spielerin","torwart","huette","huetten","nest","nester","ei","eier","eiern","sack","saecke","tasche","taschen","rucksack","brille","krone","schwert","schild","anhaenger","anhaengern","markt","maerkte","kobold","wichtel","zwerg","aufgabe","aufgaben","kopf","gesicht","fuchs","eule","hase","hasen","baer","wolf","igel","maus","vogel","ente","enten","fisch","pferd","apfel","aepfel","kessel","stiefeln","schuhen","laubhaufen","haufen","junges","kaetzchen","haeschen","entchen","laemmchen","papagei","set","vorlage","vorlagen"];
 var uploadCompoundRules=new Map([
- ["weihnachten",{roots:["weihnachts"],heads:["anhaenger","anhaengern","kugel","kugeln","baum","baeume","baeumen","stern","sterne","sternen","geschenk","geschenke","geschenken","deko","dekoration","dekorationen","schmuck","markt","maerkte","kranz","kraenze","stiefel","zeit"]}],
+ ["weihnachten",{roots:["weihnachts","lebkuchen","christbaum","tannen"],heads:["zweig","zweige","zweigen","zapfen","glocke","glocken","strumpf","struempfe","socke","socken","engel","kobold","haus","haeuser","dorf","fest","feier","karte","karten","brief","wunsch","liste","plaetzchen","keks","kekse"]}],
  ["ostern",{roots:["oster"],heads:["ei","eier","eiern","hase","hasen","nest","nester","korb","koerbe","schmuck","deko"]}],
  ["advent",{roots:["advents"],heads:["kranz","kraenze","kalender","kerze","kerzen","stern","sterne","zeit"]}],
  ["nikolaus",{roots:["nikolaus"],heads:["stiefel","muetze","muetzen","sack","saecke","geschenk","geschenke"]}],
  ["winter",{roots:["winter"],heads:["anhaenger","anhaengern","tier","tiere","tieren","landschaft","landschaften","wald","waelder","sport","schuh","schuhe","stiefel","muetze","muetzen","kleidung","zeit","deko","schmuck"]}],
  ["herbst",{roots:["herbst"],heads:["blatt","blaetter","blaettern","laub","wald","waelder","landschaft","landschaften","tier","tiere","zeit","deko"]}],
  ["fruehling",{roots:["fruehlings"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","deko"]}],
- ["sommer",{roots:["sommer"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","ferien","sport"]}]
+ ["sommer",{roots:["sommer"],heads:["blume","blumen","wiese","wiesen","landschaft","landschaften","zeit","ferien","sport"]}],
+ ["martinstag",{roots:["martins"],heads:["zug","feuer","brezel","gans","laterne","laternen","umzug","tag"]}],
+ ["tanzen",{roots:["tanz","taenz"],heads:["er","erin","ende","ender","sprung","bewegung","schritt","schritte","schritten","stunde","schule","kurs","paar"]}]
 ]);
-function uploadTermMatch(phrase,term){
- if(term.length<4)return "";
- if(phrase.includes(" "+term+" "))return term;
- if(term.includes(" "))return "";
- var rule=uploadCompoundRules.get(term),roots=rule?[term].concat(rule.roots):[term];
- var heads=rule?uploadNeutralHeads.concat(rule.heads):uploadNeutralHeads;
- for(var root of new Set(roots)){
-  for(var head of heads){
-   var joined=root+head,split=root+" "+head;
-   if(phrase.includes(" "+joined+" "))return joined;
-   if(phrase.includes(" "+split+" "))return split;
+// Terms that describe clothing/accessories do not establish a Topic when they
+// are only the head of a compound (Hexenstiefel is not Nikolaus, a pumpkin
+// costume is not Fasching). Exact whole-word matches still count.
+var uploadSuffixExcluded=new Set(["kostuem","stiefel","schuh","schuhe","socke","socken","seehund"]);
+var uploadVariantCache=new Map();
+function uploadUmlaut(w){
+ var m=w.match(/au|[aou]/);if(!m)return w;
+ var rep=m[0]==="au"?"aeu":m[0]==="a"?"ae":m[0]==="o"?"oe":"ue";
+ return w.slice(0,m.index)+rep+w.slice(m.index+m[0].length);
+}
+function uploadTermVariants(term){
+ if(uploadVariantCache.has(term))return uploadVariantCache.get(term);
+ var out=new Set();
+ [term,uploadUmlaut(term)].forEach(function(base){
+  out.add(base);
+  ["e","en","er","n","s","es"].forEach(function(end){out.add(base+end)});
+  if(base.endsWith("mann"))out.add(base.slice(0,-4)+"maenner");
+  var stem=base.replace(/e$/,"");
+  [stem,uploadUmlaut(stem)].forEach(function(s){out.add(s+"chen");out.add(s+"lein")});
+ });
+ uploadVariantCache.set(term,out);return out;
+}
+function uploadTermHeads(term){
+ var rule=uploadCompoundRules.get(term);
+ return rule?uploadNeutralHeads.concat(rule.heads):uploadNeutralHeads;
+}
+function uploadTermRoots(term,variants){
+ var roots=new Set(variants||uploadTermVariants(term)),rule=uploadCompoundRules.get(term);
+ if(rule)rule.roots.forEach(function(r){roots.add(r)});
+ return roots;
+}
+function uploadWordMatch(word,term,allowSuffix){
+ // Returns {exact:boolean} or null for one normalized title word.
+ if(term.length<3||term.includes(" "))return null;
+ var variants=uploadTermVariants(term);
+ if(variants.has(word))return {exact:true};
+ if(term.length<4)return null;
+ var heads=uploadTermHeads(term),roots=uploadTermRoots(term,variants);
+ for(var root of roots){
+  if(root.length<3||!word.startsWith(root))continue;
+  if(heads.includes(word.slice(root.length)))return {exact:false,prefix:true};
+ }
+ // Known term as compound head noun: Schaeferhund, Mohnblume, Weintrauben.
+ if(allowSuffix===false||uploadSuffixExcluded.has(word))return null;
+ for(var variant of variants){
+  if(variant.length<4||uploadSuffixExcluded.has(variant))continue;
+  if(word.length>variant.length+2&&word.endsWith(variant))return {exact:false,prefix:false};
+ }
+ return null;
+}
+function uploadTermMatchDetail(phrase,term){
+ if(term.includes(" ")){
+  return phrase.includes(" "+term+" ")?{term:term,exact:true,word:term}:null;
+ }
+ if(term.length<3)return null;
+ var words=phrase.trim().split(" ").filter(Boolean),compound=null;
+ for(var word of words){
+  var hit=uploadWordMatch(word,term);
+  if(hit&&hit.exact)return {term:word,exact:true,word:word};
+  if(hit&&(!compound||(hit.prefix&&!compound.prefix)))compound={term:word,exact:false,word:word,prefix:!!hit.prefix};
+ }
+ if(!compound&&term.length>=4){
+  // Split compound spelling: "Weihnachts Anhaenger", "Schweine Familie".
+  var roots=uploadTermRoots(term),heads=uploadTermHeads(term);
+  for(var i=0;i+1<words.length;i++){
+   if(roots.has(words[i])&&heads.includes(words[i+1]))
+    return {term:words[i]+" "+words[i+1],exact:false,word:words[i]};
   }
  }
- return "";
+ return compound;
+}
+function uploadTermMatch(phrase,term){
+ var hit=uploadTermMatchDetail(phrase,term);return hit?hit.term:"";
 }
 function uploadWeakAlias(t,term){
  var canonical=[uploadPhrase(t.label),uploadPhrase(t.id)];
  // Generic footwear does not establish a holiday. Winter is a seasonal
  // context, not proof of Christmas or another specific holiday Topic.
  if(canonical.includes("nikolaus")&&["stiefel","schuh","schuhe","socke","socken"].includes(term))return true;
+ // Generic family words do not establish Muttertag either.
+ if(canonical.includes("muttertag")&&["mama","mutter"].includes(term))return true;
+ // A single leaf or a generic habitat does not establish Herbst/Lebensraeume;
+ // compounds like Herbstblatt or Winterwald still match via the direct term.
+ if(canonical.includes("herbst")&&["blatt","blaetter"].includes(term))return true;
+ if(canonical.includes("lebensraeume")&&["wald","wiese"].includes(term))return true;
  return !canonical.includes("winter")&&!!uploadTermMatch(" "+term+" ","winter");
 }
-function uploadTitleSuggestion(title,index,filename){
- var phrase=" "+uploadPhrase(title)+" ",matches=[];
- var winter=uploadTermMatch(phrase,"winter");
- index.topics.forEach(function(t){
-  var direct=[t.label,t.id].map(uploadPhrase).map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
-  var alias=direct||filename?"":t.legacy_terms.map(uploadPhrase).filter(function(v){return !uploadWeakAlias(t,v)})
-   .map(function(v){return uploadTermMatch(phrase,v)}).find(Boolean);
-  if(direct||alias)matches.push({topic:t.id,term:direct||alias});
+// Category-level evidence from common title nouns. Used only when no Topic
+// matches, or to choose between the linked Categories of one matched Topic.
+// A category is suggested only if it exists with its expected label in the
+// validated snapshot; ambiguous evidence (several Categories) suggests none.
+var uploadCategoryNouns=[
+ ["tiere","Tiere",["affe","alpaka","ameise","biene","biber","dachs","dackel","eichhoernchen","ente","esel","eule","flamingo","frosch","gans","hase","igel","kaefer","kamel","koala","krokodil","lamm","marienkaefer","maus","nilpferd","otter","panda","pferd","pinguin","pony","reh","kitz","robbe","schmetterling","schnecke","storch","schwan","taube","vogel","walross","waschbaer","welpe","libelle","faultier","ziege","schaf","bueffel","pfau","schildkroete","tier","saurus","yak","schwein","kuh","huhn","hahn","schaf","ziege"]],
+ ["fahrzeuge","Fahrzeuge",["flugzeug","segelboot","boot","schiff","bus","gabelstapler","lastwagen","lkw","zug","lokomotive","hubschrauber","motorrad","roller","jeep","gokart","offroader","gelaendewagen","abschleppwagen","wohnmobil","camper","quad","traktor"]],
+ ["figuren","Figuren & Helden",["junge","maedchen","baby","ballerina","prinzessin","ritter","pirat","cowboy","freund","freundin","kind","zwerg","wichtel","kobold","fee","held","heldin","blockfreunde","blockwelt","blockig","steve","minecraft","gartenzwerg","hofnarr"]],
+ ["natur","Natur & Essen",["baum","krokus","narzisse","hibiskus","margerite","lilie","berg","fluss","see","insel","apfel","birne","banane","erdbeere","orange","zitrone","kirsche","traube","ananas","melone","pfirsich","karotte","tomate","gurke","paprika","brokkoli","blumenkohl","kartoffel","zwiebel","rose","tulpe","blume","sonnenblume","obst","gemuese"]],
+ ["lernen","Lernen",["eishockey","handball","zahl"]],
+ ["jahreszeiten","Jahreszeiten & Feste",["eiskristall","eiszapfen","iglu","nordlicht","nussknacker","lebkuchen","christmas"]]
+];
+var uploadEvidenceSuffixExcluded=new Set(["junge","maedchen","baby","kind","see","bus","zug","fee","reh","zahl"]);
+var uploadActivityWords=["zaehlen","zaehl","zuordnen","ausschneiden","zusammenbauen","zusammensetzen","kleben","ueben","mengen","arbeitsblatt","uebungsblatt","raetsel","basteln","bastel","lernen","aktivitaet"];
+var uploadActivityTopicWords=["zuordnen","ausschneiden","zusammenbauen","zusammensetzen","kleben","basteln","bastel"];
+var uploadSpookyWords=["vampir","mumie","skelett","werwolf","frankenstein","teufel","spukhaus","zauberkessel"];
+var uploadMonthWords=["januar","februar","maerz","april","juni","juli","august","september","oktober","november","dezember","monatsausmalbild"];
+function uploadEvidenceWords(words,list){
+ var hits=[];
+ words.forEach(function(word){
+  list.forEach(function(noun){if(uploadWordMatch(word,noun,!uploadEvidenceSuffixExcluded.has(noun)))hits.push(word)});
  });
- if(!matches.length){
-  if(!filename&&winter&&index.seasonalCategory)return {category:index.seasonalCategory,reason:"Suggested Category: "+categoryLabels[index.seasonalCategory]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
-  return {reason:"No matching Topic. Review image and choose manually."};
- }
+ return hits;
+}
+function uploadCategoryEvidence(words,exactWords){
+ var evidence=new Map();
+ uploadCategoryNouns.forEach(function(entry){
+  if(categoryLabels[entry[0]]!==entry[1])return;
+  var hits=uploadEvidenceWords(words,entry[2]);
+  if(hits.length)evidence.set(entry[0],hits[0]);
+ });
+ return evidence;
+}
+function uploadTitleSuggestion(title,index,filename){
+ var phrase=" "+uploadPhrase(title)+" ",words=phrase.trim().split(" ").filter(Boolean),matches=[];
+ var winter=uploadTermMatch(phrase,"winter");
+ // How many Topics share each legacy term: a shared alias (Kuerbis, Tulpe)
+ // is weaker evidence than a term unique to one Topic (Hexe, Fuchs).
+ var aliasOwners=new Map();
+ index.topics.forEach(function(t){
+  new Set(t.legacy_terms.map(uploadPhrase)).forEach(function(term){
+   aliasOwners.set(term,(aliasOwners.get(term)||0)+1);
+  });
+ });
+ index.topics.forEach(function(t){
+  var direct=[t.label,t.id].map(uploadPhrase).map(function(v){return uploadTermMatchDetail(phrase,v)})
+   .filter(Boolean).sort(function(a,b){return (b.exact?1:0)-(a.exact?1:0)})[0]||null;
+  var alias=null,aliasTerm="";
+  if(!direct&&!filename){
+   var aliasHits=[];
+   for(var raw of t.legacy_terms){
+    var term=uploadPhrase(raw);
+    if(uploadWeakAlias(t,term))continue;
+    var hit=uploadTermMatchDetail(phrase,term);
+    if(hit)aliasHits.push({hit:hit,term:term,score:(aliasOwners.get(term)>1?0:2)+(hit.exact?1:0)});
+   }
+   aliasHits.sort(function(a,b){return b.score-a.score});
+   if(aliasHits.length){alias=aliasHits[0].hit;aliasTerm=aliasHits[0].term}
+  }
+  var hit=direct||alias;
+  if(hit)matches.push({topic:t.id,kind:t.kind,term:hit.term,word:hit.word,exact:hit.exact,
+   strength:direct?(hit.exact?3:2):(aliasOwners.get(aliasTerm)>1?1:2),prefix:!!hit.prefix});
+ });
+ // An exact whole-word term match explains that word; compound readings of
+ // the same word for other Topics are suppressed (Sonnenblume is Blumen,
+ // not Sommer; Blumenkohl is Gemuese, not Blumen).
+ // A series/activity Topic (Blockwelt, Tanzen) is more specific than the
+ // generic subject Topics Menschen/Babys in the same title.
+ if(matches.some(function(m){return ["blockwelt","tanzen"].includes(m.topic)&&m.strength>=2}))
+  matches=matches.filter(function(m){return !["menschen","babys"].includes(m.topic)});
+ var exactWords=new Set(matches.filter(function(m){return m.exact}).map(function(m){return m.word}));
+ if(exactWords.size)matches=matches.filter(function(m){return m.exact||!exactWords.has(m.word)});
+ // Rank: direct label/id over legacy alias, unique alias over shared alias,
+ // seasonal Topic breaks ties. A clear winner needs strength at least 2.
+ var winner=null;
+ if(matches.length>1){
+  var score=function(m){return m.strength+(m.kind==="seasonal"?0.5:0)+(m.exact?0.25:0)+(m.prefix?0.1:0)+(m.strength<3?Math.min(m.term.length,20)/100:0)};
+  var ranked=matches.slice().sort(function(a,b){return score(b)-score(a)});
+  if(ranked[0].strength>=2&&score(ranked[0])>score(ranked[1]))winner=ranked[0];
+ }else if(matches.length===1)winner=matches[0];
  var labels=matches.map(function(m){return topicLabels[m.topic]}).join(", ");
+ if(!filename){
+  var evidence=uploadCategoryEvidence(words,exactWords);
+  var verified=function(id,label){return categoryLabels[id]===label?id:null};
+  // Strong form evidence: alphabet pages and learning activities are
+  // classified by their form, not by the motif drawn on them.
+  var alphabet=verified("alphabet","Alphabet");
+  if(alphabet&&(words.includes("alphabet")||words.includes("buchstabe")||words.includes("buchstaben")||
+     (words.length>=3&&(words[0].length===1||["ss","ae","oe","ue"].includes(words[0]))))){
+   if(index.topics.has("buchstaben")&&index.assignments.get("buchstaben").includes(alphabet))
+    return {category:alphabet,topic:"buchstaben",reason:"Suggested: "+categoryLabels[alphabet]+" / "+topicLabels["buchstaben"]+" (alphabet page). Verify image."};
+   return {category:alphabet,reason:"Suggested Category: "+categoryLabels[alphabet]+" (alphabet page). No Topic was selected. Verify image."};
+  }
+  var activity=uploadEvidenceWords(words,uploadActivityWords)[0]||
+   (phrase.includes(" schreiben lernen ")?"schreiben lernen":"");
+  var lernen=verified("lernen","Lernen");
+  if(activity&&lernen){
+   var craft=uploadEvidenceWords(words,uploadActivityTopicWords).length;
+   var specific=matches.filter(function(m){return m.topic!=="zahlen-lernen"&&m.strength>=2&&index.assignments.get(m.topic).includes(lernen)})
+    .sort(function(a,b){return b.term.length-a.term.length})[0];
+   if(craft&&specific)
+    return {category:lernen,topic:specific.topic,reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels[specific.topic]+" (activity: "+activity+"; title match: "+specific.term+"). Verify image."};
+   var counting=words.some(function(w){return w.startsWith("zaehl")||["mengen","vergleichen","zerlegen","ueben"].includes(w)});
+   if(counting&&index.topics.has("zahlen-lernen")&&index.assignments.get("zahlen-lernen").includes(lernen))
+    return {category:lernen,topic:"zahlen-lernen",reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels["zahlen-lernen"]+" (activity: "+activity+"). Verify image."};
+   return {category:lernen,reason:"Suggested Category: "+categoryLabels[lernen]+" (activity: "+activity+"). No Topic was selected. Verify image."};
+  }
+  var seasonal=index.seasonalCategory;
+  var spooky=uploadEvidenceWords(words,uploadSpookyWords)[0];
+  var month=uploadEvidenceWords(words,uploadMonthWords)[0];
+  if(seasonal&&(spooky||month)&&(!winner||winner.kind!=="seasonal")){
+   return {category:seasonal,reason:"Suggested Category: "+categoryLabels[seasonal]+" ("+(spooky?"seasonal motif: "+spooky:"month: "+month)+"). No unambiguous Topic. Choose a Topic only if appropriate."};
+  }
+  if(!matches.length){
+   if(winter&&seasonal)return {category:seasonal,reason:"Suggested Category: "+categoryLabels[seasonal]+" (winter context: "+winter+"). No unambiguous Topic. Choose a Topic only if appropriate."};
+   if(evidence.size===2&&evidence.has("figuren")&&evidence.has("fahrzeuge"))evidence.delete("figuren");
+   if(evidence.size===1){
+    var only=Array.from(evidence.entries())[0];
+    return {category:only[0],reason:"Suggested Category: "+categoryLabels[only[0]]+" (title noun: "+only[1]+"). No matching Topic. Choose a Topic only if appropriate."};
+   }
+   return {reason:"No matching Topic. Review image and choose manually."};
+  }
+  if(winner){
+   var linkedWinner=index.assignments.get(winner.topic);
+   if(linkedWinner.length>1){
+    var choices=linkedWinner.filter(function(c){return evidence.has(c)});
+    var outside=Array.from(evidence.keys()).filter(function(c){return !linkedWinner.includes(c)});
+    if(choices.length===1&&!outside.length&&!(winter&&choices[0]!==seasonal))
+     return {category:choices[0],topic:winner.topic,reason:"Suggested: "+categoryLabels[choices[0]]+" / "+topicLabels[winner.topic]+" (title match: "+winner.term+"). Verify image."};
+    return {blocked:true,topic:winner.topic,reason:"Suggested Topic: "+topicLabels[winner.topic]+" (title match: "+winner.term+"). It has multiple linked Categories ("+linkedWinner.map(function(c){return categoryLabels[c]}).join(", ")+"). Choose the Category, then the Topic."};
+   }
+   if(linkedWinner.length===1&&!(winter&&linkedWinner[0]!==seasonal))
+    return {category:linkedWinner[0],topic:winner.topic,reason:"Suggested: "+categoryLabels[linkedWinner[0]]+" / "+topicLabels[winner.topic]+" (title match: "+winner.term+"). Verify image."};
+   if(!linkedWinner.length)
+    return {blocked:true,topic:winner.topic,reason:"Topic "+topicLabels[winner.topic]+" has no linked Category. Choose manually."};
+   return {blocked:true,reason:"Topic "+topicLabels[winner.topic]+". Conflicting or unresolved Categories. Review image and choose manually."};
+  }
+ }else if(winner){
+  var linkedHint=index.assignments.get(winner.topic);
+  if(linkedHint.length===1&&!(winter&&linkedHint[0]!==index.seasonalCategory))
+   return {category:linkedHint[0],topic:winner.topic,reason:"Suggested: "+categoryLabels[linkedHint[0]]+" / "+topicLabels[winner.topic]+" (title match: "+winner.term+"). Verify image."};
+  if(linkedHint.length!==1)
+   return {blocked:true,topic:winner.topic,reason:"Topic "+topicLabels[winner.topic]+" has "+(linkedHint.length?"multiple linked Categories":"no linked Category")+". Choose manually."};
+ }
+ if(!matches.length)return {reason:"No matching Topic. Review image and choose manually."};
  var linked=matches.map(function(m){return index.assignments.get(m.topic)});
- if(matches.length===1&&linked[0].length!==1)return {blocked:true,reason:"Topic "+labels+" has "+(linked[0].length?"multiple linked Categories":"no linked Category")+". Choose manually."};
  var category=linked[0].length===1?linked[0][0]:null;
  if(!category||!linked.every(function(cs){return cs.length===1&&cs[0]===category})||
     (winter&&category!==index.seasonalCategory)){
@@ -1496,7 +1820,7 @@ function replacementReset(){
   ["replaceOld","replaceNew"].forEach(function(id){var img=replacementElement(id);img.onload=null;img.onerror=null;img.removeAttribute("src")});
   replacementElement("replaceNew").hidden=true;replacementElement("replaceFile").value="";
   replacementElement("replaceFilename").textContent="No file selected";
-  replacementElement("replacePrepare").disabled=true;replacementElement("replaceConfirm").disabled=true;
+  replacementElement("replacePrepare").disabled=true;replacementElement("replaceConfirm").disabled=true;replacementElement("replaceRecover").hidden=true;
 }
 function replacementControls(s){
   if(replacementSelection!==s)return;
@@ -1504,7 +1828,7 @@ function replacementControls(s){
   replacementElement("replacePrepare").disabled=s.busy||s.blocked||!!s.record||!fileInput.files||!fileInput.files.length;
   fileInput.disabled=s.busy||s.blocked||!!s.record;
   replacementElement("replaceConfirm").disabled=s.busy||s.blocked||!s.record||!s.oldLoaded||!s.newLoaded;
-  replacementElement("replaceCancel").disabled=s.busy;
+  replacementElement("replaceCancel").disabled=s.busy;replacementElement("replaceRecover").hidden=!s.recoverRecord;replacementElement("replaceRecover").disabled=s.busy;
 }
 function replacementMessage(s,message){if(replacementSelection===s)replacementElement("replaceStatus").textContent=message}
 function replacementDataURL(blob){return new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result)};reader.onerror=reject;reader.readAsDataURL(blob)})}
@@ -1525,7 +1849,7 @@ async function openReplacement(entry,index,old,print){
   replacementElement("replaceMeta").textContent="ID "+entry.id;
   var img=replacementElement("replaceOld");img.onload=function(){if(replacementSelection===s){s.oldLoaded=true;replacementControls(s)}};img.onerror=function(){s.blocked=true;replacementMessage(s,"Old preview could not be displayed.");replacementControls(s)};img.src="https://ausmalwiese.de"+print;
   replacementElement("replaceDialog").showModal();replacementMessage(s,"Checking replacement status…");replacementControls(s);
-  try{var d=await adminFetch("/api/catalog/replacement/active");if(replacementSelection!==s)return;if(d.active){if(d.active.state==="PREPARED"&&d.active.activity_id===s.id&&d.active.page_index===s.index)await replacementShowPrepared(s,d.active);else{s.blocked=true;replacementMessage(s,"Another replacement is active or unresolved. Reopen its page for review.")}}else replacementMessage(s,"Select one corrected PNG.")}
+  try{var d=await adminFetch("/api/catalog/replacement/active");if(replacementSelection!==s)return;if(d.active){if(d.active.state==="PREPARED"&&d.active.activity_id===s.id&&d.active.page_index===s.index)await replacementShowPrepared(s,d.active);else if(d.active.state==="DISPATCHING"){s.blocked=true;s.recoverRecord=d.active;replacementMessage(s,"A replacement was published but not released, so publishing is blocked. Recover it to unblock publishing.")}else{s.blocked=true;replacementMessage(s,"Another replacement is active or unresolved. Reopen its page for review.")}}else replacementMessage(s,"Select one corrected PNG.")}
   catch(e){s.blocked=true;replacementMessage(s,e.message)}finally{s.busy=false;replacementControls(s)}
 }
 replacementElement("replaceFile").onchange=function(){
@@ -1552,6 +1876,12 @@ replacementElement("replaceCancel").onclick=async function(){
   s.busy=true;replacementControls(s);
   try{await adminFetch("/api/catalog/replacement/"+s.record.request_id+"/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});if(replacementSelection===s)replacementReset()}
   catch(e){s.blocked=true;s.uncertain=true;replacementMessage(s,e.message+" Close and reopen to check the request status.")}finally{s.busy=false;replacementControls(s)}
+};
+replacementElement("replaceRecover").onclick=async function(){
+  var s=replacementSelection;if(!s||s.busy||!s.recoverRecord)return;
+  s.busy=true;replacementControls(s);replacementMessage(s,"Checking the published replacement and releasing it…");
+  try{var result=await adminFetch("/api/catalog/replacement/"+s.recoverRecord.request_id+"/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});if(replacementSelection!==s)return;if(result.state!=="VERIFIED")throw new Error("Replacement recovery is unresolved.");replacementReset();showCatalogFeedback("Replacement recovered; publishing is unblocked.");editBaseline="";await loadCatalog();populateEdit()}
+  catch(e){s.blocked=true;replacementMessage(s,e.message)}finally{s.busy=false;replacementControls(s)}
 };
 replacementElement("replaceDialog").oncancel=function(event){event.preventDefault();replacementElement("replaceCancel").onclick()};
 
@@ -2405,9 +2735,11 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
 var el=function(id){return document.getElementById(id)};
 var nodes={analyze:el("classificationAnalyze"),discard:el("classificationDiscard"),status:el("classificationStatus"),
  work:el("classificationWorkspace"),metrics:el("classificationMetrics"),rows:el("classificationRows"),
- search:el("classificationSearch"),filter:el("classificationFilter"),prev:el("classificationPrev"),
+ search:el("classificationSearch"),filter:el("classificationFilter"),filterChips:el("classificationFilterChips"),prev:el("classificationPrev"),
  next:el("classificationNext"),pager:el("classificationPager"),bulk:el("classificationApproveSelected"),
- export:el("classificationExport")};
+ export:el("classificationExport"),apply:el("classificationApply"),applySummary:el("classificationApplySummary"),
+ applyMain:el("classificationApplyMain"),bulkBar:el("classificationBulkBar"),bulkSummary:el("classificationBulkSummary"),
+ clearSelected:el("classificationClearSelected")};
 var run=0,report=null,page=1,checked=new Set(),expanded=new Set();
 function sha(v){return typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)}
 function slug(v){return typeof v==="string"&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)&&v.length<=48}
@@ -2451,38 +2783,85 @@ function selectionError(v,index,requireTopic){
  if(v.topics.some(function(t){return !v.categories.some(function(c){return index.links.has(c+"/"+t)})}))return "Topic is not linked to a selected Category.";
  return "";
 }
-function classify(x,index){
+function suggestionIndex(index){
+ var assignments=new Map();
+ index.topics.forEach(function(t,id){assignments.set(id,[])});
+ index.links.forEach(function(pair){
+  var cut=pair.lastIndexOf("/");assignments.get(pair.slice(cut+1)).push(pair.slice(0,cut));
+ });
+ var seasonal=index.cats.has("jahreszeiten")&&Array.from(index.topics.values()).some(function(t){
+  return t.kind==="seasonal"&&assignments.get(t.id).includes("jahreszeiten");
+ })?"jahreszeiten":null;
+ return {topics:index.topics,assignments:assignments,seasonalCategory:seasonal};
+}
+function classify(x,index,suggest){
  var before=memberships(x);
  var row={id:x.id,title:x.title,thumb:x.thumb||"",before:before,
   after:{categories:before.categories.slice(),topics:before.topics.slice()},
-  status:"unchanged",decision:"pending",confidence:"none",manual:false,matched:false,
+  status:"unchanged",decision:"pending",confidence:"none",manual:false,matched:false,auto:false,
   reason:"Current classification requires review."};
  var existingError=selectionError(before,index,false);
  if(existingError){row.status="review";row.reason="Existing membership needs review: "+existingError;return row}
- var title=" "+norm(x.title)+" ",matches=[];
- index.topics.forEach(function(t){
-  if(before.topics.includes(t.id))return;
-  var term=[t.label,t.id].concat(t.legacy_terms).map(norm).filter(function(v){return v.length>=4})
-   .find(function(v){return title.includes(" "+v+" ")});
-  if(term)matches.push({topic:t,term:term});
- });
- row.matched=matches.length>0;
- if(!matches.length){
-  if(!before.topics.length){row.status="review";row.reason="No matching existing Topic: inspect thumbnail; propose a verified Topic or defer."}
+ var suggestion=null;
+ if(typeof uploadTitleSuggestion==="function"&&suggest){
+  try{suggestion=uploadTitleSuggestion(x.title,suggest)}catch(e){suggestion=null}
+ }
+ if(!suggestion){
+  // Standalone fallback (tests): exact phrase only.
+  var title=" "+norm(x.title)+" ",matches=[];
+  index.topics.forEach(function(t){
+   if(before.topics.includes(t.id))return;
+   var term=[t.label,t.id].concat(t.legacy_terms).map(norm).filter(function(v){return v.length>=4})
+    .find(function(v){return title.includes(" "+v+" ")});
+   if(term)matches.push({topic:t,term:term});
+  });
+  row.matched=matches.length>0;
+  if(matches.length===1){
+   var linked=Array.from(index.links).filter(function(v){return v.endsWith("/"+matches[0].topic.id)})
+    .map(function(v){return v.slice(0,v.lastIndexOf("/"))});
+   if(linked.length===1)suggestion={category:linked[0],topic:matches[0].topic.id,
+    reason:"Title-only exact phrase "+JSON.stringify(matches[0].term)+" suggests "+matches[0].topic.id+"."};
+   else suggestion={blocked:true,reason:"Ambiguous or absent linked Category for "+matches[0].topic.id};
+  }else if(matches.length>1){
+   suggestion={blocked:true,reason:"Multiple possible Topics: "+matches.map(function(v){return v.topic.id}).join(", ")+"; inspect thumbnail."};
+  }
+ }
+ if(!suggestion||(!suggestion.category&&!suggestion.topic)){
+  if(!before.topics.length){row.status="review";
+   row.reason=(suggestion&&suggestion.reason)||"No matching existing Topic: inspect thumbnail; propose a verified Topic or defer."}
   return row;
  }
- if(matches.length>1){row.status="review";row.reason="Multiple possible Topics: "+matches.map(function(v){return v.topic.id}).join(", ")+"; inspect thumbnail.";return row}
- var topic=matches[0].topic,linked=Array.from(index.links).filter(function(s){return s.endsWith("/"+topic.id)}).map(function(s){return s.slice(0,s.lastIndexOf("/"))});
- var selected=linked.filter(function(c){return before.categories.includes(c)});
- if(!selected.length){
-  if(linked.length!==1||before.categories.length>=6){row.status="review";row.reason="Ambiguous or absent linked Category for "+topic.id;return row}
-  row.after.categories.push(linked[0]);
+ row.matched=true;
+ if(suggestion.blocked&&suggestion.topic&&index.links.has(before.categories.find(function(c){return index.links.has(c+"/"+suggestion.topic)})+"/"+suggestion.topic)){
+  var rescueCat=before.categories.find(function(c){return index.links.has(c+"/"+suggestion.topic)});
+  suggestion={category:rescueCat,topic:suggestion.topic,reason:suggestion.reason+" Existing Category "+categoryLabels[rescueCat]+" disambiguates."};
  }
- row.after.topics.push(topic.id);
- if(selectionError(row.after,index,true)){row.status="review";row.after=memberships(x);row.reason="Topic / Category linkage requires review.";return row}
- row.status="proposed";row.confidence="high";
- row.reason="Title-only exact phrase "+JSON.stringify(matches[0].term)+" suggests "+topic.id+
-  (selected.length?" in an existing Category.":" with its sole linked Category.")+" Verify image before approval.";
+ if(suggestion.blocked||!suggestion.topic){
+  // Ambiguous suggestions are never auto-applied. A clear Category-only
+  // suggestion may still add that Category when the page lacks it.
+  if(!suggestion.blocked&&suggestion.category&&!before.categories.includes(suggestion.category)
+     &&before.categories.length<6){
+   var catAfter={categories:before.categories.concat(suggestion.category),topics:before.topics.slice()};
+   if(!selectionError(catAfter,index,false)){
+    row.after=catAfter;row.status="proposed";row.confidence="high";row.auto=true;
+    row.reason=suggestion.reason+" Auto-apply adds the Category only.";
+    return row;
+   }
+  }
+  if(!before.topics.length||(suggestion.category&&!before.categories.includes(suggestion.category))){
+   row.status="review";row.reason=suggestion.reason+" Not auto-applied: no unambiguous Topic.";
+  }else row.reason=suggestion.reason;
+  return row;
+ }
+ var after={categories:before.categories.slice(),topics:before.topics.slice()};
+ if(!after.categories.includes(suggestion.category))after.categories.push(suggestion.category);
+ if(!after.topics.includes(suggestion.topic))after.topics.push(suggestion.topic);
+ if(same(before,after)){row.reason="Already matches suggestion. "+suggestion.reason;return row}
+ if(after.categories.length>6||selectionError(after,index,true)){
+  row.status="review";row.reason="Suggested addition needs review: "+suggestion.reason;return row;
+ }
+ row.after=after;row.status="proposed";row.confidence="high";row.auto=true;
+ row.reason=suggestion.reason+" Auto-apply adds only; existing memberships are kept.";
  return row;
 }
 function gaps(rows){
@@ -2494,18 +2873,19 @@ function gaps(rows){
  return Array.from(terms).filter(function(p){return p[1].length>=2}).sort(function(a,b){return b[1].length-a[1].length||a[0].localeCompare(b[0])})
   .slice(0,20).map(function(p){return {term:p[0],count:p[1].length,sample_ids:p[1].slice(0,3)}});
 }
-function audit(s){var index=validate(s),rows=s.catalog.entries.map(function(x){return classify(x,index)});
+function audit(s){var index=validate(s),suggest=suggestionIndex(index),rows=s.catalog.entries.map(function(x){return classify(x,index,suggest)});
  return {total:s.catalog.count,index:index,rows:rows,gaps:gaps(rows),
  hashes:{catalog_sha256:s.catalog.catalog_sha256,taxonomy_sha256:s.taxonomy.version,
  category_sha256:s.categories.registry_sha256,topic_sha256:s.topics.registry_sha256,links_sha256:s.links.registry_sha256},
  revisions:{category_revision:s.categories.revision,topic_revision:s.topics.revision,links_revision:s.links.revision}};
 }
-function totals(a){var c={published:a.total,missingTopic:0,proposed:0,needsReview:0,approved:0,rejected:0,deferred:0,pending:0,reviewed:0,unmatched:0};
+function totals(a){var c={published:a.total,missingTopic:0,proposed:0,autoApplicable:0,needsReview:0,approved:0,rejected:0,deferred:0,pending:0,reviewed:0,unmatched:0};
  a.rows.forEach(function(r){
   if(!r.before.topics.length)c.missingTopic++;
   if(!r.matched&&!r.before.topics.length)c.unmatched++;
   if(r.status==="review")c.needsReview++;
   if(r.status==="proposed")c.proposed++;
+  if(r.auto&&r.status==="proposed")c.autoApplicable++;
   if(r.decision in {approved:1,rejected:1,deferred:1,pending:1})c[r.decision]++;
   if(r.decision!=="pending")c.reviewed++;
  });
@@ -2556,37 +2936,125 @@ async function snapshot(){
  return s;
 }
 function node(tag,content){var n=document.createElement(tag);n.textContent=content;return n}
-function checkGroup(r,field,options,labelText){
- var box=document.createElement("fieldset"),legend=node("legend",labelText);box.appendChild(legend);
+function labelFor(field,id){
+ var item=field==="categories"?report.index.cats.get(id):report.index.topics.get(id);
+ var label=item?item.label:id,icon="";
+ if(field==="categories"&&typeof categoryIcons!=="undefined"&&categoryIcons[id])icon=categoryIcons[id]+" ";
+ else if(item&&(item.icon||item.emoji))icon=(item.icon||item.emoji)+" ";
+ return icon+label;
+}
+function chipGroup(r,field,options,labelText){
+ var box=document.createElement("div");box.className="editor-group";
+ var label=node("span",labelText);label.className="editor-group-label";box.appendChild(label);
+ var group=document.createElement("div");group.className="chip-group";
+ group.setAttribute("role","group");group.setAttribute("aria-label",labelText);
  options.forEach(function(opt){
-  var label=document.createElement("label"),input=document.createElement("input");
-  input.type="checkbox";input.checked=r.after[field].includes(opt.id);
-  input.setAttribute("aria-label",labelText+": "+opt.label);input.onchange=function(){choose(r,field,opt.id,input.checked)};
-  label.append(input,node("span",opt.label));box.appendChild(label);
+  var selected=r.after[field].includes(opt.id);
+  var chip=document.createElement("button");chip.type="button";chip.className="toggle-chip";
+  chip.setAttribute("aria-pressed",selected?"true":"false");
+  chip.setAttribute("aria-label",labelText+": "+opt.label);
+  chip.appendChild(node("span",(selected?"✓ ":"")+labelFor(field,opt.id)));
+  chip.onclick=function(){choose(r,field,opt.id,!selected)};
+  group.appendChild(chip);
  });
+ box.appendChild(group);
  return box;
 }
 function editor(r){
- var d=document.createElement("details");d.open=expanded.has(r.id);
+ var d=document.createElement("details");d.className="classification-editor";d.open=expanded.has(r.id);
  d.ontoggle=function(){if(d.open)expanded.add(r.id);else expanded.delete(r.id)};
- d.appendChild(node("summary","Review Categories / Topics (multiple allowed)"));
+ var summary=document.createElement("summary");
+ summary.append(node("span","Edit Categories / Topics"),node("span","▾"));
+ d.appendChild(summary);
  var cats=Array.from(report.index.cats.values()),topicIDs=new Set(r.after.topics);
  var topics=Array.from(report.index.topics.values()).filter(function(t){
   return topicIDs.has(t.id)||r.after.categories.some(function(c){return report.index.links.has(c+"/"+t.id)});
  });
- d.appendChild(checkGroup(r,"categories",cats,"Categories (first selected is primary)"));
- d.appendChild(checkGroup(r,"topics",topics,"Topics linked to selected Categories"));
+ d.appendChild(chipGroup(r,"categories",cats,"Categories (first selected is primary)"));
+ d.appendChild(chipGroup(r,"topics",topics,"Topics linked to selected Categories"));
  var error=selectionError(r.after,report.index,true);
- if(error)d.appendChild(node("p","Not eligible for approval: "+error));
+ if(error){var p=node("p","Not eligible for approval: "+error);p.className="editor-error";d.appendChild(p)}
  return d;
 }
+function diffChips(entries){
+ var chips=document.createElement("div");chips.className="diff-chips";
+ if(!entries.length){
+  var none=document.createElement("span");none.className="diff-chip none";
+  none.appendChild(node("span","No Topic"));chips.appendChild(none);
+ }
+ entries.forEach(function(e){
+  var chip=document.createElement("span");
+  chip.className="diff-chip"+(e.kind==="added"?" added":e.kind==="removed"?" removed":e.kind==="none"?" none":"");
+  chip.appendChild(node("span",e.label||((e.kind==="added"?"+ ":e.kind==="removed"?"− ":"")+labelFor(e.field,e.id))));
+  chips.appendChild(chip);
+ });
+ return chips;
+}
+function diffLine(labelText,entries){
+ var line=document.createElement("div");line.className="diff-line";
+ var label=node("span",labelText);label.className="diff-label";line.appendChild(label);
+ line.appendChild(diffChips(entries));
+ return line;
+}
+function shortReason(r){
+ var text=String(r.reason||"");
+ var match=text.match(/\(title match: ([^)]+)\)/);
+ if(match)return "Match: "+match[1];
+ var inner=text.match(/^Suggested[^()]*\(([^)]+)\)/);
+ if(inner)return inner[1].replace(/^activity: /,"Activity: ");
+ var first=text.split(". ")[0].replace(/\.$/,"");
+ return first.length>96?first.slice(0,95)+"…":first;
+}
+function updateBulkBar(){
+ var n=checked.size;
+ nodes.bulkBar.hidden=!n;
+ nodes.applyMain.hidden=!!n;
+ nodes.apply.hidden=!!n;
+ nodes.bulk.disabled=!n;
+ nodes.bulk.textContent="Approve selected ("+n+")";
+ nodes.bulkSummary.textContent=n+" selected for bulk approve";
+}
+function statusBadge(r){
+ var text,cls="status-badge";
+ if(r.decision!=="pending"){text=r.decision[0].toUpperCase()+r.decision.slice(1);cls+=" "+r.decision}
+ else if(r.status==="review"){text="Needs review";cls+=" review"}
+ else if(r.status==="proposed")text=r.auto?"Auto-apply":"Proposed";
+ else text="Unchanged";
+ var badge=node("span",text);badge.className=cls;
+ return badge;
+}
+var filterOptions=[["all","All"],["proposed","Proposals"],["review","Needs review"],["pending","Not reviewed"],
+ ["approved","Approved"],["rejected","Rejected"],["deferred","Deferred"],["unchanged","Unchanged"]];
+var metricLabels={published:"Published",missingTopic:"Missing Topic",proposed:"Proposed",autoApplicable:"Auto-apply",
+ needsReview:"Needs review",approved:"Approved",rejected:"Rejected",deferred:"Deferred",pending:"Not reviewed",
+ reviewed:"Reviewed",unmatched:"Unmatched"};
 function render(){
  if(!report)return;
  nodes.metrics.replaceChildren();var count=totals(report);
- Object.keys(count).forEach(function(k){nodes.metrics.appendChild(node("span",k+": "+count[k]))});
- var note=document.createElement("p");note.textContent="Unmatched title words are research leads only, NOT verified Topic labels: "+
-  (report.gaps.length?report.gaps.slice(0,8).map(function(g){return g.term+" ("+g.count+")"}).join(", "):"no recurring terms");
+ var metricFilter={proposed:"proposed",autoApplicable:"proposed",needsReview:"review",pending:"pending",
+  approved:"approved",rejected:"rejected",deferred:"deferred"};
+ Object.keys(count).forEach(function(k){
+  var tile=document.createElement(metricFilter[k]?"button":"div");
+  if(metricFilter[k]){tile.type="button";
+   tile.setAttribute("aria-label","Show "+(metricLabels[k]||k)+" pages");
+   tile.onclick=(function(f){return function(){nodes.filter.value=f;page=1;render()}})(metricFilter[k]);}
+  tile.className="classification-metric"+(k==="autoApplicable"&&count[k]?" highlight":k==="needsReview"&&count[k]?" warn":"");
+  tile.append(node("strong",String(count[k])),node("span",metricLabels[k]||k));
+  nodes.metrics.appendChild(tile);
+ });
+ var note=document.createElement("p");note.className="classification-gaps";
+ note.title="Research leads only, NOT verified Topic labels";
+ note.textContent="Unmatched words: "+
+  (report.gaps.length?report.gaps.slice(0,8).map(function(g){return g.term+" ("+g.count+")"}).join(", "):"none");
  nodes.metrics.appendChild(note);
+ nodes.filterChips.replaceChildren();
+ filterOptions.forEach(function(pair){
+  var chip=document.createElement("button");chip.type="button";chip.className="toggle-chip";
+  chip.setAttribute("aria-pressed",nodes.filter.value===pair[0]?"true":"false");
+  chip.appendChild(node("span",pair[1]));
+  chip.onclick=function(){nodes.filter.value=pair[0];page=1;render()};
+  nodes.filterChips.appendChild(chip);
+ });
  var q=norm(nodes.search.value),filter=nodes.filter.value;
  var rows=report.rows.filter(function(x){
   return (!q||norm(x.title+" "+x.id).includes(q))&&
@@ -2596,38 +3064,83 @@ function render(){
  nodes.rows.replaceChildren();nodes.pager.textContent="Page "+page+" / "+pages+" · "+rows.length+" results";
  nodes.prev.disabled=page===1;nodes.next.disabled=page===pages;
  rows.slice((page-1)*20,page*20).forEach(function(r){
-  var article=document.createElement("article");article.className="classification-row";
+  var article=document.createElement("article");
+  article.className="classification-row"+(checked.has(r.id)?" selected":"");
   var img=document.createElement("img");img.alt="";img.loading="lazy";
-  if(/^\/[a-zA-Z0-9/_-]+[.][a-zA-Z0-9]+$/.test(r.thumb))img.src="https://ausmalwiese.de"+r.thumb;
-  var body=document.createElement("div"),list=function(v){return v.length?v.join(", "):"—"};
-  body.append(node("h4",r.title),node("small","ID: "+r.id),
-   node("p","Current · Categories: "+list(r.before.categories)+" · Topics: "+list(r.before.topics)),
-   node("p","Suggested · Categories: "+list(r.after.categories)+" · Topics: "+list(r.after.topics)),
-   node("p",r.reason),
-   node("strong","Decision: "+r.decision+(r.status==="review"?" · Needs review":"")));
-  body.appendChild(editor(r));
-  var actions=document.createElement("div");actions.className="classification-tools";
-  if(r.status==="proposed"&&r.confidence==="high"){
-   var input=document.createElement("input");input.type="checkbox";input.checked=checked.has(r.id);
-   input.setAttribute("aria-label","Select image-reviewed proposal "+r.id);
-   input.onchange=function(){if(input.checked)checked.add(r.id);else checked.delete(r.id);nodes.bulk.disabled=!checked.size};
-   actions.appendChild(input);
+  var thumb=document.createElement("a");thumb.className="classification-thumb";
+  thumb.setAttribute("aria-label","Open larger preview of "+r.title);
+  if(/^\/[a-zA-Z0-9/_-]+[.][a-zA-Z0-9]+$/.test(r.thumb)){
+   img.src="https://ausmalwiese.de"+r.thumb;thumb.href=img.src;thumb.target="_blank";thumb.rel="noopener";
   }
+  thumb.appendChild(img);
+  var body=document.createElement("div");body.className="classification-body";
+  var head=document.createElement("div");head.className="classification-head";
+  var titleBox=document.createElement("div");
+  var meta=node("small","ID "+r.id);meta.className="classification-meta";
+  var metaLine=document.createElement("div");metaLine.className="classification-meta-line";
+  metaLine.appendChild(meta);
+  titleBox.append(node("h4",r.title),metaLine);
+  var headSide=document.createElement("div");headSide.className="classification-head-side";
+  headSide.appendChild(statusBadge(r));
+  if(r.status==="proposed"&&r.confidence==="high"){
+   var bulkLabel=document.createElement("label");bulkLabel.className="bulk-select";
+   var input=document.createElement("input");input.type="checkbox";input.checked=checked.has(r.id);
+   input.setAttribute("aria-label","Select "+r.title+" for bulk approve");
+   input.onchange=function(){
+    if(input.checked)checked.add(r.id);else checked.delete(r.id);
+    article.className="classification-row"+(checked.has(r.id)?" selected":"");
+    updateBulkBar();
+   };
+   bulkLabel.append(input,node("span","Bulk approve"));
+   metaLine.appendChild(bulkLabel);
+  }
+  head.append(titleBox,headSide);
+  var diff=document.createElement("div");diff.className="classification-diff";
+  var nowEntries=r.before.categories.map(function(id){return {field:"categories",id:id}})
+   .concat(r.before.topics.map(function(id){return {field:"topics",id:id}}));
+  if(!r.before.topics.length)nowEntries.push({label:"No Topic",kind:"none"});
+  diff.appendChild(diffLine("Now",nowEntries));
+  var added=r.after.categories.filter(function(id){return !r.before.categories.includes(id)})
+    .map(function(id){return {field:"categories",id:id,kind:"added"}})
+   .concat(r.after.topics.filter(function(id){return !r.before.topics.includes(id)})
+    .map(function(id){return {field:"topics",id:id,kind:"added"}}));
+  if(added.length)diff.appendChild(diffLine("Add",added));
+  var removed=r.before.categories.filter(function(id){return !r.after.categories.includes(id)})
+    .map(function(id){return {field:"categories",id:id,kind:"removed"}})
+   .concat(r.before.topics.filter(function(id){return !r.after.topics.includes(id)})
+    .map(function(id){return {field:"topics",id:id,kind:"removed"}}));
+  if(removed.length)diff.appendChild(diffLine("Remove",removed));
+  body.append(diff);
+  if(r.status!=="unchanged"){
+   var reason=node("p",shortReason(r));reason.className="classification-reason";reason.title=r.reason;
+   body.appendChild(reason);
+  }
+  body.appendChild(editor(r));
+  var actions=document.createElement("div");actions.className="classification-actions";
   ["approved","rejected","deferred"].forEach(function(value){
-   var button=document.createElement("button");button.type="button";button.className="secondary";
+   var button=document.createElement("button");button.type="button";
+   button.className=value==="approved"?"approve":value==="rejected"?"reject":"defer";
    button.textContent=value==="approved"?"Approve":value==="rejected"?"Reject":"Defer";
    button.disabled=r.decision===value||(value==="approved"&&!!selectionError(r.after,report.index,true));
    button.setAttribute("aria-label",button.textContent+" classification "+r.id);
    button.onclick=function(){decision(r,value)};actions.appendChild(button);
   });
-  body.appendChild(actions);article.append(img,body);nodes.rows.appendChild(article);
+  body.appendChild(actions);article.append(thumb,head,body);nodes.rows.appendChild(article);
  });
- nodes.bulk.disabled=!checked.size;
+ updateBulkBar();
+ var auto=report.rows.filter(function(r){return r.auto&&r.status==="proposed"});
+ var filled=auto.filter(function(r){return !r.before.topics.length}).length;
+ var ambiguous=report.rows.filter(function(r){return r.status==="review"}).length;
+ nodes.apply.disabled=!auto.length;
+ nodes.apply.textContent=auto.length?"Apply to "+auto.length+" pages":"Apply";
+ nodes.applySummary.textContent=auto.length?
+  auto.length+" pages · "+filled+" filled · "+ambiguous+" to review":
+  "Nothing to auto-apply · "+ambiguous+" need review";
 }
 async function analyze(){var ticket=++run;report=null;checked.clear();expanded.clear();nodes.work.hidden=true;nodes.analyze.disabled=true;
  nodes.status.textContent="Reading full Catalog and canonical registries…";
  try{var s=await snapshot();if(ticket!==run)return;report=audit(s);page=1;nodes.search.value="";nodes.filter.value="all";
- nodes.work.hidden=false;nodes.discard.disabled=false;nodes.status.textContent="Read-only coverage audit ready. Review all IDs; defer uncertain images.";render();
+ nodes.work.hidden=false;nodes.discard.disabled=false;nodes.status.textContent="Audit ready.";render();
  }catch(e){if(ticket===run)invalidate("Analysis blocked: "+e.message)}
  finally{if(ticket===run)nodes.analyze.disabled=false}
 }
@@ -2644,6 +3157,39 @@ async function exportPlan(){if(!report)return;var original=report,ticket=run;nod
  }catch(e){invalidate("Export blocked: "+e.message)}
  finally{nodes.export.disabled=!report}
 }
+async function applySuggested(){
+ if(!report)return;
+ var original=report,ticket=run;
+ var auto=original.rows.filter(function(r){return r.auto&&r.status==="proposed"});
+ if(!auto.length)return;
+ var filledCount=auto.filter(function(r){return !r.before.topics.length}).length;
+ var ambiguousCount=original.rows.filter(function(r){return r.status==="review"}).length;
+ if(!window.confirm("Apply suggested Categories/Topics to "+auto.length+" LIVE pages?\n"+
+  filledCount+" missing Topics will be filled. Additions only: existing memberships are kept, "+
+  "the primary Category is unchanged, and a catalog backup is written first. "+
+  ambiguousCount+" ambiguous pages are NOT auto-applied."))return;
+ nodes.apply.disabled=true;nodes.status.textContent="Applying suggested classifications to LIVE…";
+ try{
+  var result=await adminFetch("/api/catalog/classification/apply",{method:"POST",
+   headers:{"Content-Type":"application/json","If-Match":'"'+original.hashes.catalog_sha256+'"'},
+   body:JSON.stringify({catalog_sha256:original.hashes.catalog_sha256,
+    category_sha256:original.hashes.category_sha256,topic_sha256:original.hashes.topic_sha256,
+    links_sha256:original.hashes.links_sha256,
+    changes:auto.map(function(r){return {id:r.id,categories:r.after.categories,topics:r.after.topics}})})});
+  if(ticket!==run)return;
+  var message="Applied to LIVE: "+result.changed+" pages changed ("+(result.filled_missing_topic||0)+
+   " missing Topics filled, "+(result.added_category||0)+" Categories added), "+result.unchanged+
+   " unchanged. Backup: "+(result.backup||"none")+". Sitemap: "+result.sitemap_status+".";
+  if(typeof loadCatalog==="function")await loadCatalog();
+  await analyze();
+  nodes.status.textContent=message;
+ }catch(e){
+  if(ticket!==run)return;
+  nodes.status.textContent="Apply blocked: "+e.message;
+  nodes.apply.disabled=false;
+ }
+}
+nodes.apply.onclick=applySuggested;
 nodes.analyze.onclick=analyze;
 nodes.discard.onclick=function(){invalidate("Review discarded without changes")};
 nodes.search.oninput=nodes.filter.onchange=function(){page=1;render()};
@@ -2651,12 +3197,13 @@ nodes.prev.onclick=function(){if(report&&page>1){page--;render()}};
 nodes.next.onclick=function(){if(report){page++;render()}};
 nodes.bulk.onclick=function(){if(!report||!checked.size)return;
  var selected=report.rows.filter(function(x){return x.status==="proposed"&&x.confidence==="high"&&checked.has(x.id)&&!selectionError(x.after,report.index,true)});
- if(!selected.length||!window.confirm("Confirm image review of "+selected.length+" exact-phrase suggestions in this DRY-RUN only?"))return;
+ if(!selected.length||!window.confirm("Confirm image review of "+selected.length+" suggestions in this DRY-RUN only?"))return;
  selected.forEach(function(x){x.decision="approved"});checked.clear();render();
 };
+nodes.clearSelected.onclick=function(){checked.clear();render()};
 nodes.export.onclick=exportPlan;
 window.AdminClassification={audit:audit,validate:validate,totals:totals,manifest:manifest,choose:choose,decision:decision,
- selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,invalidate:invalidate};
+ selectionError:selectionError,gaps:gaps,analyze:analyze,exportPlan:exportPlan,applySuggested:applySuggested,invalidate:invalidate};
 })();
 </script>
 </body>

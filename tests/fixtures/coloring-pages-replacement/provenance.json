@@ -1,17 +1,17 @@
 {
   "repository": "rozkalnsandris/coloring-pages",
-  "commit": "3fbc9b08a667898a4c0f6bc6ae1168ec77f71234",
-  "writer_source_sha256": "3db53cb09996bd24b1f1d568cd7f51cbccc0c24bf5953f47aa91b66dcbed094c",
+  "commit": "83e0c26aec1dbd2859aeb63254de170348e56e89",
+  "writer_source_sha256": "f026dc7a84ced57bfed0a03c4f04938a6e4b7ad09ad2f2190f967d690f95e888",
   "files": [
     {
       "path": "tools/coloring_pages_replacement_dispatch.py",
-      "git_blob": "4843fa6add8437f318169743836904ab13ccc18d",
-      "sha256": "bb73d41c3719cecef73a87580e6f40196d4858b68befc007ce7e2865d13f57f4"
+      "git_blob": "da6f8d453f797c42fa751667937f6020cd30c182",
+      "sha256": "cc4c73d18a1d5d25fb6eefabdac2cc5cfc77db3c3636b77962863cad69c119e1"
     },
     {
       "path": "tools/coloring_pages_replacement_writer.py",
-      "git_blob": "c682479e10afcce91b8490c62dc7bf6d790556d5",
-      "sha256": "01f81df21e8e0250c168e77a014f2bd1b571706b40fb316a89ed0886fbc4240a"
+      "git_blob": "19396d4c5e44ec9c368ba1cd4289b07ce90b21f8",
+      "sha256": "6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384"
     },
     {
       "path": "tools/coloring-pages-import",

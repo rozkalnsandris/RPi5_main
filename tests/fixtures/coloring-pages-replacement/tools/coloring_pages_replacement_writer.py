@@ -321,6 +321,15 @@ def validate_prior_job(root, state, previous, read=read_bytes):
     if record["prior_pointers"]["print"] == f"/media/{activity}/print-{index}.png":
         if identity(read(root / "originals" / activity / f"source-{index}.png")) != request["old"]["master"]:
             fail("prior old master mismatch")
+    expected_files = {"intent.json", "committed.json", "manifest.json", "old_catalog.json", "catalog.json",
+                      record["source_filename"]} | {url.rsplit("/", 1)[1] for url in record["pointers"].values()}
+    with os.scandir(previous) as items:
+        for item in items:
+            if item.name not in expected_files:
+                fail("orphan prior job evidence")
+            expected_files.remove(item.name)
+    if expected_files:
+        fail("missing prior job evidence")
     for role, value in identities.items():
         if role == "master":
             name = record["source_filename"]
@@ -363,10 +372,15 @@ def scan_history(root, state, requests, *, current_job=None, reserve_bytes=0):
     # Every versioned predecessor must itself be a validated committed record,
     # including the old master which cannot be derived from its public URL.
     edges = {}
+    children = {}
     for key, (record, request, _) in result.items():
         activity, index, _ = key
         url = record["prior_pointers"]["print"]
         prior_hash = re.fullmatch(rf"/media/{activity}/print-{index}(?:-({HASH}))?\.png", url)[1]
+        parent = (activity, index, prior_hash)
+        if parent in children:
+            fail("forked committed history")
+        children[parent] = key
         if prior_hash is None:
             # Stable predecessors cannot mix a versioned preview or thumb.
             expected = {"print": f"/media/{activity}/print-{index}.png",
@@ -391,37 +405,162 @@ def scan_history(root, state, requests, *, current_job=None, reserve_bytes=0):
                 fail("cyclic committed history")
             visited.add(key)
             key = edges[key]
+    # Every private identity must correspond to exactly one committed job,
+    # except the prospective record during the final pre-commit recheck.
+    expected = {(a, str(i), h + ".json") for a, i, h in result}
+    if current_job is not None:
+        pending = decode(read_bytes(current_job / "intent.json", MAX_MANIFEST))
+        record = pending["record"]
+        expected.add((record["activity_id"], str(record["page_index"]),
+                      record["identities"]["print"]["sha256"] + ".json"))
+    seen = set()
+    activities = {a for a, _, _ in expected}
+    slots = {(a, i) for a, i, _ in expected}
+    for activity_dir in state.iterdir():
+        if activity_dir.name in {"requests", "staged"}:
+            continue
+        if activity_dir.name not in activities:
+            fail("private identity lacks committed request binding (orphan directory)")
+        existing_dir(activity_dir)
+        for slot_dir in activity_dir.iterdir():
+            if (activity_dir.name, slot_dir.name) not in slots:
+                fail("orphan private slot directory")
+            existing_dir(slot_dir)
+            for record_path in slot_dir.iterdir():
+                key = (activity_dir.name, slot_dir.name, record_path.name)
+                if key not in expected or len(seen) > MAX_HISTORY_JOBS:
+                    fail("private identity lacks committed request binding (orphan)")
+                seen.add(key)
+    if seen != expected:
+        fail("missing private identity record")
     return result
 
 
-def media_file(root, activity, slot, role, url):
+def history_tips(history):
+    """Unique terminal record for each slot, independently of catalogue order."""
+    tips = {(activity, index, h): record for (activity, index, h), (record, _, _) in history.items()}
+    for (activity, index, _), (record, _, _) in history.items():
+        prior = re.fullmatch(rf"/media/{activity}/print-{index}(?:-({HASH}))?\.png",
+                             record["prior_pointers"]["print"])[1]
+        if prior is not None:
+            tips.pop((activity, index, prior), None)
+    result = {}
+    for (activity, index, _), record in tips.items():
+        if (activity, index) in result:
+            fail("forked committed tips")
+        result[activity, index] = record["pointers"]
+    return result
+
+
+def legacy_safe_print(root, activity, index, url):
+    """Historical print-only migration; never admit it as a replacement target."""
+    if not isinstance(url, str) or "-a4-safe-" not in url:
+        return False
+    stem = "print" if index is None else f"print-{index}"
+    match = re.fullmatch(rf"/media/{re.escape(activity)}/{stem}-a4-safe-({HASH})\.png", url)
+    if (not matches(r"[a-z0-9]+(?:-[a-z0-9]+)*", activity) or not match
+            or (index is not None and not 1 <= index <= 12) or root is None
+            or digest(read_bytes(root / "public" / url[1:])) != match[1]):
+        fail("historical A4-safe print identity mismatch")
+    return True
+
+
+def legacy_single_media(root, activity, role, url):
+    """Recognize only the two retired single-page content-addressed paths."""
+    if not isinstance(url, str) or role not in ("print", "preview"):
+        return False
+    stem, suffix = ("print-a4", "png") if role == "print" else ("preview", "webp")
+    if not re.search(rf"/{stem}-{HASH}", url):
+        return False
+    match = re.fullmatch(rf"/media/{re.escape(activity)}/{stem}-({HASH})\.{suffix}", url)
+    if (not matches(r"[a-z0-9]+(?:-[a-z0-9]+)*", activity) or not match or root is None
+            or digest(read_bytes(root / "public" / url[1:])) != match[1]):
+        fail("historical single media identity mismatch")
+    return True
+
+
+def verify_current_tips(catalog, history, *, require_all=False, root=None):
+    """Check current pointer identity, not equality with old catalogue snapshots.
+
+    Historic slot_identity remains usable for old receipts. Absent archived
+    entries require the independent lifecycle verifier, never an inferred tip.
+    """
+    tips = history_tips(history)
+    for entry in catalog:
+        activity = entry["id"]
+        pages = entry.get("pages")
+        if not isinstance(pages, list):
+            if any(a == activity for a, _ in tips):
+                fail("current activity lost replacement slots")
+            legacy = {
+                "print": legacy_safe_print(root, activity, None, entry.get("print"))
+                         or legacy_single_media(root, activity, "print", entry.get("print")),
+                "preview": legacy_single_media(root, activity, "preview", entry.get("preview")),
+            }
+            if any(isinstance(entry.get(k), str) and re.search(rf"-{HASH}\.(?:png|webp)", entry[k])
+                   for k in ("print", "preview", "thumb") if not legacy.get(k)):
+                fail("current version lacks committed tip")
+            continue
+        if not pages or not isinstance(pages[0], dict) or any(
+                entry.get(k) != pages[0].get(k) for k in ("print", "preview")):
+            fail("first-page aliases mismatch")
+        has_history = any(a == activity for a, _ in tips)
+        for index, page in enumerate(pages, 1):
+            if not isinstance(page, dict):
+                fail("invalid current page")
+            pointers = {k: page.get(k) for k in ("print", "preview")}
+            if index == 1:
+                pointers["thumb"] = entry.get("thumb")
+            tip = tips.pop((activity, index), None)
+            if tip is not None:
+                if pointers != tip:
+                    fail("current slot is not the committed tip")
+            else:
+                legacy = legacy_safe_print(root, activity, index, pointers["print"])
+                if legacy and (has_history or pointers["preview"] != f"/media/{activity}/preview-{index}.webp"
+                               or (index == 1 and pointers["thumb"] != f"/media/{activity}/thumb.webp")):
+                    fail("historical A4-safe print is not an unversioned slot")
+                if any(isinstance(v, str) and re.search(rf"-{HASH}\.(?:png|webp)$", v)
+                       for k, v in pointers.items() if k != "print" or not legacy):
+                    fail("current version lacks committed tip")
+    if require_all and tips:
+        fail("history without current activity; lifecycle verification required")
+    if any(a in {e["id"] for e in catalog} for a, _ in tips):
+        fail("current activity lost replacement slots")
+
+
+def media_file(root, activity, slot, role, url, *, read=None):
+    if read is None:
+        read = read_bytes
     suffix = "png" if role == "print" else "webp"
     stem = role if role == "thumb" else f"{role}-{slot}"
     pattern = rf"/media/{activity}/{stem}(?:-({HASH}))?\.{suffix}"
     if not matches(pattern, url):
         fail("invalid exact media pointer")
     match = re.fullmatch(pattern, url)
-    data = read_bytes(root / "public" / url[1:])
+    data = read(root / "public" / url[1:])
     if match[1] and digest(data) != match[1]:
         fail("media hash mismatch")
     return data, match[1]
 
 
-def slot_identity(root, state, activity, index, page, thumb_url, *, history=None):
+def slot_identity(root, state, activity, index, page, thumb_url, *, history=None, read=None):
+    if read is None:
+        read = read_bytes
     if not isinstance(page, dict) or "print" not in page or "preview" not in page:
         fail("invalid page")
-    printed, ph = media_file(root, activity, index, "print", page["print"])
-    preview, vh = media_file(root, activity, index, "preview", page["preview"])
+    printed, ph = media_file(root, activity, index, "print", page["print"], read=read)
+    preview, vh = media_file(root, activity, index, "preview", page["preview"], read=read)
     if bool(ph) != bool(vh):
         fail("mixed version within a slot")
     result = {"print": identity(printed), "preview": identity(preview)}
     if index == 1:
-        thumb, th = media_file(root, activity, 1, "thumb", thumb_url)
+        thumb, th = media_file(root, activity, 1, "thumb", thumb_url, read=read)
         if bool(ph) != bool(th):
             fail("inconsistent first-page thumb version")
         result["thumb"] = identity(thumb)
     if ph:
-        record = decode(read_bytes(state / activity / str(index) / f"{ph}.json", MAX_MANIFEST))
+        record = decode(read(state / activity / str(index) / f"{ph}.json", MAX_MANIFEST))
         validate_record(record, activity, index, ph)
         if record["pointers"] != {"print": page["print"], "preview": page["preview"],
                                   **({"thumb": thumb_url} if index == 1 else {})}:
@@ -434,7 +573,7 @@ def slot_identity(root, state, activity, index, page, thumb_url, *, history=None
         source_name = record["source_filename"]
     else:
         source_name = f"source-{index}.png"
-    source = read_bytes(root / "originals" / activity / source_name)
+    source = read(root / "originals" / activity / source_name)
     result["master"] = identity(source)
     if ph and record["identities"] != result:
         fail("private identity mismatch")
@@ -557,6 +696,7 @@ def _replace_locked(root, request_id, approved_manifest_sha256, eligible_ids, ch
     ids = [e["id"] for e in catalog]
     if len(set(ids)) != len(ids) or activity not in ids:
         fail("missing or duplicate activity")
+    verify_current_tips(catalog, history, require_all=True, root=root)
     position = ids.index(activity)
     entry = catalog[position]
     importer.validate_metadata(entry, frozenset(v["id"] for v in categories["categories"]),
