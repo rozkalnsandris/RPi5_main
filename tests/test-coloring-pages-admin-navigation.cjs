@@ -17,10 +17,16 @@ assert.match(html,/\.category-chip\{[^}]*min-width:0[^}]*max-width:100%[^}]*font
 assert.match(html,/\.category-chip>span\{min-width:0;overflow-wrap:anywhere\}/);
 assert.match(html,/\.category-chip button\{[^}]*flex:0 0 32px[^}]*width:32px;height:32px;min-width:32px;min-height:32px[^}]*font-size:17px/);
 assert.match(html,/\.category-chip button:hover,\.category-chip button:focus-visible\{[^}]*outline:/);
-assert.match(html,/\.topic-picker>summary\{[^}]*min-height:40px/);
+assert.match(html,/\.topic-picker>summary\{[^}]*min-height:48px/);
 assert.match(html,/\.topic-picker>summary>span:first-child\{min-width:0;overflow-wrap:anywhere\}/);
 assert.match(html,/\.topic-picker>summary:focus-visible\{[^}]*outline:/);
-assert.match(html,/\.topic-option\{[^}]*min-height:44px/,"checkbox row target remains unchanged");
+assert.match(html,/\.topic-option\{[^}]*min-height:44px/,"toggle chip target remains touchable");
+assert.match(html,/\.topic-option:has\(input:checked\)\{[^}]*background:var\(--blue\)/,"selected choice chip is filled");
+assert.match(html,/\.toggle-chip\[aria-pressed="true"\]\{[^}]*background:var\(--blue\)/,"pressed toggle chip is filled");
+assert.match(html,/\.chip-group\{[^}]*flex-wrap:wrap[^}]*gap:8px/,"choice chips wrap cleanly");
+assert.match(html,/\.classification-apply-bar\{[^}]*position:sticky[^}]*bottom:12px/,"Apply bar stays reachable");
+assert.match(html,/\.diff-chip\.added\{/,"suggested additions are highlighted");
+assert.match(html,/id="classificationFilterChips" class="classification-filter-chips"/,"status filter chips present");
 assert.match(html,/\.primary,\.secondary,\.danger\{min-height:44px\}/,"global primary and destructive action sizing unchanged");
 for (const id of ["chosenCategories","chosenTopic","editChosenCategories","editChosenTopics"]) {
   assert.ok(html.includes('id="'+id+'" class="category-chips" aria-live="polite"'),id+" shared chip styling and live region");
@@ -593,7 +599,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.equal(h.s.topicReady,true);
   assert.equal(Object.keys(h.s.categoryInputs).length,3);
   assert.equal(h.s.categoryInputs.jahreszeiten.value,"jahreszeiten");
-  assert.equal(h.ids.categoryChoices.children[0].children.length,4,"fieldset has legend and categories");
+  assert.equal(h.ids.categoryChoices.children[0].children[1].children.length,3,"fieldset chip group has categories");
   assert.equal(Object.keys(h.s.topicInputs).length,0,"topics are hidden until a category is chosen");
   h.s.categoryInputs.jahreszeiten.checked=true;h.s.categoryInputs.jahreszeiten.onchange();
   assert.equal(h.ids.categorySummary.textContent,"Choose categories… (1 selected)");
