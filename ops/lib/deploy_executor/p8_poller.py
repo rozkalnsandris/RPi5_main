@@ -18,16 +18,44 @@ from .transport import (
     GitHubHttpsSender,
     GitHubRestClient,
     GitHubTransportError,
+    InstallationToken,
+    InstallationTokenProvider,
     PersistentETagStore,
 )
 
 STATUS_SCHEMA = "rozkalns.deploy-executor-p8-status.v1"
 MAX_OPEN_ISSUES = 100
 REGISTRY_ROOT_FIELDS = frozenset({"schema_version", "execution_enabled", "operations"})
+AUTH_STAGES = frozenset({
+    "preflight", "credential", "provider", "clock", "signer", "installation_probe",
+    "installation_validation", "mint", "token_validation",
+})
+AUTH_REASONS = frozenset({
+    "validation", "http_status", "response", "network", "identity",
+    "scope", "permissions", "expiry", "unexpected",
+})
 
 
 class P8PollerError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True, repr=False)
+class _PollTokenProvider:
+    """One opaque token, scoped to this poll_once invocation only."""
+
+    token: InstallationToken
+
+    def get_installation_token(self) -> InstallationToken:
+        return self.token
+
+
+def _render_auth_failure(exc: AppAuthError) -> str:
+    stage = exc.p8_stage if type(exc.p8_stage) is str and exc.p8_stage in AUTH_STAGES else "preflight"
+    reason = exc.p8_reason if type(exc.p8_reason) is str and exc.p8_reason in AUTH_REASONS else "unexpected"
+    status = exc.p8_http_status
+    suffix = f" http_status={status}" if type(status) is int and 100 <= status <= 599 else ""
+    return f"DEPLOY_EXECUTOR_P8=FAIL error_class=AppAuthError auth_stage={stage} auth_reason={reason}{suffix}"
 
 
 @dataclass(frozen=True)
@@ -125,7 +153,7 @@ def poll_once(
     registry_path: str | Path,
     state_dir: str | Path,
     credential_path: str | Path,
-    token_provider: GitHubAppInstallationTokenProvider | None = None,
+    token_provider: InstallationTokenProvider | None = None,
     sender: GitHubHttpsSender | None = None,
 ) -> PollResult:
     config = load_dry_run_config(config_path)
@@ -135,14 +163,29 @@ def poll_once(
     _validate_registry_gate(registry_path)
 
     state = _validate_state_dir(state_dir)
-    provider = token_provider or GitHubAppInstallationTokenProvider(
-        config=config,
-        private_key=credential_path,
-    )
+    try:
+        provider = token_provider if token_provider is not None else GitHubAppInstallationTokenProvider(
+            config=config,
+            private_key=credential_path,
+        )
+    except AppAuthError as exc:
+        exc.p8_stage = "credential"
+        raise
+    etag_store = PersistentETagStore(state / "etag-cache.json")
+    try:
+        # Mint once per one-shot. The client still validates token format and
+        # expiry on every request; a failure never refreshes or retries it.
+        token = provider.get_installation_token()
+    except AppAuthError:
+        raise
+    except Exception:
+        raise AppAuthError(
+            "installation token provider failed", stage="provider", reason="unexpected"
+        ) from None
     client = GitHubRestClient(
-        token_provider=provider,
+        token_provider=_PollTokenProvider(token),
         sender=sender or GitHubHttpsSender(),
-        etag_store=PersistentETagStore(state / "etag-cache.json"),
+        etag_store=etag_store,
         max_transport_attempts=1,
     )
 
@@ -220,7 +263,10 @@ def run(
             state_dir=state_dir,
             credential_path=credential_path,
         )
-    except (AppAuthError, GitHubTransportError, P8PollerError) as exc:
+    except AppAuthError as exc:
+        print(_render_auth_failure(exc))
+        return 1
+    except (GitHubTransportError, P8PollerError) as exc:
         print(f"DEPLOY_EXECUTOR_P8=FAIL error_class={type(exc).__name__}")
         return 1
     print(render_status(result))

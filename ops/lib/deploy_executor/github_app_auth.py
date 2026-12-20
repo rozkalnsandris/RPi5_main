@@ -20,7 +20,20 @@ OPENSSL = "/usr/bin/openssl"
 
 
 class AppAuthError(RuntimeError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        stage: str | None = None,
+        reason: str = "validation",
+        http_status: int | None = None,
+    ):
+        super().__init__(message)
+        # Keep these distinct from P9SourceTokenStageError.stage and any
+        # other consumer-specific exception metadata.
+        self.p8_stage = stage
+        self.p8_reason = reason
+        self.p8_http_status = http_status
 
 
 @dataclass(frozen=True)
@@ -233,17 +246,23 @@ def https_json_request(
         response = connection.getresponse()
         data = response.read(MAX_RESPONSE_BYTES + 1)
         if len(data) > MAX_RESPONSE_BYTES:
-            raise AppAuthError("GitHub App auth response exceeds size limit")
+            raise AppAuthError(
+                "GitHub App auth response exceeds size limit", reason="response",
+                http_status=response.status,
+            )
         response_headers = {key.lower(): value for key, value in response.getheaders()}
         try:
             value = json.loads(data.decode("utf-8", "strict")) if data else None
         except (UnicodeError, json.JSONDecodeError) as exc:
-            raise AppAuthError("GitHub App auth response is malformed") from exc
+            raise AppAuthError(
+                "GitHub App auth response is malformed", reason="response",
+                http_status=response.status,
+            ) from exc
         return RawResponse(response.status, response_headers, value)
     except AppAuthError:
         raise
     except (OSError, TimeoutError, http.client.HTTPException) as exc:
-        raise AppAuthError("GitHub App auth network request failed") from exc
+        raise AppAuthError("GitHub App auth network request failed", reason="network") from exc
     finally:
         connection.close()
 
@@ -261,32 +280,36 @@ def _request_headers(token: str | None = None) -> dict[str, str]:
 
 def _expect_object(response: RawResponse, status: int, where: str) -> dict[str, Any]:
     if response.status != status:
-        raise AppAuthError(f"{where} returned HTTP {response.status}")
+        raise AppAuthError(
+            f"{where} returned HTTP {response.status}",
+            reason="http_status",
+            http_status=response.status,
+        )
     if type(response.value) is not dict:
-        raise AppAuthError(f"{where} returned a non-object payload")
+        raise AppAuthError(f"{where} returned a non-object payload", reason="response")
     return response.value
 
 
 def validate_installation(payload: Mapping[str, Any], config: DryRunAppConfig) -> None:
     if payload.get("id") != config.installation_id:
-        raise AppAuthError("installation id mismatch")
+        raise AppAuthError("installation id mismatch", reason="identity")
     account = payload.get("account")
     if type(account) is not dict:
-        raise AppAuthError("installation account is missing")
+        raise AppAuthError("installation account is missing", reason="identity")
     if account.get("id") != config.owner_id or account.get("login") != config.owner_login:
-        raise AppAuthError("installation owner mismatch")
+        raise AppAuthError("installation owner mismatch", reason="identity")
     if payload.get("repository_selection") != "selected":
-        raise AppAuthError("installation must use selected repositories")
+        raise AppAuthError("installation must use selected repositories", reason="scope")
     permissions = payload.get("permissions")
     if type(permissions) is not dict:
-        raise AppAuthError("installation permissions are missing")
+        raise AppAuthError("installation permissions are missing", reason="permissions")
     normalized = {str(key): str(value) for key, value in permissions.items()}
     if normalized.get("issues") != "read":
-        raise AppAuthError("installation Issues permission must be read")
+        raise AppAuthError("installation Issues permission must be read", reason="permissions")
     if set(normalized) - {"issues", "metadata"}:
-        raise AppAuthError("installation has unexpected permissions")
+        raise AppAuthError("installation has unexpected permissions", reason="permissions")
     if any(value == "write" for value in normalized.values()):
-        raise AppAuthError("installation contains write permission")
+        raise AppAuthError("installation contains write permission", reason="permissions")
 
 
 def validate_token_response(
@@ -297,33 +320,33 @@ def validate_token_response(
 ) -> InstallationToken:
     token = payload.get("token")
     if type(token) is not str or len(token) < 20 or any(char.isspace() for char in token):
-        raise AppAuthError("installation token is malformed")
+        raise AppAuthError("installation token is malformed", reason="response")
     expires_at = payload.get("expires_at")
     if type(expires_at) is not str:
-        raise AppAuthError("installation token expiry is missing")
+        raise AppAuthError("installation token expiry is missing", reason="expiry")
     try:
         expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise AppAuthError("installation token expiry is invalid") from exc
+        raise AppAuthError("installation token expiry is invalid", reason="expiry") from exc
     if expiry.tzinfo is None:
-        raise AppAuthError("installation token expiry has no timezone")
+        raise AppAuthError("installation token expiry has no timezone", reason="expiry")
     expiry = expiry.astimezone(timezone.utc)
     remaining = int((expiry - now.astimezone(timezone.utc)).total_seconds())
     if not 3000 <= remaining <= 3700:
-        raise AppAuthError("installation token lifetime is outside expected bounds")
+        raise AppAuthError("installation token lifetime is outside expected bounds", reason="expiry")
     permissions = payload.get("permissions")
     if type(permissions) is not dict:
-        raise AppAuthError("installation token permissions are missing")
+        raise AppAuthError("installation token permissions are missing", reason="permissions")
     normalized = {str(key): str(value) for key, value in permissions.items()}
     if normalized.get("issues") != "read":
-        raise AppAuthError("installation token Issues permission must be read")
+        raise AppAuthError("installation token Issues permission must be read", reason="permissions")
     if set(normalized) - {"issues", "metadata"}:
-        raise AppAuthError("installation token has unexpected permissions")
+        raise AppAuthError("installation token has unexpected permissions", reason="permissions")
     if any(value == "write" for value in normalized.values()):
-        raise AppAuthError("installation token contains write permission")
+        raise AppAuthError("installation token contains write permission", reason="permissions")
     repositories = payload.get("repositories")
     if type(repositories) is not list:
-        raise AppAuthError("installation token repository scope is missing")
+        raise AppAuthError("installation token repository scope is missing", reason="scope")
     observed = [
         (row.get("id"), row.get("full_name"))
         for row in repositories
@@ -331,7 +354,7 @@ def validate_token_response(
     ]
     expected = [(config.authorization_repository_id, config.authorization_repository)]
     if observed != expected:
-        raise AppAuthError("installation token repository scope mismatch")
+        raise AppAuthError("installation token repository scope mismatch", reason="scope")
     return InstallationToken(token, expires_at=expiry)
 
 
@@ -350,41 +373,62 @@ class GitHubAppInstallationTokenProvider:
         self.signer = signer
 
     def get_installation_token(self) -> InstallationToken:
-        clock_response = self.requester("GET", "/", _request_headers(), None)
-        if clock_response.status != 200:
-            raise AppAuthError(f"GitHub clock probe returned HTTP {clock_response.status}")
-        server_time = _parse_server_date(clock_response.headers)
-        jwt = build_app_jwt(
-            app_id=self.config.app_id,
-            server_time=server_time,
-            private_key=self.private_key,
-            signer=self.signer,
-        )
-        installation_response = self.requester(
-            "GET",
-            f"/app/installations/{self.config.installation_id}",
-            _request_headers(jwt),
-            None,
-        )
-        installation = _expect_object(
-            installation_response, 200, "GitHub App installation probe"
-        )
-        validate_installation(installation, self.config)
-        body = json.dumps(
-            {
-                "repository_ids": [self.config.authorization_repository_id],
-                "permissions": {"issues": "read"},
-            },
-            separators=(",", ":"),
-        ).encode("utf-8")
-        token_response = self.requester(
-            "POST",
-            f"/app/installations/{self.config.installation_id}/access_tokens",
-            {
-                **_request_headers(jwt),
-                "Content-Type": "application/json",
-            },
-            body,
-        )
-        token_payload = _expect_object(token_response, 201, "installation token mint")
-        return validate_token_response(token_payload, self.config, now=server_time)
+        # Keep the existing server-clock and installation/token validation.
+        # Expose only fixed stage/reason metadata to the P8 log boundary.
+        stage = "clock"
+        try:
+            clock_response = self.requester("GET", "/", _request_headers(), None)
+            if clock_response.status != 200:
+                raise AppAuthError(
+                    f"GitHub clock probe returned HTTP {clock_response.status}",
+                    reason="http_status",
+                    http_status=clock_response.status,
+                )
+            server_time = _parse_server_date(clock_response.headers)
+            stage = "signer"
+            jwt = build_app_jwt(
+                app_id=self.config.app_id,
+                server_time=server_time,
+                private_key=self.private_key,
+                signer=self.signer,
+            )
+            stage = "installation_probe"
+            installation_response = self.requester(
+                "GET",
+                f"/app/installations/{self.config.installation_id}",
+                _request_headers(jwt),
+                None,
+            )
+            installation = _expect_object(
+                installation_response, 200, "GitHub App installation probe"
+            )
+            stage = "installation_validation"
+            validate_installation(installation, self.config)
+            body = json.dumps(
+                {
+                    "repository_ids": [self.config.authorization_repository_id],
+                    "permissions": {"issues": "read"},
+                },
+                separators=(",", ":"),
+            ).encode("utf-8")
+            stage = "mint"
+            token_response = self.requester(
+                "POST",
+                f"/app/installations/{self.config.installation_id}/access_tokens",
+                {
+                    **_request_headers(jwt),
+                    "Content-Type": "application/json",
+                },
+                body,
+            )
+            token_payload = _expect_object(token_response, 201, "installation token mint")
+            stage = "token_validation"
+            return validate_token_response(token_payload, self.config, now=server_time)
+        except AppAuthError as exc:
+            exc.p8_stage = stage
+            raise
+        except Exception:
+            # Do not expose an unexpected requester's exception or credentials.
+            raise AppAuthError(
+                "installation token provider failed", stage=stage, reason="unexpected"
+            ) from None
