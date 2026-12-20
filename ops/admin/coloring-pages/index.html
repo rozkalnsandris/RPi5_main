@@ -712,7 +712,7 @@ html{overflow-y:scroll}
     <label for="replaceFile">Choose corrected PNG</label><span id="replaceFilename">No file selected</span>
   </div>
   <p id="replaceStatus" role="status" aria-live="polite"></p>
-  <div class="dialog-actions"><button id="replacePrepare" class="primary" type="button" disabled>Prepare preview</button><button id="replaceConfirm" class="primary" type="button" disabled>Confirm replacement</button><button id="replaceCancel" class="secondary" type="button">Cancel / close</button></div>
+  <div class="dialog-actions"><button id="replacePrepare" class="primary" type="button" disabled>Prepare preview</button><button id="replaceConfirm" class="primary" type="button" disabled>Confirm replacement</button><button id="replaceRecover" class="primary" type="button" hidden>Recover published replacement</button><button id="replaceCancel" class="secondary" type="button">Cancel / close</button></div>
 </dialog>
 <section id="editDialog" class="container edit-page" data-page="edit" hidden aria-label="Edit catalog entry">
   <a class="back-link" href="#catalog">← Back to catalog</a>
@@ -1496,7 +1496,7 @@ function replacementReset(){
   ["replaceOld","replaceNew"].forEach(function(id){var img=replacementElement(id);img.onload=null;img.onerror=null;img.removeAttribute("src")});
   replacementElement("replaceNew").hidden=true;replacementElement("replaceFile").value="";
   replacementElement("replaceFilename").textContent="No file selected";
-  replacementElement("replacePrepare").disabled=true;replacementElement("replaceConfirm").disabled=true;
+  replacementElement("replacePrepare").disabled=true;replacementElement("replaceConfirm").disabled=true;replacementElement("replaceRecover").hidden=true;
 }
 function replacementControls(s){
   if(replacementSelection!==s)return;
@@ -1504,7 +1504,7 @@ function replacementControls(s){
   replacementElement("replacePrepare").disabled=s.busy||s.blocked||!!s.record||!fileInput.files||!fileInput.files.length;
   fileInput.disabled=s.busy||s.blocked||!!s.record;
   replacementElement("replaceConfirm").disabled=s.busy||s.blocked||!s.record||!s.oldLoaded||!s.newLoaded;
-  replacementElement("replaceCancel").disabled=s.busy;
+  replacementElement("replaceCancel").disabled=s.busy;replacementElement("replaceRecover").hidden=!s.recoverRecord;replacementElement("replaceRecover").disabled=s.busy;
 }
 function replacementMessage(s,message){if(replacementSelection===s)replacementElement("replaceStatus").textContent=message}
 function replacementDataURL(blob){return new Promise(function(resolve,reject){var reader=new FileReader();reader.onload=function(){resolve(reader.result)};reader.onerror=reject;reader.readAsDataURL(blob)})}
@@ -1525,7 +1525,7 @@ async function openReplacement(entry,index,old,print){
   replacementElement("replaceMeta").textContent="ID "+entry.id;
   var img=replacementElement("replaceOld");img.onload=function(){if(replacementSelection===s){s.oldLoaded=true;replacementControls(s)}};img.onerror=function(){s.blocked=true;replacementMessage(s,"Old preview could not be displayed.");replacementControls(s)};img.src="https://ausmalwiese.de"+print;
   replacementElement("replaceDialog").showModal();replacementMessage(s,"Checking replacement status…");replacementControls(s);
-  try{var d=await adminFetch("/api/catalog/replacement/active");if(replacementSelection!==s)return;if(d.active){if(d.active.state==="PREPARED"&&d.active.activity_id===s.id&&d.active.page_index===s.index)await replacementShowPrepared(s,d.active);else{s.blocked=true;replacementMessage(s,"Another replacement is active or unresolved. Reopen its page for review.")}}else replacementMessage(s,"Select one corrected PNG.")}
+  try{var d=await adminFetch("/api/catalog/replacement/active");if(replacementSelection!==s)return;if(d.active){if(d.active.state==="PREPARED"&&d.active.activity_id===s.id&&d.active.page_index===s.index)await replacementShowPrepared(s,d.active);else if(d.active.state==="DISPATCHING"){s.blocked=true;s.recoverRecord=d.active;replacementMessage(s,"A replacement was published but not released, so publishing is blocked. Recover it to unblock publishing.")}else{s.blocked=true;replacementMessage(s,"Another replacement is active or unresolved. Reopen its page for review.")}}else replacementMessage(s,"Select one corrected PNG.")}
   catch(e){s.blocked=true;replacementMessage(s,e.message)}finally{s.busy=false;replacementControls(s)}
 }
 replacementElement("replaceFile").onchange=function(){
@@ -1552,6 +1552,12 @@ replacementElement("replaceCancel").onclick=async function(){
   s.busy=true;replacementControls(s);
   try{await adminFetch("/api/catalog/replacement/"+s.record.request_id+"/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});if(replacementSelection===s)replacementReset()}
   catch(e){s.blocked=true;s.uncertain=true;replacementMessage(s,e.message+" Close and reopen to check the request status.")}finally{s.busy=false;replacementControls(s)}
+};
+replacementElement("replaceRecover").onclick=async function(){
+  var s=replacementSelection;if(!s||s.busy||!s.recoverRecord)return;
+  s.busy=true;replacementControls(s);replacementMessage(s,"Checking the published replacement and releasing it…");
+  try{var result=await adminFetch("/api/catalog/replacement/"+s.recoverRecord.request_id+"/recover",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});if(replacementSelection!==s)return;if(result.state!=="VERIFIED")throw new Error("Replacement recovery is unresolved.");replacementReset();showCatalogFeedback("Replacement recovered; publishing is unblocked.");editBaseline="";await loadCatalog();populateEdit()}
+  catch(e){s.blocked=true;replacementMessage(s,e.message)}finally{s.busy=false;replacementControls(s)}
 };
 replacementElement("replaceDialog").oncancel=function(event){event.preventDefault();replacementElement("replaceCancel").onclick()};
 
