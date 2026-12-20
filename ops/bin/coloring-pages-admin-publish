@@ -2349,17 +2349,50 @@ def write_catalog(entries: list[dict], expected_sha256: str) -> str:
     return new_sha256
 
 
-def apply_classification_changes(raw, expected_sha256):
-    """Apply reviewed Category/Topic additions to the LIVE catalog.
+CLASSIFICATION_SOURCES = {"apply-all", "approve-single", "bulk-approve"}
 
-    Additive only: a change may add Categories/Topics but never remove or
-    reorder existing memberships and never change the primary Category.
+
+def classification_change_log(lines):
+    """Append JSON-lines audit records for saved classification changes.
+
+    Best effort after a successful catalog write: returns None on success or
+    an error string; never rolls the catalog back.
+    """
+    try:
+        STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+        path = STATE / "classification-changes.log"
+        if path.is_symlink():
+            return "classification change log path is unsafe"
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT
+                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as handle:
+            for line in lines:
+                handle.write(json.dumps(line, ensure_ascii=False, sort_keys=True) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        return None
+    except OSError as exc:
+        return f"classification change log failed: {exc}"
+
+
+def apply_classification_changes(raw, expected_sha256):
+    """Apply reviewed Category/Topic changes to the LIVE catalog.
+
+    source=apply-all (one-press auto suggestions) is additive only: never
+    remove/reorder memberships, never change the primary Category.
+    source=approve-single/bulk-approve saves exactly the card after-state the
+    owner reviewed, including manual removals. Every saved page is appended
+    to STATE/classification-changes.log (JSON lines).
     Returns None when the catalog or taxonomy snapshot is stale.
     Caller must hold the catalog lock.
     """
     keys = {"catalog_sha256", "category_sha256", "topic_sha256", "links_sha256", "changes"}
-    if not isinstance(raw, dict) or set(raw) != keys:
+    if not isinstance(raw, dict) or set(raw) not in (keys, keys | {"source"}):
         stop("classification apply request keys are invalid")
+    source = raw.get("source", "apply-all")
+    if source not in CLASSIFICATION_SOURCES:
+        stop("classification apply source is invalid")
+    manual = source != "apply-all"
     for key in ("catalog_sha256", "category_sha256", "topic_sha256", "links_sha256"):
         if not isinstance(raw[key], str) or not re.fullmatch(r"[0-9a-f]{64}", raw[key]):
             stop("classification apply hash is invalid")
@@ -2410,18 +2443,19 @@ def apply_classification_changes(raw, expected_sha256):
         topics = validated_topics(
             change["topics"][0] if isinstance(change["topics"], list) and change["topics"] else "",
             change["topics"], categories, registry)
-        if not topics and categories == before_categories:
+        if not manual and not topics and categories == before_categories:
             stop("classification change must add a category or topic")
         validate_linked_topics(topics, categories, registry, previous=entry)
-        # Additive only, primary Category unchanged.
-        if (categories[:len(before_categories)] != before_categories
+        # Auto apply-all is additive only, primary Category unchanged.
+        if not manual and (categories[:len(before_categories)] != before_categories
                 or topics[:len(before_topics)] != before_topics):
             stop("classification change must only add memberships")
         if categories == before_categories and topics == before_topics:
             unchanged += 1
             continue
         planned.append((entry, categories, topics,
-                        not before_topics, len(categories) > len(before_categories)))
+                        not before_topics, len(categories) > len(before_categories),
+                        list(before_categories), list(before_topics)))
     if not planned:
         return {"status": "unchanged", "catalog_sha256": current_sha256,
                 "changed": 0, "unchanged": unchanged, "backup": None}
@@ -2438,19 +2472,38 @@ def apply_classification_changes(raw, expected_sha256):
         handle.write((json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         os.fsync(handle.fileno())
     filled = added_category = 0
-    for entry, categories, topics, was_missing, category_added in planned:
+    for entry, categories, topics, was_missing, category_added, _bc, _bt in planned:
         entry["categories"] = categories
         entry["category"] = categories[0]
         entry["topics"] = topics
         filled += 1 if was_missing else 0
         added_category += 1 if category_added else 0
     new_sha256 = write_catalog(catalog, current_sha256)
+    stamp_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    log_lines = [{
+        "ts": stamp_iso, "source": source, "id": entry["id"],
+        "title": entry.get("title", ""),
+        "before": {"categories": before_categories, "topics": before_topics},
+        "after": {"categories": categories, "topics": topics},
+        "added_categories": [c for c in categories if c not in before_categories],
+        "removed_categories": [c for c in before_categories if c not in categories],
+        "added_topics": [t for t in topics if t not in before_topics],
+        "removed_topics": [t for t in before_topics if t not in topics],
+        "backup": backup_name,
+        "catalog_sha256_before": current_sha256,
+        "catalog_sha256_after": new_sha256,
+    } for entry, categories, topics, _m, _a, before_categories, before_topics in planned]
+    log_error = classification_change_log(log_lines)
     audit("classification_apply", changed_fields=str(len(planned)),
           previous_catalog_sha256=current_sha256, catalog_sha256=new_sha256)
-    return {"status": "applied", "catalog_sha256": new_sha256,
-            "changed": len(planned), "unchanged": unchanged,
-            "filled_missing_topic": filled, "added_category": added_category,
-            "backup": backup_name}
+    result = {"status": "applied", "catalog_sha256": new_sha256,
+              "changed": len(planned), "unchanged": unchanged,
+              "filled_missing_topic": filled, "added_category": added_category,
+              "backup": backup_name, "source": source,
+              "log": "classification-changes.log"}
+    if log_error:
+        result["log_error"] = log_error
+    return result
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
@@ -4053,11 +4106,22 @@ class Handler(BaseHTTPRequestHandler):
     def handle_classification_apply(self):
         expected_sha256 = self.expected_catalog_sha256()
         raw = self.read_request_json()
-        with acquire_catalog_lock():
-            result = apply_classification_changes(raw, expected_sha256)
-            if result is None:
-                return self.send_error_json(
-                    412, "catalog or taxonomy changed since analysis; analyze again")
+        try:
+            with acquire_catalog_lock():
+                result = apply_classification_changes(raw, expected_sha256)
+        except Stop as exc:
+            classification_change_log([{
+                "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "source": raw.get("source", "apply-all") if isinstance(raw, dict) else "unknown",
+                "status": "failed", "error": str(exc)[:300]}])
+            raise
+        if result is None:
+            classification_change_log([{
+                "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "source": raw.get("source", "apply-all") if isinstance(raw, dict) else "unknown",
+                "status": "failed", "error": "stale catalog or taxonomy snapshot (412)"}])
+            return self.send_error_json(
+                412, "catalog or taxonomy changed since analysis; analyze again")
         sitemap_status, sitemap_phase = ("current", None)
         if result["changed"]:
             sitemap_status, sitemap_phase = sitemap_best_effort()
