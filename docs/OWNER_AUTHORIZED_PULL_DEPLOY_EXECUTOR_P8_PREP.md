@@ -62,6 +62,26 @@ Each poll:
 A `304 Not Modified` is only a polling optimization. It is never accepted as
 fresh authority for a future mutation.
 
+### One-shot token handling and diagnostics (#1670)
+
+Both API reads use the same validated installation token in process memory;
+the next oneshot obtains a fresh token. There is no persistent token cache,
+refresh on failure or retry. The transport still validates token format and
+expiry on each read. One poll now requires one unauthenticated clock probe,
+one installation probe and one token mint, instead of duplicating them.
+This reduces P8's clock-probe budget at a 120-second cadence from about 60
+to about 30 requests per hour; other traffic may still exhaust the shared
+IP quota. It does not prove that the reported December 2026 TokenError
+incident was caused by rate limits.
+
+The failure line exposes only fixed auth stage/reason codes and, when an
+unexpected HTTP response is received, its bounded numeric status. A 403
+or 429 terminates the current poll without retry. No raw exception text,
+HTTP response bodies/headers, JWT, token or credentials are logged.
+Existing deployment/dispatch permissions and timer cadence are unchanged.
+Installation of the reviewed source requires a separate exact LIVE decision;
+verify subsequent naturally scheduled poll outcomes before claiming recovery.
+
 ## Hard P8 mutation disable
 
 P8 intentionally has no production execution authority.
