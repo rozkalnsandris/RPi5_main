@@ -51,9 +51,9 @@ class _PollTokenProvider:
 
 
 def _render_auth_failure(exc: AppAuthError) -> str:
-    stage = exc.stage if type(exc.stage) is str and exc.stage in AUTH_STAGES else "preflight"
-    reason = exc.reason if type(exc.reason) is str and exc.reason in AUTH_REASONS else "unexpected"
-    status = exc.http_status
+    stage = exc.p8_stage if type(exc.p8_stage) is str and exc.p8_stage in AUTH_STAGES else "preflight"
+    reason = exc.p8_reason if type(exc.p8_reason) is str and exc.p8_reason in AUTH_REASONS else "unexpected"
+    status = exc.p8_http_status
     suffix = f" http_status={status}" if type(status) is int and 100 <= status <= 599 else ""
     return f"DEPLOY_EXECUTOR_P8=FAIL error_class=AppAuthError auth_stage={stage} auth_reason={reason}{suffix}"
 
@@ -169,7 +169,7 @@ def poll_once(
             private_key=credential_path,
         )
     except AppAuthError as exc:
-        exc.stage = "credential"
+        exc.p8_stage = "credential"
         raise
     etag_store = PersistentETagStore(state / "etag-cache.json")
     try:
