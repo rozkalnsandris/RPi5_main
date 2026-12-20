@@ -323,17 +323,19 @@ def validate_token_response(
         raise AppAuthError("installation token is malformed", reason="response")
     expires_at = payload.get("expires_at")
     if type(expires_at) is not str:
-        raise AppAuthError("installation token expiry is missing", reason="expiry")
+        raise AppAuthError("installation token expiry is missing", reason="expiry_missing")
     try:
         expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise AppAuthError("installation token expiry is invalid", reason="expiry") from exc
+        raise AppAuthError("installation token expiry is invalid", reason="expiry_invalid") from exc
     if expiry.tzinfo is None:
-        raise AppAuthError("installation token expiry has no timezone", reason="expiry")
+        raise AppAuthError("installation token expiry has no timezone", reason="expiry_timezone")
     expiry = expiry.astimezone(timezone.utc)
     remaining = int((expiry - now.astimezone(timezone.utc)).total_seconds())
-    if not 3000 <= remaining <= 3700:
-        raise AppAuthError("installation token lifetime is outside expected bounds", reason="expiry")
+    if remaining < 3000:
+        raise AppAuthError("installation token lifetime is below expected bounds", reason="expiry_too_short")
+    if remaining > 3700:
+        raise AppAuthError("installation token lifetime is above expected bounds", reason="expiry_too_long")
     permissions = payload.get("permissions")
     if type(permissions) is not dict:
         raise AppAuthError("installation token permissions are missing", reason="permissions")
@@ -422,8 +424,14 @@ class GitHubAppInstallationTokenProvider:
                 body,
             )
             token_payload = _expect_object(token_response, 201, "installation token mint")
+            # Validate the one-hour lifetime against the response that actually
+            # minted this token, not the earlier (potentially stale) root Date.
+            # Missing/invalid mint Date fails closed; never fall back to the
+            # unauthenticated clock probe or widen the expiry window.
+            stage = "mint_clock"
+            mint_time = _parse_server_date(token_response.headers)
             stage = "token_validation"
-            return validate_token_response(token_payload, self.config, now=server_time)
+            return validate_token_response(token_payload, self.config, now=mint_time)
         except AppAuthError as exc:
             exc.p8_stage = stage
             raise
