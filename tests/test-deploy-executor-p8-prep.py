@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import base64
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
+import io
 import json
 from pathlib import Path
 import shutil
@@ -9,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ops" / "lib"))
@@ -18,10 +22,11 @@ from deploy_executor.github_app_auth import (
     GitHubAppInstallationTokenProvider,
     RawResponse,
     build_app_jwt,
+    https_json_request,
     load_dry_run_config,
 )
-from deploy_executor.p8_poller import P8PollerError, poll_once
-from deploy_executor.transport import HTTPResponse, InstallationToken
+from deploy_executor.p8_poller import P8PollerError, poll_once, run
+from deploy_executor.transport import HTTPResponse, InstallationToken, TokenError
 
 FIXTURES = ROOT / "tests" / "fixtures" / "deploy_executor"
 CONFIG = ROOT / "ops" / "deploy" / "executor-p8-dry-run-config.json"
@@ -82,6 +87,32 @@ class FakeRequester:
                 },
             )
         raise AssertionError((method, path))
+
+
+class IncidentRequester(FakeRequester):
+    """Offline auth response with fresh fixture time and injected failure."""
+
+    def __init__(self, *, failure=None):
+        super().__init__()
+        self.failure = failure
+        self.now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def __call__(self, method, path, headers, body):
+        response = super().__call__(method, path, headers, body)
+        date = format_datetime(self.now, usegmt=True)
+        stage = "clock" if path == "/" else "mint" if method == "POST" else "installation_probe"
+        if self.failure in ((stage, 403), (stage, 429)):
+            return RawResponse(self.failure[1], {"date": date}, {"message": "SENSITIVE_FIXTURE"})
+        value = response.value
+        if stage == "mint":
+            value = dict(value)
+            expiry = self.now + timedelta(hours=1)
+            if self.failure == "expiry":
+                expiry = self.now + timedelta(seconds=1)
+            value["expires_at"] = expiry.isoformat()
+            if self.failure == "scope":
+                value["repositories"] = []
+        return RawResponse(response.status, {"date": date}, value)
 
 
 class StaticTokenProvider:
@@ -218,6 +249,150 @@ class P8PrepTests(unittest.TestCase):
             ("POST", "/app/installations/157217641/access_tokens"),
             [(method, path) for method, path, _headers, _body in requester.calls],
         )
+
+    def test_one_token_mint_per_poll_and_no_cross_invocation_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / "state"
+            state.mkdir(mode=0o700)
+            requester = IncidentRequester()
+            provider = GitHubAppInstallationTokenProvider(
+                config=load_dry_run_config(CONFIG),
+                private_key=self._dummy_key(root),
+                requester=requester,
+                signer=lambda payload, _key: b"signature",
+            )
+            for index in range(2):
+                sender = PollSender(not_modified=bool(index))
+                result = poll_once(
+                    config_path=CONFIG, registry_path=REGISTRY, state_dir=state,
+                    credential_path="/unused", token_provider=provider, sender=sender,
+                )
+                self.assertEqual(result.result, "POLL_NOT_MODIFIED" if index else "POLL_OK")
+                self.assertEqual(len(requester.calls), 3 * (index + 1))
+                self.assertEqual(len(sender.calls), 2)
+                self.assertEqual(sender.calls[0][2]["Authorization"], sender.calls[1][2]["Authorization"])
+            self.assertEqual(sum(call[0] == "POST" for call in requester.calls), 2)
+            for path in state.iterdir():
+                self.assertNotIn("ghs_" + "x" * 40, path.read_text(encoding="utf-8"))
+
+    def test_auth_failures_are_safe_bounded_and_do_not_retry(self):
+        cases = (
+            (("clock", 403), "clock", "http_status", " http_status=403", 1),
+            (("installation_probe", 429), "installation_probe", "http_status", " http_status=429", 2),
+            (("mint", 403), "mint", "http_status", " http_status=403", 3),
+            (("mint", 429), "mint", "http_status", " http_status=429", 3),
+            ("expiry", "token_validation", "expiry", "", 3),
+            ("scope", "token_validation", "scope", "", 3),
+        )
+        for failure, stage, reason, status, calls in cases:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                state = root / "state"
+                state.mkdir(mode=0o700)
+                requester = IncidentRequester(failure=failure)
+                provider = GitHubAppInstallationTokenProvider(
+                    config=load_dry_run_config(CONFIG),
+                    private_key=self._dummy_key(root),
+                    requester=requester,
+                    signer=lambda payload, _key: b"signature",
+                )
+                sender = PollSender()
+                output = io.StringIO()
+                with patch("deploy_executor.p8_poller.GitHubAppInstallationTokenProvider", return_value=provider), \
+                     patch("deploy_executor.p8_poller.GitHubHttpsSender", return_value=sender), \
+                     redirect_stdout(output):
+                    exit_code = run(config_path=CONFIG, registry_path=REGISTRY,
+                                    state_dir=state, credential_path="/unused")
+                self.assertEqual(exit_code, 1)
+                self.assertEqual(output.getvalue(),
+                    f"DEPLOY_EXECUTOR_P8=FAIL error_class=AppAuthError auth_stage={stage} auth_reason={reason}{status}\n")
+                self.assertNotIn("SENSITIVE_FIXTURE", output.getvalue())
+                self.assertNotIn("ghs_", output.getvalue())
+                self.assertEqual(len(requester.calls), calls)
+                self.assertEqual(sender.calls, [])
+                self.assertEqual(list(state.iterdir()), [])
+
+    def test_signer_failure_does_not_log_untrusted_exception_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / "state"
+            state.mkdir(mode=0o700)
+            requester = IncidentRequester()
+            def fail_signer(_payload, _key):
+                raise RuntimeError("SENSITIVE_FIXTURE")
+            provider = GitHubAppInstallationTokenProvider(
+                config=load_dry_run_config(CONFIG), private_key=self._dummy_key(root),
+                requester=requester, signer=fail_signer,
+            )
+            output = io.StringIO()
+            with patch("deploy_executor.p8_poller.GitHubAppInstallationTokenProvider", return_value=provider), redirect_stdout(output):
+                self.assertEqual(run(config_path=CONFIG, registry_path=REGISTRY,
+                                     state_dir=state, credential_path="/unused"), 1)
+            self.assertEqual(output.getvalue(),
+                "DEPLOY_EXECUTOR_P8=FAIL error_class=AppAuthError auth_stage=signer auth_reason=unexpected\n")
+            self.assertEqual(len(requester.calls), 1)
+            self.assertEqual(list(state.iterdir()), [])
+
+    def test_non_json_rate_limit_retains_only_numeric_status(self):
+        class NonJsonResponse:
+            status = 429
+            def read(self, _limit):
+                return b"SENSITIVE_FIXTURE"
+            def getheaders(self):
+                return [("X-Private", "SENSITIVE_FIXTURE")]
+
+        class FakeConnection:
+            def request(self, *args, **kwargs):
+                pass
+            def getresponse(self):
+                return NonJsonResponse()
+            def close(self):
+                pass
+
+        with patch("deploy_executor.github_app_auth.http.client.HTTPSConnection", return_value=FakeConnection()):
+            with self.assertRaises(AppAuthError) as ctx:
+                https_json_request("GET", "/", {}, None)
+        self.assertEqual(ctx.exception.reason, "response")
+        self.assertEqual(ctx.exception.http_status, 429)
+        self.assertNotIn("SENSITIVE_FIXTURE", str(ctx.exception))
+
+    def test_auth_log_rejects_unallowlisted_metadata(self):
+        class BadMetadataProvider:
+            def get_installation_token(self):
+                raise AppAuthError(
+                    "SENSITIVE_FIXTURE", stage="SENSITIVE_FIXTURE",
+                    reason="SENSITIVE_FIXTURE", http_status="SENSITIVE_FIXTURE",
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            state.mkdir(mode=0o700)
+            output = io.StringIO()
+            with patch("deploy_executor.p8_poller.GitHubAppInstallationTokenProvider", return_value=BadMetadataProvider()), redirect_stdout(output):
+                self.assertEqual(run(config_path=CONFIG, registry_path=REGISTRY,
+                                     state_dir=state, credential_path="/unused"), 1)
+            self.assertEqual(output.getvalue(),
+                "DEPLOY_EXECUTOR_P8=FAIL error_class=AppAuthError auth_stage=preflight auth_reason=unexpected\n")
+            self.assertEqual(list(state.iterdir()), [])
+
+    def test_expired_cached_token_fails_closed_before_api_read(self):
+        class ExpiredProvider:
+            calls = 0
+            def get_installation_token(self):
+                self.calls += 1
+                return InstallationToken("fixture-not-a-real-token", datetime.now(timezone.utc) - timedelta(seconds=1))
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state"
+            state.mkdir(mode=0o700)
+            provider = ExpiredProvider()
+            sender = PollSender()
+            with self.assertRaises(TokenError):
+                poll_once(config_path=CONFIG, registry_path=REGISTRY, state_dir=state,
+                          credential_path="/unused", token_provider=provider, sender=sender)
+            self.assertEqual(provider.calls, 1)
+            self.assertEqual(sender.calls, [])
+            self.assertEqual(list(state.iterdir()), [])
 
     def test_poller_reads_repository_and_candidates_but_cannot_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
