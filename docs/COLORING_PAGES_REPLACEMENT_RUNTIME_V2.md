@@ -1,10 +1,11 @@
 # Coordinated production replacement v2
 
-Tracking #1657 and rozkalnsandris/coloring-pages#676; application counterpart
+Tracking #1657 and rozkalnsandris/coloring-pages#676; initial application counterpart
 [PR #679](https://github.com/rozkalnsandris/coloring-pages/pull/679) at exact head
-`3ec3e6051cbc86b839a2fbfa6dd4714fca0a26b0`. RPi baseline
-`271eff38e3e1b891502817d1c66c91ec4a7ee17c`. Both source PRs are one coordinated
-candidate. Do not merge either independently or regard source acceptance as
+`3ec3e6051cbc86b839a2fbfa6dd4714fca0a26b0`. The corrective coordinated candidate is
+[coloring-pages PR #680](https://github.com/rozkalnsandris/coloring-pages/pull/680)
+head `206b50a9ec1eb2f0b53834e8eae0126aec32667f`, RPi base
+`d69f8ba4254c643bfd9331cb71e5077af049ca28`. Both corrective PRs are one coordinated candidate. Do not merge either independently or regard source acceptance as
 production enablement.
 
 ## Source integration
@@ -299,3 +300,55 @@ They retain exact successor-delta and rejection tests and explicitly reject
 the current guarded core as an unexpected predecessor. The renderer source,
 private bindings, historical release pins and deployment gates are unchanged.
 No installed source, configuration or importer-image pin is changed by this correction.
+
+## First precommit dispatch recovery (#1657)
+
+A read-only investigation found an unresolved DISPATCH_INTENT with a still
+unchanged original catalogue/sitemap, empty external checkpoint, zero writer
+history, no worker-start/result or worker container, and two unrelated legacy
+single-page pointers. The deterministic old-worker current-tip check rejected
+those pointers; no retained Docker events were available to establish the
+historical process exit reason. The reviewed worker/host recognize exactly
+`/media/<id>/print-a4-<sha256>.png` and
+`/media/<id>/preview-<sha256>.webp` on singles, only when content bytes match.
+They do not change targets, historical multipage grammar, or committed tips.
+
+The worker source aggregate is
+`075b4b02b6c3ab7eb4a15dc10adf28b4780d7298063327f3aa78f2e4333837fa`.
+Worker source/tests alone do not trigger the public application deploy.
+A separately authorized, reviewed immutable image, installed runtime/source
+participant pins and corresponding coverage attestation are required.
+
+The new offline operator module is **not installed, exposed by ADMIN, or
+automatically invoked**. It supports only the very first interrupted request
+with a wholly empty checkpoint/ledger and exact DISPATCH_INTENT, not an
+ambiguous or post-start failure. A future explicit owner gate must authorize
+fencing the existing ADMIN unit (inactive, runtime-masked, no PIDs), proving
+the exact named worker absent, and holding the existing root-owned maintenance
+then backup flock descriptions and the same publication inode. No process or
+container is started by the recovery function. The operator must stage only
+the reviewed recovery module in a root-controlled location and import it as
+the publication user with the **old, still-installed, verified** runtime libs
+and inherited root lock descriptors, before any runtime or participant repin.
+The module verifies the existing attestation and executor digest against the
+old seal; never substitute new pins into the outstanding request.
+
+`production(token, maintenance_fd, backup_fd)` returns only the digest of
+the exact read-only proof; after a separate exact digest authorization,
+`production(..., expected_sha256=...)` recomputes it under the same guards.
+A different token, nonempty checkpoint, worker-start/result, any alternate
+reservation/ledger entry, changed catalogue/registry/sitemap/media, partial
+stage, or evidence mismatch blocks. The actual upload remains in its existing
+request directory. Archive the original dispatch record, full stage, sealed
+evidence, manifest and prepared inbox bytes under
+`state/admin-publish/page-replacements/<token>/aborted-dispatch/`. Record
+CANCELLED (not VERIFIED/NO_CHANGE); copy the original administrative record,
+keep its prepared/upload bytes, then move the unchanged reservation chain
+last. No deletion, retry, fabricated terminal chain, checkpoint change or
+public mutation. Interruption before barrier release preserves the existing
+active reservation; STOP, no automatic recovery retry. Backup/restore keeps
+the private archive as ordinary content inventory without treating it as a
+committed replacement. Subsequent requests must be newly prepared, never replay
+the cancelled token. Actual service fencing/unfencing, recovery, install,
+repin and subsequent user replacement remain separately owner-gated; this PR
+performs none of them.

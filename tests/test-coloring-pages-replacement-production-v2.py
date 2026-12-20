@@ -26,6 +26,7 @@ sys.path.insert(0,str(ROOT/'ops/lib'))
 import coloring_pages_replacement_coordinator_v2 as coordinator
 import coloring_pages_replacement_runtime_v2 as runtime
 import coloring_pages_replacement_backup_v2 as backup
+import coloring_pages_replacement_precommit_recovery_v2 as recovery
 runtime_source=Path(os.environ['REPLACEMENT_RUNTIME_COUNTERPART']).resolve(strict=True)
 loader=SourceFileLoader('replacement_fixture_1655',str(ROOT/'tests/test-coloring-pages-replacement-integration-1655.py'))
 spec=importlib.util.spec_from_loader(loader.name,loader)
@@ -225,7 +226,32 @@ class Tests(unittest.TestCase):
         # activity a replacement target or remove its old immutable print.
         target_id=f.catalog()[0]['id'];legacy_id=fixture.OTHER
         f.import_activity(legacy_id,(10,20))
+        # Actual unrelated single-page imports with the two retired spellings.
+        single_roles=(('7654321','print','print-a4','png'),('8765432','preview','preview','webp'))
+        for ident,_,_,_ in single_roles:
+            f.import_activity(ident,(31,))
         entries=f.catalog();legacy=next(e for e in entries if e['id']==legacy_id)
+        singles=[]
+        for ident,role,stem,suffix in single_roles:
+            entry=next(e for e in entries if e['id']==ident)
+            self.assertNotIn('pages',entry)
+            original=root/('public'+entry[role])
+            url=f'/media/{ident}/{stem}-{pub.sha(original.read_bytes())}.{suffix}'
+            shutil.copy2(original,root/('public'+url))
+            entry[role]=url
+            coordinator.retained.verify_tips([entry],{},root=root)
+            for invalid in (url+'?x=1',url.replace(ident,'1234567'),
+                            url.replace(stem+'-','unknown-'),url.replace(pub.sha(original.read_bytes()),'0'*64)):
+                with self.assertRaises((reservation.Block, OSError, writer.ReplacementError)):
+                    coordinator.retained.verify_tips([dict(entry,**{role:invalid})],{},root=root)
+            with self.assertRaises(reservation.Block):
+                coordinator.retained.verify_tips([dict(entry,thumb=f'/media/{ident}/thumb-{"0"*64}.webp')],{},root=root)
+            copied=root/('public'+url)
+            copied.write_bytes(b'corrupt')
+            with self.assertRaises(reservation.Block):
+                coordinator.retained.verify_tips([entry],{},root=root)
+            shutil.copy2(original,copied)
+            singles.append(entry)
         old=legacy['pages'][1]['print'];raw=(root/('public'+old)).read_bytes()
         safe=old[:-4]+'-a4-safe-'+pub.sha(raw)+'.png'
         # Preserve the importer's public file modes: f.put() creates private
@@ -354,6 +380,73 @@ class Tests(unittest.TestCase):
             self.assertFalse(any((root/coordinator.ADMIN).iterdir()))
             self.assertEqual(runtime.checkpoint_read(),empty)
             print('PASS actual ADMIN HTTP marker, Origin, Fetch Metadata, CSRF and stale revision rejection')
+            # One isolated interrupted dispatch before worker start, then a
+            # distinct fresh request. Never simulate success for the old token.
+            backend=coordinator.ProductionBackend()
+            prepared=admin.prepare_replacement(backend,target_id,2,sha,raw)
+            token=prepared['request_id']
+            approved={'activity_id':target_id,'page_index':2,'prepared_sha256':prepared['prepared']['sha256']}
+            with patch.object(coordinator.ProductionBackend,'dispatch',
+                              side_effect=reservation.Block('fixture transport stopped before worker')):
+                with self.assertRaises(admin.Stop):
+                    admin.confirm_replacement(backend,token,sha,approved)
+            with backend.locked() as store:
+                def prove():
+                    return recovery.inspect(root,store,token,checkpoint=runtime.checkpoint_read(),
+                        inventory=inventory,executor=backend.executor_digest(),source=backend.writer_source)
+                proof=prove()
+                archive=root/coordinator.ADMIN/token/'aborted-dispatch'
+                self.assertEqual(store.load()['phase'],'DISPATCH_INTENT')
+                with self.assertRaises(reservation.Block): store.ordinary_guard()
+                self.assertFalse(archive.exists())
+                with self.assertRaises(reservation.Block):
+                    recovery.recover_fixture(root,store,token,'0'*64,inventory=inventory,
+                                             executor=backend.executor_digest(),source=backend.writer_source)
+                self.assertFalse(archive.exists())
+                marker=root/'staging'/token/'worker-start.json'
+                pub.write_once(marker,b'{}')
+                with self.assertRaises(reservation.Block): prove()
+                marker.unlink()  # isolated negative-test input only
+                self.assertEqual(prove(),proof)
+                # Interrupted archival in another isolated copy: the active
+                # inode must continue blocking ordinary publication.
+                with tempfile.TemporaryDirectory(prefix=pub.FIXTURE_PREFIX) as copied:
+                    clone=Path(copied)
+                    shutil.copytree(root,clone,dirs_exist_ok=True,copy_function=shutil.copy2)
+                    clone_lock=clone/'state/drive-ingest/.lock'
+                    with reservation.locked_store(clone_lock,os.geteuid(),os.getegid()) as clone_store:
+                        def clone_proof():
+                            return recovery.inspect(clone,clone_store,token,checkpoint=runtime.checkpoint_read(),
+                                inventory=inventory,executor=backend.executor_digest(),source=backend.writer_source)
+                        candidate=clone_proof()
+                        rename=os.rename
+                        def interrupt(source,destination):
+                            if source==clone_store.active:
+                                raise OSError('fixture interruption before barrier release')
+                            return rename(source,destination)
+                        with patch.object(recovery.os,'rename',side_effect=interrupt):
+                            with self.assertRaises(OSError):
+                                recovery.recover_fixture(clone,clone_store,token,recovery.digest(candidate),
+                                    inventory=inventory,executor=backend.executor_digest(),source=backend.writer_source)
+                        self.assertTrue(clone_store.active.exists())
+                        with self.assertRaises(reservation.Block): clone_store.ordinary_guard()
+                        self.assertEqual(pub.sha((clone/'public/catalog.json').read_bytes()),sha)
+                self.assertEqual(recovery.recover_fixture(root,store,token,recovery.digest(proof),
+                    inventory=inventory,executor=backend.executor_digest(),source=backend.writer_source),
+                    recovery.digest(proof))
+                self.assertEqual(pub.sha((archive/'receipt.json').read_bytes()),recovery.digest(proof))
+                self.assertEqual(writer.decode((archive/'admin-dispatch.json').read_bytes())['state'],'DISPATCHING')
+                self.assertEqual(writer.decode((archive/'reservation/current.json').read_bytes())['phase'],'DISPATCH_INTENT')
+                for name in ('stage','sealed','manifest.json','inbox.png','reservation'):
+                    self.assertTrue((archive/name).exists())
+                store.ordinary_guard()
+            self.assertEqual(admin.replacement_record(token)[1]['state'],'CANCELLED')
+            self.assertEqual(pub.sha((root/'public/catalog.json').read_bytes()),sha)
+            self.assertEqual(runtime.checkpoint_read(),empty)
+            self.assertEqual(backup.checkpoint_prefix(root,checkpoint),runtime.EMPTY_PREFIX)
+            with self.assertRaises(admin.ReplacementHTTP):
+                admin.confirm_replacement(backend,token,sha,approved)
+            print('PASS precommit proof, no worker start, exact archive, unchanged checkpoint/catalogue, no replay')
             if browser_mode:
                 from playwright.sync_api import sync_playwright
                 with sync_playwright() as pw:
@@ -388,6 +481,8 @@ class Tests(unittest.TestCase):
                     self.assertFalse((root/coordinator.RES/'active').exists())
                     print('PASS actual HTTP prepare/preview/confirm: '+terminal)
             self.assertEqual(next(e for e in f.catalog() if e['id']==legacy_id),legacy)
+            for entry in singles:
+                self.assertEqual(next(e for e in f.catalog() if e['id']==entry['id']),entry)
             self.assertEqual((root/('public'+safe)).read_bytes(),(root/('public'+old)).read_bytes())
             self.assertEqual(backup.checkpoint_prefix(root,checkpoint),runtime.checkpoint_read()['prefix_sha256'])
             # Offline full extracted inventory validation; never a host restore.
