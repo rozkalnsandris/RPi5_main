@@ -1843,13 +1843,15 @@ def recover_replacement(token):
     the reservation evidence exactly; the reservation directory is archived
     under its request ID, never deleted.
     """
+    if not re.fullmatch(r'[0-9a-f]{32}', token):
+        raise ReplacementHTTP(404, 'Replacement request not found')
     with CREATE_LOCK:
         directory, record = replacement_record(token)
         if record['state'] != 'DISPATCHING' or replacement_active() != record:
             raise ReplacementHTTP(409, 'Replacement cannot be recovered')
         root = PUBLISH_LOCK.parent / '.page-replacement-reservations'
         active = root / 'active'
-        target = root / token
+        target = root / record['request_id']
         try:
             current = json.loads((active / 'current.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
