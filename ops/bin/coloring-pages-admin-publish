@@ -2349,6 +2349,110 @@ def write_catalog(entries: list[dict], expected_sha256: str) -> str:
     return new_sha256
 
 
+def apply_classification_changes(raw, expected_sha256):
+    """Apply reviewed Category/Topic additions to the LIVE catalog.
+
+    Additive only: a change may add Categories/Topics but never remove or
+    reorder existing memberships and never change the primary Category.
+    Returns None when the catalog or taxonomy snapshot is stale.
+    Caller must hold the catalog lock.
+    """
+    keys = {"catalog_sha256", "category_sha256", "topic_sha256", "links_sha256", "changes"}
+    if not isinstance(raw, dict) or set(raw) != keys:
+        stop("classification apply request keys are invalid")
+    for key in ("catalog_sha256", "category_sha256", "topic_sha256", "links_sha256"):
+        if not isinstance(raw[key], str) or not re.fullmatch(r"[0-9a-f]{64}", raw[key]):
+            stop("classification apply hash is invalid")
+    if raw["catalog_sha256"] != expected_sha256:
+        return None
+    changes = raw["changes"]
+    if not isinstance(changes, list) or len(changes) > 1000:
+        stop("classification changes are invalid")
+    catalog, current_sha256 = load_catalog()
+    if current_sha256 != expected_sha256:
+        return None
+    categories_snap = managed_snapshot()
+    topics_snap = topics_snapshot()
+    links_snap = links_snapshot()
+    if not (categories_snap["enabled"] and topics_snap["enabled"] and links_snap["enabled"]):
+        stop("taxonomy is not activated")
+    if (categories_snap["registry_sha256"] != raw["category_sha256"]
+            or topics_snap["registry_sha256"] != raw["topic_sha256"]
+            or links_snap["registry_sha256"] != raw["links_sha256"]
+            or links_snap["category_sha256"] != raw["category_sha256"]
+            or links_snap["topic_sha256"] != raw["topic_sha256"]):
+        return None
+    registry = load_taxonomy()
+    if (registry.get("category_sha256") != raw["category_sha256"]
+            or registry.get("topic_sha256") != raw["topic_sha256"]):
+        return None
+    by_id = {}
+    for entry in catalog:
+        if entry["id"] in by_id:
+            stop("catalog ids are not unique")
+        by_id[entry["id"]] = entry
+    seen = set()
+    planned = []
+    unchanged = 0
+    for change in changes:
+        if not isinstance(change, dict) or set(change) != {"id", "categories", "topics"}:
+            stop("classification change keys are invalid")
+        page_id = validate_catalog_id(change["id"])
+        if page_id in seen or page_id not in by_id:
+            stop("classification change target is invalid")
+        seen.add(page_id)
+        entry = by_id[page_id]
+        before_categories = entry.get("categories", [entry["category"]])
+        before_topics = topic_refs(entry)
+        categories = validated_categories(
+            change["categories"][0] if isinstance(change["categories"], list) and change["categories"] else "",
+            change["categories"], registry)
+        topics = validated_topics(
+            change["topics"][0] if isinstance(change["topics"], list) and change["topics"] else "",
+            change["topics"], categories, registry)
+        if not topics and categories == before_categories:
+            stop("classification change must add a category or topic")
+        validate_linked_topics(topics, categories, registry, previous=entry)
+        # Additive only, primary Category unchanged.
+        if (categories[:len(before_categories)] != before_categories
+                or topics[:len(before_topics)] != before_topics):
+            stop("classification change must only add memberships")
+        if categories == before_categories and topics == before_topics:
+            unchanged += 1
+            continue
+        planned.append((entry, categories, topics,
+                        not before_topics, len(categories) > len(before_categories)))
+    if not planned:
+        return {"status": "unchanged", "catalog_sha256": current_sha256,
+                "changed": 0, "unchanged": unchanged, "backup": None}
+    backup_dir = STATE / "classification-backups"
+    backup_dir.mkdir(mode=0o700, exist_ok=True)
+    if backup_dir.is_symlink() or stat.S_IMODE(backup_dir.lstat().st_mode) != 0o700:
+        stop("classification backup directory is unsafe")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    backup_name = f"catalog-{stamp}-{current_sha256[:8]}.json"
+    backup_path = backup_dir / backup_name
+    fd = os.open(backup_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                 | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "wb", buffering=0) as handle:
+        handle.write((json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        os.fsync(handle.fileno())
+    filled = added_category = 0
+    for entry, categories, topics, was_missing, category_added in planned:
+        entry["categories"] = categories
+        entry["category"] = categories[0]
+        entry["topics"] = topics
+        filled += 1 if was_missing else 0
+        added_category += 1 if category_added else 0
+    new_sha256 = write_catalog(catalog, current_sha256)
+    audit("classification_apply", changed_fields=str(len(planned)),
+          previous_catalog_sha256=current_sha256, catalog_sha256=new_sha256)
+    return {"status": "applied", "catalog_sha256": new_sha256,
+            "changed": len(planned), "unchanged": unchanged,
+            "filled_missing_topic": filled, "added_category": added_category,
+            "backup": backup_name}
+
+
 def png_dimensions(path: Path) -> tuple[int, int]:
     with path.open("rb") as handle:
         head = handle.read(24)
@@ -3875,6 +3979,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.handle_upload()
             if path == "/api/jobs":
                 return self.handle_job()
+            if path == "/api/catalog/classification/apply":
+                return self.handle_classification_apply()
             if path == "/api/catalog/edit":
                 return self.handle_catalog_edit()
             if path == "/api/catalog/archive":
@@ -3943,6 +4049,22 @@ class Handler(BaseHTTPRequestHandler):
         doc, digest = updated
         return self.send_json(200, {"status": "updated", "revision": doc["revision"],
                                     "registry_sha256": digest}, {"ETag": catalog_etag(digest)})
+
+    def handle_classification_apply(self):
+        expected_sha256 = self.expected_catalog_sha256()
+        raw = self.read_request_json()
+        with acquire_catalog_lock():
+            result = apply_classification_changes(raw, expected_sha256)
+            if result is None:
+                return self.send_error_json(
+                    412, "catalog or taxonomy changed since analysis; analyze again")
+        sitemap_status, sitemap_phase = ("current", None)
+        if result["changed"]:
+            sitemap_status, sitemap_phase = sitemap_best_effort()
+        result["sitemap_status"] = sitemap_status
+        result["sitemap_phase"] = sitemap_phase
+        return self.send_json(200, result,
+                              {"ETag": catalog_etag(result["catalog_sha256"])})
 
     def handle_catalog_edit(self):
         expected_sha256 = self.expected_catalog_sha256()
