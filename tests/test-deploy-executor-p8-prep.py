@@ -353,8 +353,8 @@ class P8PrepTests(unittest.TestCase):
         with patch("deploy_executor.github_app_auth.http.client.HTTPSConnection", return_value=FakeConnection()):
             with self.assertRaises(AppAuthError) as ctx:
                 https_json_request("GET", "/", {}, None)
-        self.assertEqual(ctx.exception.reason, "response")
-        self.assertEqual(ctx.exception.http_status, 429)
+        self.assertEqual(ctx.exception.p8_reason, "response")
+        self.assertEqual(ctx.exception.p8_http_status, 429)
         self.assertNotIn("SENSITIVE_FIXTURE", str(ctx.exception))
 
     def test_auth_log_rejects_unallowlisted_metadata(self):
