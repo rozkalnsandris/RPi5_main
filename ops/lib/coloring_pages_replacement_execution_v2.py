@@ -72,6 +72,16 @@ def counterpart():
     return root
 
 
+def public_mode(path):
+    """Make a freshly written public file world-readable (unprivileged nginx must read it)."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        os.fchmod(fd, 0o644)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def participant_inventory(evidence):
     v1.source_pins()
     counterpart()
@@ -260,8 +270,9 @@ def _execute(lock, token, activity, index, prepared, expected_prefix, evidence, 
         store.advance(binding,'LOCAL_VERIFIED','SITEMAP_READY',pub.sitemap_evidence(plan,local))
         write('sitemap-apply-intent.json',pub.sitemap_intent(binding,plan))
         if prior!=xml:
-            partial=root/'public/.replacement-sitemap.partial';pub.write_once(partial,xml,0o644)
+            partial=root/'public/.replacement-sitemap.partial';pub.write_once(partial,xml);public_mode(partial)
             store.check();os.replace(partial,root/'public/sitemap.xml');fsync_dir(partial.parent)
+            require(stat.S_IMODE((root/'public/sitemap.xml').lstat().st_mode)==0o644,'public sitemap mode')
         write('sitemap-apply-receipt.json',pub.sitemap_receipt(binding,plan))
         expected={'/catalog.json':actual,'/sitemap.xml':xml,**media}
         orders={'detail':[p['preview'] for p in checked_entry['pages']], 'print':[p['print'] for p in checked_entry['pages']], 'zip':[p['print'] for p in checked_entry['pages']]}

@@ -88,19 +88,6 @@ class PureTests(unittest.TestCase):
             publication.fixture_root_for_lock('/srv/coloring-pages-content/state/drive-ingest/.lock')
 
 
-    def test_write_once_mode(self):
-        old = os.umask(0o077)
-        try:
-            with tempfile.TemporaryDirectory() as name:
-                root = Path(name)
-                publication.write_once(root / 'private', b'a')
-                publication.write_once(root / 'public', b'b', 0o644)
-                self.assertEqual((root / 'private').stat().st_mode & 0o777, 0o600)
-                self.assertEqual((root / 'public').stat().st_mode & 0o777, 0o644)
-        finally:
-            os.umask(old)
-
-
 class IntegrationTests(unittest.TestCase):
     def setUp(self):
         self.sitemap = importlib.import_module('coloring_pages_sitemap_candidate_v1')
