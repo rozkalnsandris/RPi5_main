@@ -393,7 +393,9 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     ["sport","Sport","evergreen",["fußball"],"lernen"],
     ["berufe","Berufe","evergreen",["feuerwehrmann"],"lernen"],
     ["einsatzfahrzeuge","Einsatzfahrzeuge","evergreen",["feuerwehr","polizei"],"fahrzeuge"],
-    ["obst","Obst","evergreen",["apfel","erdbeere"],"lernen"],
+    ["obst","Obst","evergreen",["apfel","erdbeere","kirsche"],"lernen"],
+    ["kuchen-suesses","Kuchen & Süßes","evergreen",["kuchen","torte","muffin","cupcake","eiscreme","eistüte","eistuete","schokolade","bonbon","lutscher","keks","donut","waffel","süßigkeiten","suessigkeiten","zuckerstange"],"natur"],
+    ["einhoerner","Einhörner","evergreen",["einhorn"],"figuren"],
     ["gemuese","Gemüse","evergreen",["kürbis","karotte","blumenkohl"],"lernen"],
     ["blumen","Blumen","evergreen",["blume","sonnenblume","tulpe"],"lernen"],
     ["lebensraeume","Lebensräume","evergreen",["wald","wiese","pilz","eichel"],"natur"],
@@ -509,6 +511,17 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Monster zum Ausschneiden und Zusammensetzen","lernen","ausschneiden");
   expect("Eule zum Ausschneiden und Zusammensetzen","lernen","ausschneiden");
   expect("Kirche","lernen","kirche");
+  // A cake is not fruit: the dessert head noun beats the fruit word, while
+  // seasonal/figure pages keep their primary Topic with sweets secondary.
+  expect("Kuchen Mit Kirsche","natur","kuchen-suesses");
+  expect("Apfelkuchen","natur","kuchen-suesses");
+  expect("Erdbeertorte","natur","kuchen-suesses");
+  expect("Kirsche","natur","obst");
+  expect("Geburtstagskuchen","natur","kuchen-suesses");
+  expect("Minecraft Kuchen","figuren","blockwelt");
+  expect("Junge und Mädchen backen Kekse","figuren","menschen");
+  expect("Lustige Halloween-Muffins","jahreszeiten","halloween");
+  expect("Kleiner Vampir mit Bonbon","jahreszeiten",undefined);
   // ZIP filename hints still use direct label matches only.
   assert.equal(sug("Schweinefamilie",true).category,undefined,"filename alias hint stays off");
   assert.equal(sug("Weihnachten",true).topic,"weihnachten");
