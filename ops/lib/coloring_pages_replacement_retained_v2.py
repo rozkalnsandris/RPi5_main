@@ -130,12 +130,16 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
         reservation.validate_record(record, binding, i, records[:i])
     require(private(files, f'{chain}/current.json') == private(files, f'{chain}/5.json'), 'terminal pointer drift')
     inventory = reservation.decode(private(files, f'{chain}/inventory.json'))
-    attestations = {name: {'scope': 'SYNTHETIC_ONLY', 'status': status, 'sources': execution.SOURCE_PINS[name],
-                           'reachable': status == 'GUARDED', 'writer_contract_sha256': execution.WRITER_SOURCE}
-                    for name, status in reservation.PARTICIPANTS.items()}
-    expected_inventory = (execution.participant_inventory(attestations) if production is None
-                          else production.inventory())
-    require(inventory == expected_inventory, 'retained participant evidence drift')
+    # The inventory is historical evidence from dispatch time.  Participant
+    # pins legitimately change afterwards (every ADMIN deploy rebinds the
+    # admin pin and rewrites the attestation, which changes every
+    # evidence hash), so equality with the *current* inventory must not
+    # be required: that made every retained chain unverifiable after the
+    # next deploy and blocked all further replacements.  The inventory
+    # stays bound by the reservation chain: validate_inventory checks
+    # its schema, participant statuses and its digest against the
+    # binding, and the binding itself is hash-chained in every record
+    # and in the staged confirmation.
     reservation.validate_inventory(inventory, binding['inventory_sha256'])
     admin_base = execution.ADMIN if production is None else production.admin_base
     directory = f'{admin_base}/{token}'
@@ -165,8 +169,13 @@ def verify_request(root, files, dirs, history, accepted, checkpoint, chain, toke
     require(private(files, staged) == manifest_raw and private(files, inbox) == prepared
             and writer.identity(prepared) == manifest['prepared'], 'retained prepared bytes drift')
     expected_binding = {k: manifest[k] for k in ('request_id', 'activity_id', 'page_index', 'catalog_sha256')}
+    # executor_digest is likewise historical: it hashes the replacement
+    # library at dispatch time, so a later library update must not make
+    # retained chains unverifiable.  Its format is validated by
+    # validate_binding and the value is bound by the record chain and
+    # the staged confirmation, so it is carried over, not recomputed.
     expected_binding.update(manifest_sha256=pub.sha(manifest_raw), prepared_sha256=pub.sha(prepared),
-                            prepared_bytes=len(prepared), executor_digest=(execution.executor_identity() if production is None else production.executor_digest()),
+                            prepared_bytes=len(prepared), executor_digest=binding['executor_digest'],
                             inventory_sha256=reservation.digest_record(inventory))
     require(binding == expected_binding, 'retained manifest binding drift')
     for name in ('categories', 'topics'):

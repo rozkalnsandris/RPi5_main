@@ -1557,8 +1557,11 @@ def replacement_target(backend, ident, index, expected_sha, lock_handle=None):
             stop("Replacement snapshot requires the held publication lock")
         try:
             snap = backend.snapshot_locked(entry,index,lock_handle.fileno())
-        except (OSError,ValueError,RuntimeError,KeyError,TypeError):
-            stop('Replacement snapshot or retained history blocked')
+        except (OSError,ValueError,RuntimeError,KeyError,TypeError) as exc:
+            # Surface the exact guard reason (internal fixed strings from
+            # the replacement library), like the publication lock error,
+            # instead of a generic block nobody can act on.
+            stop(f'Replacement snapshot or retained history blocked: {exc}')
     else:
         snap = backend.snapshot(entry, index)
     if (type(snap) is not dict or set(snap) != {'old', 'categories_sha256', 'topics_sha256'}
@@ -1834,26 +1837,36 @@ def cancel_replacement(token):
 
 
 def recover_replacement(token):
-    """Release a reservation whose replacement is already published.
+    """Complete a published-but-unreleased replacement chain.
 
     A failure after the catalog and sitemap were published (phase
     SITEMAP_READY or PUBLIC_VERIFIED) used to leave the active reservation
-    in place forever, blocking all ordinary publishing with no way out.
-    Recovery is allowed only when the live catalog and sitemap still match
-    the reservation evidence exactly; the reservation directory is archived
-    under its request ID, never deleted.
+    in place forever, blocking all ordinary publishing.  Recovery must
+    perform the missing terminal steps (PUBLIC_VERIFIED record,
+    checkpoint, RELEASED) through the replacement backend: merely
+    archiving the reservation directory left retained history that the
+    backend rejects forever, blocking every later replacement.  The
+    same path also repairs chains already archived incomplete by that
+    old rename-only recovery (admin record already terminal); there the
+    staged result catalog/sitemap evidence is rederived and fully
+    validated by the backend instead of matching the live catalog,
+    which has legitimately changed since.
     """
     if not re.fullmatch(r'[0-9a-f]{32}', token):
         raise ReplacementHTTP(404, 'Replacement request not found')
     with CREATE_LOCK:
         directory, record = replacement_record(token)
-        if record['state'] != 'DISPATCHING' or replacement_active() != record:
-            raise ReplacementHTTP(409, 'Replacement cannot be recovered')
         root = PUBLISH_LOCK.parent / '.page-replacement-reservations'
         active = root / 'active'
         target = root / record['request_id']
+        dispatching = record['state'] == 'DISPATCHING' and replacement_active() == record
+        archived_terminal = record['state'] in {'VERIFIED', 'NO_CHANGE'} \
+            and not os.path.lexists(active) and os.path.lexists(target)
+        if not dispatching and not archived_terminal:
+            raise ReplacementHTTP(409, 'Replacement cannot be recovered')
+        chain = active if dispatching else target
         try:
-            current = json.loads((active / 'current.json').read_text(encoding='utf-8'))
+            current = json.loads((chain / 'current.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
             stop('Replacement reservation is unavailable')
         binding = current.get('binding') if type(current) is dict else None
@@ -1864,19 +1877,20 @@ def recover_replacement(token):
                 or binding.get('activity_id') != record['activity_id']
                 or binding.get('page_index') != record['page_index']):
             raise ReplacementHTTP(409, 'Replacement is not published yet; cannot recover')
+        if dispatching:
+            def file_sha256(path):
+                try:
+                    return hashlib.sha256(path.read_bytes()).hexdigest()
+                except OSError:
+                    return None
 
-        def file_sha256(path):
-            try:
-                return hashlib.sha256(path.read_bytes()).hexdigest()
-            except OSError:
-                return None
-
-        sitemap_sha = evidence.get('candidate_sitemap_sha256') or evidence.get('sitemap_sha256')
-        if (file_sha256(CATALOG) != evidence.get('catalog_sha256')
-                or file_sha256(PUBLIC / 'sitemap.xml') != sitemap_sha):
-            raise ReplacementHTTP(409, 'Published catalog or sitemap does not match the replacement; cannot recover')
-        if os.path.lexists(target):
-            stop('Replacement reservation archive already exists')
+            sitemap_sha = evidence.get('candidate_sitemap_sha256') or evidence.get('sitemap_sha256')
+            if (file_sha256(CATALOG) != evidence.get('catalog_sha256')
+                    or file_sha256(PUBLIC / 'sitemap.xml') != sitemap_sha):
+                raise ReplacementHTTP(409, 'Published catalog or sitemap does not match the replacement; cannot recover')
+            if os.path.lexists(target):
+                stop('Replacement reservation archive already exists')
+        backend = require_replacement_backend()
         try:
             handle = os.fdopen(os.open(PUBLISH_LOCK, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC), 'r+b', buffering=0)
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -1885,18 +1899,17 @@ def recover_replacement(token):
         except OSError as exc:
             stop(f'publication lock is unavailable: {exc}')
         try:
-            if json.loads((active / 'current.json').read_text(encoding='utf-8')) != current:
+            if json.loads((chain / 'current.json').read_text(encoding='utf-8')) != current:
                 stop('Replacement reservation changed; reopen before recovering')
-            os.rename(active, target)
-            dir_fd = os.open(root, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
             try:
-                os.fsync(dir_fd)
-            finally:
-                os.close(dir_fd)
-            record['state'] = 'VERIFIED'
-            replacement_save(directory, record)
+                terminal = backend.recover_published(token, handle.fileno())
+            except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                stop(f'Replacement recovery blocked: {exc}')
         finally:
             handle.close()
+        _, record = replacement_record(token)
+        if record['state'] != terminal:
+            stop('Replacement recovery outcome is unresolved')
         return replacement_view(record)
 
 def archive_path(page_id: str) -> Path:

@@ -37,8 +37,8 @@ class RefreshParticipantsTest(unittest.TestCase):
             for absolute in spec_["installed"]:
                 destination = self.prefix / absolute.lstrip("/")
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                if absolute == mod.ADMIN_BINARY:
-                    raw = (ROOT / mod.ADMIN_SOURCE_REL).read_bytes()
+                if absolute in mod.REPO_INSTALLED:
+                    raw = (ROOT / mod.REPO_INSTALLED[absolute]).read_bytes()
                     destination.write_bytes(raw)
                     installed[absolute] = "0" * 64  # stale pin
                 elif absolute.endswith("coloring_pages_replacement_runtime_v2.py"):

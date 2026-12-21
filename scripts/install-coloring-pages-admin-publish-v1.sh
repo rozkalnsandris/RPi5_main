@@ -151,6 +151,14 @@ curl --fail --silent --show-error --max-time 10 "$EXT_FONT_ORIGIN/nunito/files/n
 [[ "$(sha256sum "$NUNITO_EXT_TMP" | awk '{print $1}')" == "$NUNITO_EXT_SHA256" ]] || { echo "NUNITO_EXT_FONT_HASH_MISMATCH" >&2; exit 2; }
 
 install -o root -g root -m 0755 "$REPO/ops/bin/coloring-pages-admin-publish" /usr/local/bin/coloring-pages-admin-publish
+# Coordinator/retained library modules are installed with the admin when
+# replacement is provisioned: recovery completion and historical retained
+# verification live there, and the refresh helper rebinds their pins only
+# when the installed bytes are exactly this repo's source.
+if [[ -f /etc/coloring-pages-replacement/runtime-v2.json ]]; then
+  install -o root -g root -m 0644 "$REPO/ops/lib/coloring_pages_replacement_coordinator_v2.py" /usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_coordinator_v2.py
+  install -o root -g root -m 0644 "$REPO/ops/lib/coloring_pages_replacement_retained_v2.py" /usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_retained_v2.py
+fi
 # The admin binary is a pinned page-replacement participant. Refresh the
 # installed participant sources, contract, attestation and runtime pin in
 # the same deploy, or replacement silently disables itself on drift.

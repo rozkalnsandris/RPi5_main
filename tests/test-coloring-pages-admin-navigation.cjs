@@ -1177,6 +1177,13 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     assert.equal(flow.ids.replaceMeta.textContent,"ID "+id);
     assert.equal(flow.ids.replaceFilename.textContent,"No file selected");
     assert.equal(flow.ids.replacePrepare.disabled,true);
+    // No accept attribute: Android must open the full document picker
+    // (Downloads/Files), not only the gallery. Wrong types are rejected
+    // in JS with a clear message instead.
+    assert.ok(!/<input id="replaceFile"[^>]*accept=/.test(html),"replaceFile must not restrict the Android picker to the gallery");
+    flow.ids.replaceFile.files=[{name:"photo.jpg",size:100}];flow.ids.replaceFile.onchange();
+    assert.equal(flow.ids.replaceFilename.textContent,"No file selected");assert.equal(flow.ids.replacePrepare.disabled,true);
+    assert.match(flow.ids.replaceStatus.textContent,/Choose a PNG file/);
     flow.ids.replaceFile.files=[{name:"corrected.png",size:100}];flow.ids.replaceFile.onchange();
     assert.equal(flow.ids.replaceFilename.textContent,"corrected.png");assert.equal(flow.ids.replacePrepare.disabled,false);
     flow.ids.replaceFile.files=[];flow.ids.replaceFile.onchange();assert.equal(flow.ids.replacePrepare.disabled,true);

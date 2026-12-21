@@ -50,6 +50,17 @@ RUNTIME_REL = "etc/coloring-pages-replacement/runtime-v2.json"
 TEMPLATE_REL = "ops/contracts/coloring-pages-replacement-participants-v2.json"
 ADMIN_BINARY = "/usr/local/bin/coloring-pages-admin-publish"
 ADMIN_SOURCE_REL = "ops/bin/coloring-pages-admin-publish"
+# Participant files the ADMIN installer installs from this repo in the
+# same deploy.  Their pins may be rebound, but only when the installed
+# bytes are exactly the repo source being deployed; every other
+# participant drift still fails the deploy.
+REPO_INSTALLED = {
+    ADMIN_BINARY: ADMIN_SOURCE_REL,
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_coordinator_v2.py":
+        "ops/lib/coloring_pages_replacement_coordinator_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_retained_v2.py":
+        "ops/lib/coloring_pages_replacement_retained_v2.py",
+}
 RUNTIME_LIB_REL = (
     "usr/local/lib/coloring-pages-replacement/"
     "coloring_pages_replacement_runtime_v2.py"
@@ -134,10 +145,13 @@ def refresh(repo: Path, prefix: Path, allow_repin: bool = False) -> str:
         ):
             fail(f"installed contract path coverage drift for {name}")
 
-    # The deployed admin binary must be exactly this repo's source.
-    admin_installed = installed_path(prefix, ADMIN_BINARY)
-    if sha(admin_installed.read_bytes()) != sha((repo / ADMIN_SOURCE_REL).read_bytes()):
-        fail("installed admin binary does not match deployed repo source")
+    # Files installed from this repo must be exactly the deployed source.
+    for absolute, source_rel in REPO_INSTALLED.items():
+        installed = installed_path(prefix, absolute)
+        if not installed.is_file() or sha(installed.read_bytes()) != sha(
+            (repo / source_rel).read_bytes()
+        ):
+            fail(f"installed participant does not match deployed repo source: {absolute}")
 
     # Installed library must be coherent with the provisioned runtime pin.
     lib_text = (prefix / RUNTIME_LIB_REL).read_text(errors="strict")
@@ -150,8 +164,8 @@ def refresh(repo: Path, prefix: Path, allow_repin: bool = False) -> str:
     if writer.group(1) != runtime.get("writer_sha256"):
         fail("installed library writer does not match runtime pin")
 
-    # Hash every installed participant; only the admin binary may differ
-    # from the previous contract in a normal deploy.
+    # Hash every installed participant; only files the installer just
+    # installed from this repo may differ from the previous contract.
     contract = {"schema": old_contract["schema"], "participants": {}}
     for name, spec in old_contract["participants"].items():
         installed = {}
@@ -166,7 +180,7 @@ def refresh(repo: Path, prefix: Path, allow_repin: bool = False) -> str:
                 )
             )
             if digest != old_digest and (
-                absolute != ADMIN_BINARY and (not allow_repin or private)
+                absolute not in REPO_INSTALLED and (not allow_repin or private)
             ):
                 # Private backup sources are never re-pinned to new bytes.
                 fail(f"installed participant source drift: {absolute}")
