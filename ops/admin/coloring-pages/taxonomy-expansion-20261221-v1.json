@@ -1,0 +1,73 @@
+{
+  "new_links": [
+    {
+      "category": "lernen",
+      "topic": "ausschneiden"
+    },
+    {
+      "category": "lernen",
+      "topic": "kirche"
+    }
+  ],
+  "new_topics": [
+    {
+      "icon": "✂️",
+      "id": "ausschneiden",
+      "kind": "evergreen",
+      "label": "Ausschneiden",
+      "legacy_terms": [
+        "ausschneiden",
+        "zusammensetzen",
+        "zusammenbauen",
+        "schneiden ueben",
+        "schneiden üben"
+      ]
+    },
+    {
+      "icon": "⛪",
+      "id": "kirche",
+      "kind": "evergreen",
+      "label": "Kirche",
+      "legacy_terms": [
+        "kirche",
+        "kapelle"
+      ]
+    }
+  ],
+  "note": "Owner rule 2026-12-21: if no fitting Topic exists, create a new Topic, even if only one page is in it. Cutting tasks (Monster, owl) get Ausschneiden; Kirche gets its own Topic. Applied to LIVE via admin manage endpoints with backup; pages approved via classification apply with audit log.",
+  "page_assignments": [
+    {
+      "categories": [
+        "lernen"
+      ],
+      "id": "8650289",
+      "title": "Monster zum Ausschneiden und Zusammensetzen",
+      "topics": [
+        "ausschneiden"
+      ]
+    },
+    {
+      "categories": [
+        "jahreszeiten",
+        "lernen"
+      ],
+      "id": "4683994",
+      "title": "Kirche",
+      "topics": [
+        "kirche"
+      ]
+    },
+    {
+      "categories": [
+        "figuren"
+      ],
+      "id": "6925559",
+      "title": "Junge liest ein Buch",
+      "topics": [
+        "menschen",
+        "lesen"
+      ]
+    }
+  ],
+  "schema": "ausmalwiese.taxonomy-expansion-20261221.v1"
+}
