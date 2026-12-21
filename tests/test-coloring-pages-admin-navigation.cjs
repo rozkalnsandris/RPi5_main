@@ -491,6 +491,11 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Mädchen liest ein Buch","figuren","menschen");
   expect("Gartenzwerg","figuren","maerchen");
   expect("Pilz Ausschneiden Zusammenbauen","lernen","lebensraeume");
+  // Counting outranks the counted motif; a kite is not a dragon; a spooky
+  // figure's lantern is not Sankt Martin.
+  expect("Herbst Zaehlen Und Zuordnen Mit Gummistiefeln Und Pilzen","lernen","zahlen-lernen");
+  expect("Junge und Mädchen lassen Drachen steigen","figuren","menschen");
+  assert.equal(sug("Skelett-Cowboy mit Laterne").topic,undefined,"spooky lantern is not Sankt Martin: "+sug("Skelett-Cowboy mit Laterne").reason);
   expect("Segelboot","fahrzeuge","verkehrsmittel");
   expect("Bus","fahrzeuge","verkehrsmittel");
   expect("Fröhlicher Traktor","fahrzeuge","bauernhof");
