@@ -400,11 +400,12 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     ["blumen","Blumen","evergreen",["blume","sonnenblume","tulpe"],"lernen"],
     ["lebensraeume","Lebensräume","evergreen",["wald","wiese","pilz","eichel"],"natur"],
     ["halloween","Halloween","seasonal",["kürbis","hexe","spinne"],"jahreszeiten"],
-    ["herbst","Herbst","seasonal",["blatt","laub"],"jahreszeiten"],
+    ["herbst","Herbst","seasonal",["blatt","laub","eichel","kastanie"],"jahreszeiten"],
+    ["advent","Advent","seasonal",["advent","adventskranz","kerze","kerzen"],"jahreszeiten"],
     ["fruehling","Frühling","seasonal",["tulpe"],"jahreszeiten"],
     ["sommer","Sommer","seasonal",["sonne","strand"],"jahreszeiten"],
     ["winter","Winter","seasonal",["schnee","schneemann"],"jahreszeiten"],
-    ["weihnachten","Weihnachten","seasonal",["weihnachtsbaum","rentier"],"jahreszeiten"],
+    ["weihnachten","Weihnachten","seasonal",["weihnacht","weihnachtsbaum","rentier"],"jahreszeiten"],
     ["sankt-martin","Sankt Martin","seasonal",["martinstag","laterne"],"jahreszeiten"],
     ["muttertag","Muttertag","seasonal",["mama","mutter"],"jahreszeiten"],
     ["nikolaus","Nikolaus","seasonal",["stiefel"],"jahreszeiten"],
@@ -522,6 +523,19 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Junge und Mädchen backen Kekse","figuren","menschen");
   expect("Lustige Halloween-Muffins","jahreszeiten","halloween");
   expect("Kleiner Vampir mit Bonbon","jahreszeiten",undefined);
+  // Questionable-alias review 2026-12-21: a candle on a Christmas tree is
+  // Weihnachten not Advent; a lantern in an autumn scene is Herbst not
+  // Sankt Martin; a mushroom/acorn motif is not a habitat.
+  expect("Weihnachtsbaum Mit Kerzen Und Strohherz","jahreszeiten","weihnachten");
+  expect("Weihnachtsanhaenger Mit Lebkuchenhaus Und Kerze","jahreszeiten","weihnachten");
+  expect("Adventskranz mit Kerzen","jahreszeiten","advent");
+  expect("Herbstwichtel mit Laterne","jahreszeiten","herbst");
+  expect("Rehkitz mit Laterne im Herbstwald","jahreszeiten","herbst");
+  expect("Laterne Fuchs","jahreszeiten","sankt-martin");
+  expect("Eichel Ausschneiden Zusammenbauen","lernen","ausschneiden");
+  expect("Eichel","jahreszeiten","herbst");
+  assert.equal(sug("Pilz").topic,undefined,"mushroom alone is not Lebensraeume: "+sug("Pilz").reason);
+  expect("Tiere und Lebensräume zuordnen","lernen","lebensraeume");
   // ZIP filename hints still use direct label matches only.
   assert.equal(sug("Schweinefamilie",true).category,undefined,"filename alias hint stays off");
   assert.equal(sug("Weihnachten",true).topic,"weihnachten");
