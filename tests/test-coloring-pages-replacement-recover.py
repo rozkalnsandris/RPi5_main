@@ -78,11 +78,30 @@ class RecoverTest(unittest.TestCase):
         }
         (self.reservations / 'active/current.json').write_text(json.dumps(current))
 
+    def fake_backend(self):
+        """Simulate backend chain completion: archive + terminal record."""
+        test = self
+
+        class Backend:
+            def recover_published(self, token, fd):
+                active = test.reservations / 'active'
+                if active.exists():
+                    active.rename(test.reservations / token)
+                req = test.state / 'page-replacements' / token / 'request.json'
+                record = json.loads(req.read_text())
+                record['state'] = 'VERIFIED'
+                req.write_text(json.dumps(record))
+                return 'VERIFIED'
+
+        return Backend()
+
     def recover(self):
         with patch.object(admin, 'STATE', self.state), \
                 patch.object(admin, 'PUBLISH_LOCK', self.lock), \
                 patch.object(admin, 'PUBLIC', self.public), \
-                patch.object(admin, 'CATALOG', self.public / 'catalog.json'):
+                patch.object(admin, 'CATALOG', self.public / 'catalog.json'), \
+                patch.object(admin, 'require_replacement_backend',
+                             lambda: self.fake_backend()):
             return admin.recover_replacement(TOKEN)
 
     def test_recovers_published_replacement(self):
@@ -96,6 +115,18 @@ class RecoverTest(unittest.TestCase):
         with self.assertRaises(admin.ReplacementHTTP):
             self.recover()
         self.assertTrue((self.reservations / 'active').exists())
+
+    def test_repairs_archived_incomplete_chain(self):
+        # Old rename-only recovery: record already VERIFIED, reservation
+        # archived at SITEMAP_READY without terminal records.
+        req = self.state / 'page-replacements' / TOKEN / 'request.json'
+        record = json.loads(req.read_text())
+        record['state'] = 'VERIFIED'
+        req.write_text(json.dumps(record))
+        (self.reservations / 'active').rename(self.reservations / TOKEN)
+        result = self.recover()
+        self.assertEqual(result['state'], 'VERIFIED')
+        self.assertTrue((self.reservations / TOKEN / 'current.json').exists())
 
     def test_refuses_catalog_mismatch(self):
         self.write_reservation('SITEMAP_READY', catalog_sha='0' * 64)

@@ -317,3 +317,135 @@ class ProductionBackend:
         terminal,_=execution._execute(self.lock_path,token,self.activity,manifest['page_index'],raw,
                                       prefix,None,None,production=self)
         return terminal
+
+    def recover_published(self,token,fd):
+        """Complete a published-but-unreleased replacement chain.
+
+        The executor can die after SITEMAP_READY (catalog and sitemap
+        already published) but before PUBLIC_VERIFIED / checkpoint /
+        RELEASED.  Archiving the reservation as-is (the old recovery)
+        left retained history that validate() rejects forever, blocking
+        every later replacement.  Recovery therefore performs the exact
+        missing terminal steps instead: rederive the public evidence
+        from the staged result catalog, candidate sitemap and retained
+        media (the same derivation verify_request independently
+        re-checks), validate the projected completed inventory before
+        mutating anything, then advance, mark both request copies
+        terminal, persist the checkpoint and release.  Nothing is
+        deleted; a failure mid-way leaves a chain this same recovery
+        can retry.  Also repairs chains already archived incomplete by
+        the old rename-only recovery (admin record already terminal).
+        Called inside the ADMIN's existing lock scope.
+        """
+        if not re.fullmatch(r'[0-9a-f]{32}',token):
+            raise reservation.Block('recovery token')
+        lock=runtime.host_lock()
+        info=os.fstat(fd)
+        require((info.st_dev,info.st_ino)==(lock['device'],lock['inode']),'ADMIN lock identity')
+        root=self.root
+        sealed_req=writer.decode(pub.read_fixed(root,f'{SEALED}/{token}/request.json',writer.MAX_MANIFEST))
+        require(sealed_req['request_id']==token,'sealed recovery request drift')
+        # From here on use only the on-disk sealed identity for paths.
+        token=sealed_req['request_id']
+        if not re.fullmatch(r'[0-9a-f]{32}',token):
+            raise reservation.Block('recovery token')
+        self.token,self.activity=token,sealed_req['activity_id']
+        active_dir=root/RES/'active'
+        archived_dir=root/RES/token
+        archived=reservation.missing(active_dir)
+        require(archived != reservation.missing(archived_dir),'recovery reservation location')
+        chain=f'{RES}/{token}'
+        source=f'{RES}/active' if not archived else chain
+        files,dirs=self.scan(root)
+        current=reservation.decode(files[source+'/current.json'][1])
+        phase=current['phase']
+        require(phase in ('SITEMAP_READY','PUBLIC_VERIFIED'),'recovery phase not published')
+        count=reservation.PHASES.index(phase)+1
+        records=[reservation.decode(files[f'{source}/{i}.json'][1]) for i in range(count)]
+        binding=records[0]['binding']
+        require(binding['request_id']==token and binding['activity_id']==sealed_req['activity_id']
+                and binding['page_index']==sealed_req['page_index'],'recovery binding drift')
+        for i,record in enumerate(records):
+            reservation.validate_record(record,binding,i,records[:i])
+        require(records[-1]==current,'recovery pointer drift')
+        local=records[2]['evidence']
+        terminal='NO_CHANGE' if local['outcome']=='NO_CHANGE' else 'VERIFIED'
+        stage=f'staging/{token}'
+        old_raw=files[stage+'/old-catalog.json'][1]
+        new_raw=files[stage+'/result-catalog.json'][1]
+        xml=files[stage+'/candidate.xml'][1]
+        old_paths,new_paths,entry=pub.catalog_delta(old_raw,new_raw,binding,local)
+        media={u:pub.read_fixed(root,'public'+u,writer.MAX_FILE) for u in old_paths|new_paths}
+        orders={'detail':[p['preview'] for p in entry['pages']],
+                'print':[p['print'] for p in entry['pages']],
+                'zip':[p['print'] for p in entry['pages']]}
+        evidence={'request_id':token,'catalog_sha256':pub.sha(new_raw),'sitemap_sha256':pub.sha(xml),
+                  'responses':{u:pub.fixture_identity(raw) for u,raw in
+                               {'/catalog.json':new_raw,'/sitemap.xml':xml,**media}.items()},
+                  'orders':orders}
+        public={'catalog_sha256':pub.sha(new_raw),'sitemap_sha256':pub.sha(xml),
+                'public_evidence_sha256':pub.sha(pub.canonical(evidence))}
+        if phase=='PUBLIC_VERIFIED':
+            require(records[3]['evidence']==public,'recovery public evidence drift')
+            rec4=records[3]
+        else:
+            rec4=dict(records[3],phase='PUBLIC_VERIFIED',
+                      previous_sha256=reservation.digest_record(records[3]),evidence=public)
+            reservation.validate_record(rec4,binding,4,records)
+        rec5=dict(rec4,phase='RELEASED',previous_sha256=reservation.digest_record(rec4),
+                  evidence={'terminal_evidence_sha256':pub.sha(pub.canonical(public))})
+        reservation.validate_record(rec5,binding,5,records if phase=='PUBLIC_VERIFIED' else records+[rec4])
+        plan=writer.decode(files[stage+'/plan.json'][1])
+        prefix=plan['prefix_sha256']
+        require(runtime.checkpoint_read()['prefix_sha256']==prefix,'recovery checkpoint predecessor drift')
+        history=writer.scan_history(root,root/LEDGER,root/LEDGER/'requests')
+        checkpoint=pub.sha(pub.canonical([prefix,token,{
+            'terminal_sha256':reservation.digest_record(rec5),
+            'files':{name:pub.sha(files[f'{stage}/{name}'][1]) for name in retained.STAGING},
+            'history_sha256':retained.history_identity(history)}]))
+        # Projected completed inventory must validate before any mutation.
+        projected={p.replace(source+'/',chain+'/',1) if p.startswith(source+'/') else p:v
+                   for p,v in files.items()}
+        projected_dirs={chain if p==source else p:v for p,v in dirs.items()}
+        projected[chain+'/4.json']=(0o600,reservation.encode(rec4))
+        projected[chain+'/5.json']=(0o600,reservation.encode(rec5))
+        projected[chain+'/current.json']=(0o600,reservation.encode(rec5))
+        sealed_terminal=dict(sealed_req,state=terminal)
+        projected[f'{SEALED}/{token}/request.json']=(0o600,writer.encoded(sealed_terminal))
+        prepared=files[f'{SEALED}/{token}/prepared.png'][1]
+        original_check_admin=self.check_admin
+        self.check_admin=lambda t,record,raw: require(
+            t==token and record==sealed_terminal and raw==prepared,
+            'projected ADMIN terminal drift')
+        try:
+            self.validate(root,projected,projected_dirs,checkpoint)
+        finally:
+            self.check_admin=original_check_admin
+        require(self.scan(root)==(files,dirs),'recovery inventory drift')
+        # Mutate: restore the active location if the old recovery had
+        # archived the incomplete chain, then run the normal terminal
+        # steps.  Every step is retryable by calling this again.
+        if archived:
+            os.rename(archived_dir,active_dir)
+            reservation.fsync_dir(root/RES)
+        store=reservation.LockedStore(self.lock_path,lock['uid'],lock['gid'],fd)
+        store.check()
+        if phase=='SITEMAP_READY':
+            store.advance(binding,'SITEMAP_READY','PUBLIC_VERIFIED',public)
+        for base in (SEALED,ADMIN):
+            directory=root/base/token
+            record=writer.decode(pub.read_fixed(root,f'{base}/{token}/request.json',writer.MAX_MANIFEST))
+            if record['state']==terminal:
+                continue
+            require(record['state']=='DISPATCHING','recovery request state drift')
+            next_path=directory/'request.next'
+            pub.write_once(next_path,writer.encoded(dict(record,state=terminal)))
+            store.check()
+            os.replace(next_path,directory/'request.json')
+            reservation.fsync_dir(directory)
+        self.persist_checkpoint(store,prefix,rec5,checkpoint)
+        store.release(binding,rec5['evidence'])
+        require(runtime.checkpoint_read()['prefix_sha256']==checkpoint,'recovery checkpoint drift')
+        final_files,final_dirs=self.scan(root)
+        self.validate(root,final_files,final_dirs,checkpoint)
+        return terminal

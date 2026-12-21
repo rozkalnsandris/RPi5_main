@@ -835,7 +835,11 @@ html{scroll-padding-bottom:150px}
     <figure><figcaption>New A4 page</figcaption><div class="replacement-preview-frame"><img id="replaceNew" alt="Validated new print master" hidden><span>Preview after preparation</span></div></figure>
   </div>
   <div class="replacement-file">
-    <input id="replaceFile" class="sr-only" type="file" accept="image/png,.png" aria-describedby="replaceFilename">
+    <!-- No accept attribute: accept="image/png" makes Android Chrome open
+         only the photo/gallery picker, hiding Downloads and the file
+         manager. Without it the full document picker opens; the PNG type
+         is validated in JS below and again strictly on the server. -->
+    <input id="replaceFile" class="sr-only" type="file" aria-describedby="replaceFilename">
     <label for="replaceFile">Choose corrected PNG</label><span id="replaceFilename">No file selected</span>
   </div>
   <p id="replaceStatus" role="status" aria-live="polite"></p>
@@ -1864,10 +1868,11 @@ function replacementReset(){
   replacementElement("replaceFilename").textContent="No file selected";
   replacementElement("replacePrepare").disabled=true;replacementElement("replaceConfirm").disabled=true;replacementElement("replaceRecover").hidden=true;
 }
+function replacementFileValid(file){return !!file&&(/\.png$/i).test(file.name)&&file.size>0&&file.size<=25*1024*1024}
 function replacementControls(s){
   if(replacementSelection!==s)return;
   var fileInput=replacementElement("replaceFile");
-  replacementElement("replacePrepare").disabled=s.busy||s.blocked||!!s.record||!fileInput.files||!fileInput.files.length;
+  replacementElement("replacePrepare").disabled=s.busy||s.blocked||!!s.record||!replacementFileValid(fileInput.files&&fileInput.files[0]);
   fileInput.disabled=s.busy||s.blocked||!!s.record;
   replacementElement("replaceConfirm").disabled=s.busy||s.blocked||!s.record||!s.oldLoaded||!s.newLoaded;
   replacementElement("replaceCancel").disabled=s.busy;replacementElement("replaceRecover").hidden=!s.recoverRecord;replacementElement("replaceRecover").disabled=s.busy;
@@ -1896,7 +1901,13 @@ async function openReplacement(entry,index,old,print){
 }
 replacementElement("replaceFile").onchange=function(){
   var file=this.files&&this.files[0];
-  replacementElement("replaceFilename").textContent=file?file.name:"No file selected";
+  if(file&&!replacementFileValid(file)){
+    this.value="";file=null;
+    replacementElement("replaceFilename").textContent="No file selected";
+    if(replacementSelection)replacementMessage(replacementSelection,"Choose a PNG file up to 25 MiB. It can be in Downloads or Files, not only in the gallery.");
+  }else{
+    replacementElement("replaceFilename").textContent=file?file.name:"No file selected";
+  }
   if(replacementSelection)replacementControls(replacementSelection);
 };
 replacementElement("replacePrepare").onclick=async function(){
