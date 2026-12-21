@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh installed replacement participant sources and their pins on deploy.
+"""Rebind replacement participant pins after an ADMIN deploy.
 
 The admin installer replaces /usr/local/bin/coloring-pages-admin-publish,
 which is a pinned participant of the page-replacement runtime.  If the
@@ -14,18 +14,23 @@ This helper runs as root from the admin installer (full mode) after the new
 admin binary is installed.  When replacement was never provisioned (none of
 the three pin files exist) it is a no-op.  Otherwise it:
 
-1. installs every repo-owned participant source from the reviewed
-   source mapping (tests/fixtures/...participant-paths-v2.json) to its
-   installed path, root-owned, preserving the existing file mode;
-2. materializes the participant contract from the repo template, carrying
-   over only the private backup-core pin from the previous contract;
-3. verifies every installed participant file hashes to the contract
-   (the private core is hashed, never printed);
-4. regenerates the attestation source identities while preserving the
-   owner-reviewed exclusion/guard evidence and private fingerprints;
-5. rebinds the runtime pin to the new contract/attestation hashes.
+1. verifies the installed admin binary is exactly the repo source being
+   deployed, and that every other participant file still matches the
+   previously installed contract (drift fails the deploy, never re-pinned
+   silently);
+2. verifies the installed replacement library is coherent with the
+   provisioned runtime pin (counterpart head + writer source constants);
+   the library itself is a coordinated runtime component and is NOT
+   updated by an ADMIN deploy;
+3. rewrites the contract with the new admin pin, regenerates attestation
+   source identities while preserving owner-reviewed exclusion/guard
+   evidence and private fingerprints, and rebinds the runtime pin's
+   participant hashes.  Counterpart, writer, image, browser and Pillow
+   pins are left untouched.
 
-The drift check itself is not weakened: any mismatch fails the deploy.
+--allow-participant-repin is a one-time operator recovery switch (not used
+by the installer) for repairing a contract that was already overwritten
+with pins for a not-yet-provisioned library.
 """
 from __future__ import annotations
 
@@ -34,7 +39,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import stat
+import re
 import sys
 import tempfile
 
@@ -42,7 +47,12 @@ CONTRACT_REL = "usr/local/lib/coloring-pages-replacement/participants-v2.json"
 ATTESTATION_REL = "etc/coloring-pages-replacement/participants-v2.json"
 RUNTIME_REL = "etc/coloring-pages-replacement/runtime-v2.json"
 TEMPLATE_REL = "ops/contracts/coloring-pages-replacement-participants-v2.json"
-MAPPING_REL = "tests/fixtures/coloring-pages-replacement-participant-paths-v2.json"
+ADMIN_BINARY = "/usr/local/bin/coloring-pages-admin-publish"
+ADMIN_SOURCE_REL = "ops/bin/coloring-pages-admin-publish"
+RUNTIME_LIB_REL = (
+    "usr/local/lib/coloring-pages-replacement/"
+    "coloring_pages_replacement_runtime_v2.py"
+)
 
 
 class RefreshError(RuntimeError):
@@ -95,7 +105,7 @@ def installed_path(prefix: Path, absolute: str) -> Path:
     return prefix / absolute.lstrip("/")
 
 
-def refresh(repo: Path, prefix: Path) -> str:
+def refresh(repo: Path, prefix: Path, allow_repin: bool = False) -> str:
     contract_path = prefix / CONTRACT_REL
     attestation_path = prefix / ATTESTATION_REL
     runtime_path = prefix / RUNTIME_REL
@@ -106,75 +116,64 @@ def refresh(repo: Path, prefix: Path) -> str:
         fail("replacement provisioning is partial; refusing to guess")
 
     template = read_json(repo / TEMPLATE_REL)
-    mapping = read_json(repo / MAPPING_REL)
     old_contract = read_json(contract_path)
     attestation = read_json(attestation_path)
     runtime = read_json(runtime_path)
 
-    if set(template) != {"schema", "participants"}:
-        fail("participant contract template shape drift")
-    participants = template["participants"]
-    if set(mapping) != set(participants):
-        fail("participant source mapping coverage drift")
+    participants = template.get("participants", {})
+    if set(old_contract.get("participants", {})) != set(participants):
+        fail("installed contract participant coverage drift")
     if set(attestation.get("participants", {})) != set(participants):
         fail("attestation participant coverage drift")
-
-    # Materialize the contract: fill null pins (private backup core) from
-    # the previously installed contract, never from the repo template.
-    contract = {"schema": template["schema"], "participants": {}}
     for name, spec in participants.items():
+        if old_contract["participants"][name].get("status") != spec["status"]:
+            fail(f"installed contract status drift for {name}")
+        if set(old_contract["participants"][name].get("installed", {})) != set(
+            spec["installed"]
+        ):
+            fail(f"installed contract path coverage drift for {name}")
+
+    # The deployed admin binary must be exactly this repo's source.
+    admin_installed = installed_path(prefix, ADMIN_BINARY)
+    if sha(admin_installed.read_bytes()) != sha((repo / ADMIN_SOURCE_REL).read_bytes()):
+        fail("installed admin binary does not match deployed repo source")
+
+    # Installed library must be coherent with the provisioned runtime pin.
+    lib_text = (prefix / RUNTIME_LIB_REL).read_text(errors="strict")
+    counterpart = re.search(r"^COUNTERPART_HEAD = '([0-9a-f]{40})'", lib_text, re.M)
+    writer = re.search(r"^WRITER_SOURCE = '([0-9a-f]{64})'", lib_text, re.M)
+    if not counterpart or not writer:
+        fail("installed replacement library constants not found")
+    if counterpart.group(1) != runtime.get("counterpart_head"):
+        fail("installed library counterpart does not match runtime pin")
+    if writer.group(1) != runtime.get("writer_sha256"):
+        fail("installed library writer does not match runtime pin")
+
+    # Hash every installed participant; only the admin binary may differ
+    # from the previous contract in a normal deploy.
+    contract = {"schema": old_contract["schema"], "participants": {}}
+    for name, spec in old_contract["participants"].items():
         installed = {}
-        for absolute, digest in spec["installed"].items():
-            if digest is None:
-                digest = (
-                    old_contract.get("participants", {})
-                    .get(name, {})
-                    .get("installed", {})
-                    .get(absolute)
-                )
-                if not digest:
-                    fail(f"no previous pin to carry over for {absolute}")
+        for absolute, old_digest in spec["installed"].items():
+            destination = installed_path(prefix, absolute)
+            if not destination.is_file():
+                fail(f"participant file missing: {absolute}")
+            digest = sha(destination.read_bytes())
+            if (
+                digest != old_digest
+                and absolute != ADMIN_BINARY
+                and not allow_repin
+            ):
+                fail(f"installed participant source drift: {absolute}")
             installed[absolute] = digest
         contract["participants"][name] = {
             "status": spec["status"],
             "installed": installed,
         }
 
-    # Install repo-owned participant sources, preserving existing modes.
-    for name, spec in contract["participants"].items():
-        for absolute, digest in spec["installed"].items():
-            source_rel = mapping[name].get(absolute)
-            destination = installed_path(prefix, absolute)
-            if source_rel is None:
-                # Private backup core: verify identity by hash only.
-                if not destination.is_file():
-                    fail(f"private participant missing: {absolute}")
-                if sha(destination.read_bytes()) != digest:
-                    fail(f"private participant drift: {absolute}")
-                continue
-            source = repo / source_rel
-            raw = source.read_bytes()
-            if sha(raw) != digest:
-                fail(f"repo source does not match contract pin: {source_rel}")
-            if destination.exists():
-                mode = stat.S_IMODE(destination.stat().st_mode)
-            elif "/bin/" in absolute or "/sbin/" in absolute:
-                mode = 0o755
-            else:
-                mode = 0o644
-            atomic_write(destination, raw, mode)
-
-    # Verify every installed participant now matches the contract exactly.
-    for name, spec in contract["participants"].items():
-        for absolute, digest in spec["installed"].items():
-            destination = installed_path(prefix, absolute)
-            if sha(destination.read_bytes()) != digest:
-                fail(f"installed participant source drift after refresh: {absolute}")
-
     contract_raw = canonical(contract)
     atomic_write(contract_path, contract_raw, 0o644)
 
-    # Regenerate attestation identities; preserve reviewed evidence fields.
     new_attestation = dict(attestation)
     new_attestation["contract_sha256"] = sha(contract_raw)
     new_participants = {}
@@ -203,11 +202,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--prefix", default="/")
+    parser.add_argument("--allow-participant-repin", action="store_true")
     args = parser.parse_args()
     try:
         if os.geteuid() != 0 and args.prefix == "/":
             fail("participant refresh must run as root")
-        print(refresh(Path(args.repo), Path(args.prefix)))
+        print(
+            refresh(
+                Path(args.repo),
+                Path(args.prefix),
+                allow_repin=args.allow_participant_repin,
+            )
+        )
     except (RefreshError, OSError) as exc:
         print(f"REPLACEMENT_PARTICIPANT_REFRESH=FAIL error={exc}", file=sys.stderr)
         return 1
