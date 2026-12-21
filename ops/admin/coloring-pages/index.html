@@ -1534,6 +1534,12 @@ function uploadTitleSuggestion(title,index,filename){
   matches=matches.filter(function(m){return !["menschen","babys"].includes(m.topic)});
  var exactWords=new Set(matches.filter(function(m){return m.exact}).map(function(m){return m.word}));
  if(exactWords.size)matches=matches.filter(function(m){return m.exact||!exactWords.has(m.word)});
+ // "Drachen steigen lassen" is a kite, not a dragon; a lantern carried by a
+ // spooky Halloween figure does not make the page Sankt Martin.
+ if(phrase.includes(" drachen steigen ")||words.includes("papierdrachen"))
+  matches=matches.filter(function(m){return m.topic!=="drachen"});
+ if(uploadEvidenceWords(words,uploadSpookyWords).length)
+  matches=matches.filter(function(m){return !(m.topic==="sankt-martin"&&["laterne","laternenumzug"].includes(m.term))});
  // Rank: direct label/id over legacy alias, unique alias over shared alias,
  // seasonal Topic breaks ties. A clear winner needs strength at least 2.
  var winner=null;
@@ -1562,11 +1568,13 @@ function uploadTitleSuggestion(title,index,filename){
    var craft=uploadEvidenceWords(words,uploadActivityTopicWords).length;
    var specific=matches.filter(function(m){return m.topic!=="zahlen-lernen"&&m.strength>=2&&index.assignments.get(m.topic).includes(lernen)})
     .sort(function(a,b){return b.term.length-a.term.length})[0];
-   if(craft&&specific)
-    return {category:lernen,topic:specific.topic,reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels[specific.topic]+" (activity: "+activity+"; title match: "+specific.term+"). Verify image."};
+   // Counting is the activity being taught; a counted motif (Pilze, Blumen)
+   // must not outrank Zahlen lernen just because the page also says Zuordnen.
    var counting=words.some(function(w){return w.startsWith("zaehl")||["mengen","vergleichen","zerlegen","ueben"].includes(w)});
    if(counting&&index.topics.has("zahlen-lernen")&&index.assignments.get("zahlen-lernen").includes(lernen))
     return {category:lernen,topic:"zahlen-lernen",reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels["zahlen-lernen"]+" (activity: "+activity+"). Verify image."};
+   if(craft&&specific)
+    return {category:lernen,topic:specific.topic,reason:"Suggested: "+categoryLabels[lernen]+" / "+topicLabels[specific.topic]+" (activity: "+activity+"; title match: "+specific.term+"). Verify image."};
    return {category:lernen,reason:"Suggested Category: "+categoryLabels[lernen]+" (activity: "+activity+"). No Topic was selected. Verify image."};
   }
   var seasonal=index.seasonalCategory;
