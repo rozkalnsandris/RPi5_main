@@ -60,6 +60,8 @@ REPO_INSTALLED = {
         "ops/lib/coloring_pages_replacement_coordinator_v2.py",
     "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_retained_v2.py":
         "ops/lib/coloring_pages_replacement_retained_v2.py",
+    "/usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_public_probe_v2.py":
+        "ops/lib/coloring_pages_replacement_public_probe_v2.py",
 }
 RUNTIME_LIB_REL = (
     "usr/local/lib/coloring-pages-replacement/"
