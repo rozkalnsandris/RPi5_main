@@ -345,6 +345,10 @@ class ProductionBackend:
         root=self.root
         sealed_req=writer.decode(pub.read_fixed(root,f'{SEALED}/{token}/request.json',writer.MAX_MANIFEST))
         require(sealed_req['request_id']==token,'sealed recovery request drift')
+        # From here on use only the on-disk sealed identity for paths.
+        token=sealed_req['request_id']
+        if not re.fullmatch(r'[0-9a-f]{32}',token):
+            raise reservation.Block('recovery token')
         self.token,self.activity=token,sealed_req['activity_id']
         active_dir=root/RES/'active'
         archived_dir=root/RES/token
