@@ -414,7 +414,9 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
     ["maerchen","Märchen & Fantasie","evergreen",["märchen","maerchen","gartenzwerg","hofnarr","schloss","monster"],"figuren"],
     ["lesen","Lesen","evergreen",["lesen","liest","buch"],"figuren"],
     ["zahlen-lernen","Zahlen lernen","evergreen",["zahlen lernen","zaehlen","mengen","vergleichen","zerlegen"],"lernen"],
-    ["verkehrsmittel","Verkehrsmittel","evergreen",["verkehrsmittel","verkehr","flugzeug","segelboot","bus"],"fahrzeuge"]
+    ["verkehrsmittel","Verkehrsmittel","evergreen",["verkehrsmittel","verkehr","flugzeug","segelboot","bus"],"fahrzeuge"],
+    ["ausschneiden","Ausschneiden","evergreen",["ausschneiden","zusammensetzen","zusammenbauen","schneiden ueben","schneiden üben"],"lernen"],
+    ["kirche","Kirche","evergreen",["kirche","kapelle"],"lernen"]
   ];
   mstate.taxonomy.topics=morphTopics.map(([id,label,kind])=>({id,label,kind}));
   mstate.links.links=morphTopics.map(([id,,,,category])=>({category,topic:id}));
@@ -490,7 +492,7 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Mädchen im Blumenkleid","figuren","menschen");
   expect("Mädchen liest ein Buch","figuren","menschen");
   expect("Gartenzwerg","figuren","maerchen");
-  expect("Pilz Ausschneiden Zusammenbauen","lernen","lebensraeume");
+  expect("Pilz Ausschneiden Zusammenbauen","lernen","ausschneiden");
   // Counting outranks the counted motif; a kite is not a dragon; a spooky
   // figure's lantern is not Sankt Martin.
   expect("Herbst Zaehlen Und Zuordnen Mit Gummistiefeln Und Pilzen","lernen","zahlen-lernen");
@@ -499,8 +501,14 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   expect("Segelboot","fahrzeuge","verkehrsmittel");
   expect("Bus","fahrzeuge","verkehrsmittel");
   expect("Fröhlicher Traktor","fahrzeuge","bauernhof");
-  expect("Kürbis ausschneiden","lernen",undefined);
-  expect("Karotte ausschneiden","lernen","gemuese");
+  // Cutting tasks get their own Topic (owner rule 2026-12-21: if no fitting
+  // Topic exists, create one, even for a single page). The activity Topic
+  // outranks the counted/cut motif, like Zahlen lernen.
+  expect("Kürbis ausschneiden","lernen","ausschneiden");
+  expect("Karotte ausschneiden","lernen","ausschneiden");
+  expect("Monster zum Ausschneiden und Zusammensetzen","lernen","ausschneiden");
+  expect("Eule zum Ausschneiden und Zusammensetzen","lernen","ausschneiden");
+  expect("Kirche","lernen","kirche");
   // ZIP filename hints still use direct label matches only.
   assert.equal(sug("Schweinefamilie",true).category,undefined,"filename alias hint stays off");
   assert.equal(sug("Weihnachten",true).topic,"weihnachten");
