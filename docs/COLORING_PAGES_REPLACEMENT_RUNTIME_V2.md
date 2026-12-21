@@ -125,6 +125,12 @@ paths; the source mapping in
 `tests/fixtures/coloring-pages-replacement-participant-paths-v2.json` is
 independently checked by CI. The root-owned installed contract is
 `/usr/local/lib/coloring-pages-replacement/participants-v2.json`.
+Every full ADMIN deploy refreshes the installed participant sources,
+contract, attestation identities and runtime pin together
+(`scripts/refresh-coloring-pages-replacement-participants-v1.py`, invoked by
+the admin installer) and fails unless the catalog API then reports
+`replacement_enabled: true` on a provisioned host; updating the admin binary
+alone must never silently disable replacement through participant drift.
 The V15 private core pin is deliberately null in the tracked template; the
 reviewed offline materializer fills only that one pin with the exact generated
 successor digest. A raw template is not an installable contract. Installation

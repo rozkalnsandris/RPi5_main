@@ -151,6 +151,12 @@ curl --fail --silent --show-error --max-time 10 "$EXT_FONT_ORIGIN/nunito/files/n
 [[ "$(sha256sum "$NUNITO_EXT_TMP" | awk '{print $1}')" == "$NUNITO_EXT_SHA256" ]] || { echo "NUNITO_EXT_FONT_HASH_MISMATCH" >&2; exit 2; }
 
 install -o root -g root -m 0755 "$REPO/ops/bin/coloring-pages-admin-publish" /usr/local/bin/coloring-pages-admin-publish
+# The admin binary is a pinned page-replacement participant. Refresh the
+# installed participant sources, contract, attestation and runtime pin in
+# the same deploy, or replacement silently disables itself on drift.
+python3 "$REPO/scripts/refresh-coloring-pages-replacement-participants-v1.py" --repo "$REPO" || {
+  echo "REPLACEMENT_PARTICIPANT_REFRESH_FAILED" >&2; exit 2;
+}
 install -d -o root -g root -m 0755 /usr/local/share/coloring-pages-admin
 install -o root -g root -m 0644 "$REPO/ops/admin/coloring-pages/index.html" /usr/local/share/coloring-pages-admin/index.html
 install -d -o root -g root -m 0755 /usr/local/share/coloring-pages-admin/fonts
@@ -189,4 +195,11 @@ curl --fail --silent --show-error --max-time 3 "http://127.0.0.1:8765/assets/fon
 curl --fail --silent --show-error --max-time 3 "http://127.0.0.1:8765/assets/fonts/$NUNITO_NAME" | sha256sum | grep -F "$NUNITO_SHA256  -" >/dev/null
 curl --fail --silent --show-error --max-time 3 "http://127.0.0.1:8765/assets/fonts/$BALOO_EXT_NAME" | sha256sum | grep -F "$BALOO_EXT_SHA256  -" >/dev/null
 curl --fail --silent --show-error --max-time 3 "http://127.0.0.1:8765/assets/fonts/$NUNITO_EXT_NAME" | sha256sum | grep -F "$NUNITO_EXT_SHA256  -" >/dev/null
+if [[ -f /etc/coloring-pages-replacement/runtime-v2.json ]]; then
+  curl --fail --silent --show-error --max-time 3 -H 'X-Ausmalwiese-Admin: 1' \
+    http://127.0.0.1:8765/api/catalog |
+    python3 -c 'import json,sys; p=json.load(sys.stdin); assert p.get("replacement_enabled") is True' || {
+    echo "REPLACEMENT_NOT_ENABLED" >&2; exit 2;
+  }
+fi
 echo "AUSMALWIESE_ADMIN_ZIP_PUBLISHER_INSTALL=PASS"

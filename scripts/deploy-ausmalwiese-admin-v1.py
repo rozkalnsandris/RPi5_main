@@ -35,6 +35,8 @@ INSTALLER_FAILURE_REASONS = (
     "ACTIVE_PUBLICATION_REFUSES_ADMIN_UPDATE",
     "ADMIN_ACTIVE_JOB_CHECK_FAILED",
     "ADMIN_SERVICE_HTTP_NOT_READY",
+    "REPLACEMENT_PARTICIPANT_REFRESH_FAILED",
+    "REPLACEMENT_NOT_ENABLED",
 )
 INSTALLER = ROOT / "scripts/install-coloring-pages-admin-publish-v1.sh"
 INSTALL_CONFIRM = "OWNER-AUTHORIZED-AUSMALWIESE-ADMIN-ZIP-PUBLISHER-INSTALL"
@@ -129,6 +131,11 @@ def validate_catalog(payload) -> None:
         fail("catalog entries invalid")
     if not isinstance(payload.get("catalog_sha256"), str) or not HASH_RE.fullmatch(payload["catalog_sha256"]):
         fail("catalog hash invalid")
+    # When page replacement is provisioned on this host, a deploy must not
+    # silently leave it disabled (participant drift after binary update).
+    if Path("/etc/coloring-pages-replacement/runtime-v2.json").exists():
+        if payload.get("replacement_enabled") is not True:
+            fail("page replacement is provisioned but not enabled")
 
 
 def validate_archive(payload) -> None:
