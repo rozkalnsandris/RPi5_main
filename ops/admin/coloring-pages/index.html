@@ -1540,6 +1540,21 @@ function uploadTitleSuggestion(title,index,filename){
   matches=matches.filter(function(m){return m.topic!=="drachen"});
  if(uploadEvidenceWords(words,uploadSpookyWords).length)
   matches=matches.filter(function(m){return !(m.topic==="sankt-martin"&&["laterne","laternenumzug"].includes(m.term))});
+ // A candle on a Christmas tree/ornament is Weihnachten, not Advent; only an
+ // Advent context (Adventskranz, Adventskalender, the word Advent) is Advent.
+ if(uploadEvidenceWords(words,["weihnacht","tannenbaum","lebkuchen"]).length&&
+    !uploadEvidenceWords(words,["advent"]).length)
+  matches=matches.filter(function(m){return !(m.topic==="advent"&&["kerze","kerzen"].includes(m.term))});
+ // A lantern as an accessory in an autumn scene (Herbstwichtel, Rehkitz im
+ // Herbstwald) is Herbst, not the Sankt Martin lantern procession.
+ if(uploadEvidenceWords(words,["herbst"]).length&&
+    !uploadEvidenceWords(words,["martin","kind","kinder","umzug"]).length)
+  matches=matches.filter(function(m){return !(m.topic==="sankt-martin"&&["laterne","laternen"].includes(m.term))});
+ // A mushroom/acorn motif is not a habitat: Lebensraeume needs habitat
+ // context (Wald, Wiese, Dschungel, the word Lebensraum itself).
+ if(!uploadEvidenceWords(words,["lebensraum","lebensraeume","wald","wiese","dschungel","savanne","wueste"]).length)
+  matches=matches.filter(function(m){return !(m.topic==="lebensraeume"&&
+   (["pilz","eichel"].includes(m.term)||m.term.startsWith("eichel "))) });
  // A dessert is not fruit/vegetable just because a fruit word is in the
  // title ("Kuchen mit Kirsche", "Apfelkuchen"): the dessert head noun wins
  // over Obst/Gemuese. Seasonal and figure-subject pages keep their primary
