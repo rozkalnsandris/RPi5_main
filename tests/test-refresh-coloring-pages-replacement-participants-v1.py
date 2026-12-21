@@ -51,6 +51,11 @@ class RefreshParticipantsTest(unittest.TestCase):
                 else:
                     raw = f"installed:{absolute}".encode()
                     destination.write_bytes(raw)
+                    if absolute in (
+                        "/usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core",
+                        "/usr/local/sbin/rpi5-backup",
+                    ):
+                        destination.chmod(0o750)
                     installed[absolute] = sha(raw)
             contract["participants"][name] = {
                 "status": spec_["status"],
@@ -137,6 +142,15 @@ class RefreshParticipantsTest(unittest.TestCase):
                 sha(mod.canonical(spec_["installed"])),
             )
 
+        # Private fingerprints refreshed to actual metadata.
+        fingerprints = attestation["participants"]["backup-and-restore"][
+            "private_file_fingerprints"
+        ]
+        for absolute, pin in fingerprints.items():
+            info = (self.prefix / absolute.lstrip("/")).lstat()
+            self.assertEqual(pin[1], info.st_ino)
+            self.assertEqual(pin[6], info.st_size)
+
         runtime = json.loads((self.prefix / mod.RUNTIME_REL).read_bytes())
         self.assertEqual(runtime["participant_contract_sha256"], sha(contract_raw))
         self.assertEqual(runtime["participant_evidence_sha256"], sha(attestation_raw))
@@ -156,6 +170,17 @@ class RefreshParticipantsTest(unittest.TestCase):
             mod.refresh(ROOT, self.prefix)
         result = mod.refresh(ROOT, self.prefix, allow_repin=True)
         self.assertIn("PASS", result)
+
+    def test_private_backup_bytes_never_repinned(self):
+        self.provision()
+        core = (
+            self.prefix
+            / "usr/local/lib/rpi5-maintenance/rpi5-backup-v10-core"
+        )
+        core.write_bytes(b"tampered-core")
+        core.chmod(0o750)
+        with self.assertRaises(mod.RefreshError):
+            mod.refresh(ROOT, self.prefix, allow_repin=True)
 
     def test_runtime_incoherence_fails(self):
         self.provision()

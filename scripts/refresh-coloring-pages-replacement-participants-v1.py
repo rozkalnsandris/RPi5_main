@@ -40,6 +40,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 
@@ -159,11 +160,15 @@ def refresh(repo: Path, prefix: Path, allow_repin: bool = False) -> str:
             if not destination.is_file():
                 fail(f"participant file missing: {absolute}")
             digest = sha(destination.read_bytes())
-            if (
-                digest != old_digest
-                and absolute != ADMIN_BINARY
-                and not allow_repin
+            private = absolute in (
+                attestation["participants"][name].get(
+                    "private_file_fingerprints", {}
+                )
+            )
+            if digest != old_digest and (
+                absolute != ADMIN_BINARY and (not allow_repin or private)
             ):
+                # Private backup sources are never re-pinned to new bytes.
                 fail(f"installed participant source drift: {absolute}")
             installed[absolute] = digest
         contract["participants"][name] = {
@@ -182,6 +187,27 @@ def refresh(repo: Path, prefix: Path, allow_repin: bool = False) -> str:
         if observed.get("status") != spec["status"]:
             fail(f"attestation status drift for {name}")
         observed["source_identity_sha256"] = sha(canonical(spec["installed"]))
+        if "private_file_fingerprints" in observed:
+            # Bytes are already verified against the contract pin above;
+            # refresh only the metadata fingerprint (inode/times change
+            # when a file is reinstalled with identical bytes).
+            fingerprints = {}
+            for absolute in observed["private_file_fingerprints"]:
+                destination = installed_path(prefix, absolute)
+                info = destination.lstat()
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or info.st_nlink != 1
+                    or stat.S_IMODE(info.st_mode) != 0o750
+                    or (prefix == Path("/") and (info.st_uid, info.st_gid) != (0, 0))
+                ):
+                    fail(f"unsafe private backup source: {absolute}")
+                fingerprints[absolute] = [
+                    info.st_dev, info.st_ino, info.st_mode, info.st_uid,
+                    info.st_gid, info.st_nlink, info.st_size,
+                    info.st_mtime_ns, info.st_ctime_ns,
+                ]
+            observed["private_file_fingerprints"] = fingerprints
         new_participants[name] = observed
     new_attestation["participants"] = new_participants
     attestation_raw = canonical(new_attestation)
