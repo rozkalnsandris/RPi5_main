@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "scripts/deploy-ausmalwiese-admin-v1.py"
+      - "scripts/install-coloring-pages-admin-publish-v1.sh"
+      - "scripts/refresh-coloring-pages-replacement-participants-v1.py"
+      - "tests/test-refresh-coloring-pages-replacement-participants-v1.py"
       - "ops/contracts/ausmalwiese-admin-simple-deploy-v1.json"
       - "tests/test-ausmalwiese-admin-simple-deploy-v1.py"
       - "docs/COLORING_PAGES_ADMIN_PUBLISH_V1.md"
@@ -22,5 +25,7 @@ jobs:
       - name: Validate ADMIN simple deploy source
         run: |
           python3 ./tests/test-ausmalwiese-admin-simple-deploy-v1.py
-          python3 -m py_compile ./scripts/deploy-ausmalwiese-admin-v1.py
+          python3 ./tests/test-refresh-coloring-pages-replacement-participants-v1.py
+          python3 -m py_compile ./scripts/deploy-ausmalwiese-admin-v1.py ./scripts/refresh-coloring-pages-replacement-participants-v1.py
+          bash -n ./scripts/install-coloring-pages-admin-publish-v1.sh
           python3 -m json.tool ./ops/contracts/ausmalwiese-admin-simple-deploy-v1.json >/dev/null
