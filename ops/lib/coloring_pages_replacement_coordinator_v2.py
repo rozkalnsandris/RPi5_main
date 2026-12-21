@@ -142,6 +142,17 @@ class ProductionBackend:
         self.inventory()
         return public_probe.capture(root,entry,urls,expected_sha256=self.image.config['browser_sha256'])
 
+    @staticmethod
+    def projected_check_admin(token,sealed_terminal,prepared,original):
+        def check(t,record,raw):
+            # Only this chain is projected terminal; older retained
+            # chains are verified against their actual ADMIN receipts.
+            if t!=token:
+                return original(t,record,raw)
+            require(record==sealed_terminal and raw==prepared,
+                    'projected ADMIN terminal drift')
+        return check
+
     def check_admin(self,token,record,prepared):
         require(writer.matches(writer.REQUEST,token),'ADMIN token')
         directory=self.root/ADMIN/token
@@ -414,9 +425,8 @@ class ProductionBackend:
         projected[f'{SEALED}/{token}/request.json']=(0o600,writer.encoded(sealed_terminal))
         prepared=files[f'{SEALED}/{token}/prepared.png'][1]
         original_check_admin=self.check_admin
-        self.check_admin=lambda t,record,raw: require(
-            t==token and record==sealed_terminal and raw==prepared,
-            'projected ADMIN terminal drift')
+        self.check_admin=self.projected_check_admin(
+            token,sealed_terminal,prepared,original_check_admin)
         try:
             self.validate(root,projected,projected_dirs,checkpoint)
         finally:

@@ -1812,8 +1812,8 @@ def confirm_replacement(backend, token, expected_sha, approved):
         # persists its outside checkpoint before releasing the barrier.
         try:
             result = backend.execute(manifest, directory / 'prepared.png')
-        except Exception:
-            stop('Replacement execution unresolved; no retry')
+        except Exception as exc:
+            stop(f'Replacement execution unresolved: {exc}; no retry')
         if result not in ('VERIFIED', 'NO_CHANGE'):
             stop('Replacement result is unresolved; reconcile without retry')
         record['state'] = result

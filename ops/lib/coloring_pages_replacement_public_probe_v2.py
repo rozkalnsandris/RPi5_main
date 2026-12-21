@@ -30,7 +30,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def read_public(path, limit):
     require(path.startswith('/') and not path.startswith('//') and '?' not in path
             and '#' not in path, 'public response path')
-    request=urllib.request.Request(ORIGIN+path,headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+    # Cloudflare Browser Integrity Check blocks the default Python-urllib
+    # User-Agent with 403; identify this client explicitly instead.
+    request=urllib.request.Request(ORIGIN+path,headers={'Cache-Control':'no-cache','Accept-Encoding':'identity','User-Agent':'Ausmalwiese-Admin/1.0'})
     with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(request,timeout=20) as response:
         require(response.status==200 and response.geturl()==ORIGIN+path
                 and response.headers.get('Content-Encoding','identity')=='identity','public response identity')

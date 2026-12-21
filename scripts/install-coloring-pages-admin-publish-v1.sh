@@ -158,6 +158,7 @@ install -o root -g root -m 0755 "$REPO/ops/bin/coloring-pages-admin-publish" /us
 if [[ -f /etc/coloring-pages-replacement/runtime-v2.json ]]; then
   install -o root -g root -m 0644 "$REPO/ops/lib/coloring_pages_replacement_coordinator_v2.py" /usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_coordinator_v2.py
   install -o root -g root -m 0644 "$REPO/ops/lib/coloring_pages_replacement_retained_v2.py" /usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_retained_v2.py
+  install -o root -g root -m 0644 "$REPO/ops/lib/coloring_pages_replacement_public_probe_v2.py" /usr/local/lib/coloring-pages-replacement/coloring_pages_replacement_public_probe_v2.py
 fi
 # The admin binary is a pinned page-replacement participant. Refresh the
 # installed participant sources, contract, attestation and runtime pin in
