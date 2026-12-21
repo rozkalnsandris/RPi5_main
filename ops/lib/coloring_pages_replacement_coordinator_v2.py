@@ -337,7 +337,8 @@ class ProductionBackend:
         the old rename-only recovery (admin record already terminal).
         Called inside the ADMIN's existing lock scope.
         """
-        require(writer.matches(writer.REQUEST,token),'recovery token')
+        if not re.fullmatch(r'[0-9a-f]{32}',token):
+            raise reservation.Block('recovery token')
         lock=runtime.host_lock()
         info=os.fstat(fd)
         require((info.st_dev,info.st_ino)==(lock['device'],lock['inode']),'ADMIN lock identity')
