@@ -1,0 +1,72 @@
+{
+  "new_links": [
+    {
+      "category": "natur",
+      "topic": "kuchen-suesses"
+    }
+  ],
+  "new_topics": [
+    {
+      "icon": "🧁",
+      "id": "kuchen-suesses",
+      "kind": "evergreen",
+      "label": "Kuchen & Süßes",
+      "legacy_terms": [
+        "kuchen",
+        "torte",
+        "muffin",
+        "cupcake",
+        "eiscreme",
+        "eistüte",
+        "eistuete",
+        "schokolade",
+        "bonbon",
+        "lutscher",
+        "keks",
+        "donut",
+        "waffel",
+        "süßigkeiten",
+        "suessigkeiten",
+        "zuckerstange"
+      ]
+    }
+  ],
+  "note": "Owner report 2026-12-21: Kuchen Mit Kirsche was under Obst because kirsche is an Obst alias and no cake/sweets Topic existed. Owner rule: if no fitting Topic exists, create one, even for a single page. Plain Eis is deliberately not a legacy term (ice vs ice cream); Lebkuchen/Plätzchen seasonal pages stay Weihnachten. Applied to LIVE via admin manage endpoints with backup; pages corrected via classification apply with audit log.",
+  "page_assignments": [
+    {
+      "categories": [
+        "natur"
+      ],
+      "id": "6888076",
+      "title": "Kuchen Mit Kirsche",
+      "topics": [
+        "kuchen-suesses"
+      ]
+    },
+    {
+      "categories": [
+        "figuren",
+        "natur"
+      ],
+      "id": "4984739",
+      "title": "Minecraft Kuchen",
+      "topics": [
+        "blockwelt",
+        "kuchen-suesses"
+      ]
+    },
+    {
+      "categories": [
+        "figuren",
+        "natur"
+      ],
+      "id": "4209902",
+      "title": "Junge und Mädchen backen Kekse",
+      "topics": [
+        "menschen",
+        "kuchen-suesses"
+      ]
+    }
+  ],
+  "schema": "ausmalwiese.taxonomy-expansion-20261221.v2"
+}

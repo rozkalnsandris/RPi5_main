@@ -1540,6 +1540,19 @@ function uploadTitleSuggestion(title,index,filename){
   matches=matches.filter(function(m){return m.topic!=="drachen"});
  if(uploadEvidenceWords(words,uploadSpookyWords).length)
   matches=matches.filter(function(m){return !(m.topic==="sankt-martin"&&["laterne","laternenumzug"].includes(m.term))});
+ // A dessert is not fruit/vegetable just because a fruit word is in the
+ // title ("Kuchen mit Kirsche", "Apfelkuchen"): the dessert head noun wins
+ // over Obst/Gemuese. Seasonal and figure-subject pages keep their primary
+ // Topic; sweets there are a secondary motif (Halloween-Muffins, Minecraft
+ // Kuchen, Kinder backen Kekse), not Kuchen & Suesses.
+ var dessert=uploadEvidenceWords(words,["kuchen","torte","muffin","cupcake","donut","waffel","eiscreme","eistuete","schokolade","bonbon","lutscher","keks","suessigkeiten","zuckerstange"]);
+ if(dessert.length){
+  matches=matches.filter(function(m){return !["obst","gemuese"].includes(m.topic)});
+  if(matches.some(function(m){return (m.kind==="seasonal"&&m.strength>=2)||
+      ["blockwelt","menschen","babys","einhoerner","maerchen"].includes(m.topic)})||
+     uploadEvidenceWords(words,uploadSpookyWords).length)
+   matches=matches.filter(function(m){return m.topic!=="kuchen-suesses"});
+ }
  // Rank: direct label/id over legacy alias, unique alias over shared alias,
  // seasonal Topic breaks ties. A clear winner needs strength at least 2.
  var winner=null;
