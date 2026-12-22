@@ -297,8 +297,8 @@ The guarded Drive ingester pins the exact guarded sitemap publisher blob
 backup upstream provenance retain their original release pins. Historical
 regressions verify those Git objects separately from the exact current candidate
 bytes; they do not authorize an old installer to deploy this release.
-The guarded V12 source-only fixture is `d58ed1d6c3b14f74ddfb0971836477081fd89b3b`
-(SHA-256 `cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91`);
+The guarded V12 source-only fixture is `abd5dff07328c2e3a20c9518be01cb2b8f7c711d`
+(SHA-256 `cf6798052525c60d1c09dea30d454c7f700f065f0398d15e6e827a841f44442e`);
 it is not the installed-core candidate for this integration.
 The Job Scanner V13 and Kids V14/V15 historical renderer regressions use
 the reviewed V12 Git blob `059ac81b6af5aebb56ebd92a03407a5c28847954`
