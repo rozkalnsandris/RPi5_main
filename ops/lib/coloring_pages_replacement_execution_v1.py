@@ -18,7 +18,7 @@ LEDGER = 'state/activity-page-replacement'
 RESERVATION = 'state/drive-ingest/' + ROOT_NAME
 ADMIN = 'state/admin-publish/page-replacements'
 # Exact coloring-pages source-only fixture bundle; never an installed operator.
-ACTUAL_BASE = '83e0c26aec1dbd2859aeb63254de170348e56e89'
+ACTUAL_BASE = '119a7de95712ed995e8c5de0a23e3788fe9f1097'
 ACTUAL_FIXTURE = REPO / 'tests/fixtures/coloring-pages-replacement'
 ACTUAL_PINS = {
     'tools/coloring_pages_replacement_dispatch.py': '8555dd1288061d7869b4ab8f1592d451810709605df55f18e7a4ecead3a23839',
