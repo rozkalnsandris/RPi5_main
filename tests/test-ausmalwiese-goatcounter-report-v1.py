@@ -145,6 +145,8 @@ class ReportTests(unittest.TestCase):
         expected = [
             {"path": "/kita", "visits": 4},
             {"path": "/kita/herbst", "visits": 2},
+            {"path": "/en/kita", "visits": 0},
+            {"path": "/en/kita/herbst", "visits": 0},
         ]
         for days in (1, 7, 30, 365):
             with self.subTest(days=days):
@@ -173,6 +175,8 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(self.collect_kita(fixture)["paths"], [
             {"path": "/kita", "visits": 4},
             {"path": "/kita/herbst", "visits": 0},
+            {"path": "/en/kita", "visits": 0},
+            {"path": "/en/kita/herbst", "visits": 0},
         ])
 
     def test_kita_report_no_allowlisted_paths_avoids_unfiltered_stats(self):
@@ -185,6 +189,8 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result["paths"], [
             {"path": "/kita", "visits": 0},
             {"path": "/kita/herbst", "visits": 0},
+            {"path": "/en/kita", "visits": 0},
+            {"path": "/en/kita/herbst", "visits": 0},
         ])
         self.assertFalse(any("/stats/" in call for call in fixture.calls))
 
