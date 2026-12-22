@@ -19,12 +19,16 @@ from xml.sax.saxutils import escape
 ORIGIN = "https://ausmalwiese.de"
 CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")
 PILOT_TOPIC_ROUTES = ("herbst",)
-STATIC_URLS = (
-    f"{ORIGIN}/",
-    f"{ORIGIN}/kita",
-    *(f"{ORIGIN}/{route}" for route in CATEGORY_ROUTES),
-    *(f"{ORIGIN}/{route}" for route in PILOT_TOPIC_ROUTES),
-    f"{ORIGIN}/kalender.html",
+STATIC_PATHS = (
+    "/",
+    "/kita",
+    *(f"/{route}" for route in CATEGORY_ROUTES),
+    *(f"/{route}" for route in PILOT_TOPIC_ROUTES),
+    "/kalender.html",
+)
+# German routes first, then the same public routes in English.
+STATIC_URLS = tuple(
+    f"{ORIGIN}{prefix}{path}" for prefix in ("", "/en") for path in STATIC_PATHS
 )
 MAX_URLS = 50_000
 MAX_BYTES = 50_000_000
@@ -101,7 +105,7 @@ def generate_sitemap(catalog: object) -> str:
     """Emit canonical activity URLs and their actual public preview images."""
     if not isinstance(catalog, list):
         raise ValueError("catalogue must be an array")
-    if len(catalog) > MAX_URLS - len(STATIC_URLS):
+    if 2 * len(catalog) > MAX_URLS - len(STATIC_URLS):
         raise ValueError("catalogue exceeds single-sitemap URL limit")
 
     activities: dict[str, dict[str, object]] = {}
@@ -127,15 +131,28 @@ def generate_sitemap(catalog: object) -> str:
     for activity_id in sorted(activities):
         url = f"{ORIGIN}/detail.html?id={quote(activity_id, safe='')}"
         images = preview_urls(activities[activity_id], activity_id)
+        # English detail URLs only for catalogue records that carry a
+        # published English translation; the initial shared-title list is
+        # advertised through hreflang alternates on the detail page.
+        translations = activities[activity_id].get("translations")
+        english = translations.get("en") if isinstance(translations, dict) else None
+        en_line = None
+        if isinstance(english, dict) and nonempty(english.get("title")):
+            en_url = f"{ORIGIN}/en/detail.html?id={quote(activity_id, safe='')}"
+            en_line = f"  <url><loc>{escape(en_url)}</loc></url>"
         tags = "".join(
             f"<image:image><image:loc>{escape(image)}</image:loc></image:image>"
             for image in images
         )
         line = f"  <url><loc>{escape(url)}</loc>{tags}</url>"
         size += len(line.encode("utf-8")) + 1
+        if en_line is not None:
+            size += len(en_line.encode("utf-8")) + 1
         if size > MAX_BYTES:
             raise ValueError("sitemap exceeds uncompressed size limit")
         lines.append(line)
+        if en_line is not None:
+            lines.append(en_line)
     if size > MAX_BYTES:
         raise ValueError("sitemap exceeds uncompressed size limit")
     lines.extend(("</urlset>", ""))
