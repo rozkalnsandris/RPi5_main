@@ -3327,7 +3327,7 @@ def analytics_snapshot(path: str) -> dict:
 
 ORIGIN_REPORT_PATHS = {f"/api/analytics/origin?days={n}": n for n in (1, 7, 30, 365)}
 KITA_REPORT_PATHS = {f"/api/analytics/kita?days={n}": n for n in (1, 7, 30, 365)}
-KITA_PUBLIC_PATHS = ("/kita", "/kita/herbst")
+KITA_PUBLIC_PATHS = ("/kita", "/kita/herbst", "/en/kita", "/en/kita/herbst")
 ORIGIN_REPORT_CREDENTIAL = Path(
     "/run/credentials/coloring-pages-admin-publish.service/goatcounter-stats"
 )
