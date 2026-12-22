@@ -32,7 +32,9 @@ send_msg() {
     local text=${1:-}
     [[ -n "$text" ]] || return 0
     [[ -n "${TELEGRAM_TOKEN:-}" && -n "${CHAT_ID:-}" ]] || return 0
-    curl --fail --silent --show-error --max-time 15 --retry 2 --retry-all-errors \
+    # No curl retries: sendMessage is not idempotent; a timed-out response
+    # after Telegram accepted the message would duplicate the notification.
+    curl --fail --silent --show-error --max-time 30 \
         -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
         -d "chat_id=${CHAT_ID}" --data-urlencode "text=$text" >/dev/null \
         || log "BRĪDINĀJUMS: Telegram paziņojumu neizdevās nosūtīt"

@@ -12,13 +12,13 @@ paths=(
   ops/logrotate.d/rpi5-backup
 )
 expected_blobs=(
-  d58ed1d6c3b14f74ddfb0971836477081fd89b3b
+  abd5dff07328c2e3a20c9518be01cb2b8f7c711d
   7981cdd33c1be2b548fde61d0d47a6fd5ece58b8
   8dde57f1a8bcc8561a9fb27df318a7d9d8367f70
   7d1490e4c6f525f80e14490e7946da95ea0bbd1f
 )
 expected_sha256=(
-  cea2e44f7f66e25fd1a84c4085dc463f4727cf959e136b7742acad5667978c91
+  cf6798052525c60d1c09dea30d454c7f700f065f0398d15e6e827a841f44442e
   65e4d465fc13c05c4a19842a4c6a5f4c3410bd5ac0ede1bffe79c54d359b2a8c
   d9ef8658cb78ea85a3c7bb8e3853b03eab4c896399e58c35ef5b960df2a51697
   08e0b02be895592ffd1fd56ed6c5849cdc0e7b117c161e9382165ebcf05765e2
@@ -48,6 +48,13 @@ for index in "${!paths[@]}"; do
   }
   printf 'V10_SHA256 %s %s\n' "$actual_sha256" "$path"
 done
+
+# Telegram sendMessage must never be retried: it is not idempotent and a
+# timed-out response after acceptance duplicates the notification.
+if grep -q -- '--retry' ops/bin/rpi5-backup; then
+  echo "V10: Telegram send_msg must not use curl --retry" >&2
+  exit 1
+fi
 
 python3 - <<'PY'
 import hashlib

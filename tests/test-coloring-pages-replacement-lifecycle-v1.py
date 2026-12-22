@@ -322,7 +322,7 @@ class AdminGuards(unittest.TestCase):
 
     def test_reviewed_backup_and_publication_source_pins(self):
         pins = {
-            'ops/bin/rpi5-backup': 'd58ed1d6c3b14f74ddfb0971836477081fd89b3b',
+            'ops/bin/rpi5-backup': 'abd5dff07328c2e3a20c9518be01cb2b8f7c711d',
             'ops/bin/rpi5-backup-serialized': '23abe529a36d31ec180bba23f7b00209c1a899e2',
             'ops/bin/coloring-pages-drive-ingest': '34c114175bf87b4510f75361ad8469417a9d1ba2',
             'ops/bin/coloring-pages-sitemap-publish': 'd71dd56fa2c816979b5303247d8ec5b45a3877c1',
