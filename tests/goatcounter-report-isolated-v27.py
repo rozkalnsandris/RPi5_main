@@ -142,6 +142,8 @@ def run():
             require(kita_empty["paths"] == [
                 {"path": "/kita", "visits": 0},
                 {"path": "/kita/herbst", "visits": 0},
+                {"path": "/en/kita", "visits": 0},
+                {"path": "/en/kita/herbst", "visits": 0},
             ], "EMPTY_KITA_NAMESPACE")
             # Homepage plus 28 coloring paths force two reader batches; old namespaces stay excluded.
             paths = ["/"] + ["/ausmalbild/0123456"] * 3 + ["/ausmalbild/7654321"] * 2
@@ -183,6 +185,8 @@ def run():
                 require(kita["paths"] == [
                     {"path": "/kita", "visits": 4},
                     {"path": "/kita/herbst", "visits": 2},
+                    {"path": "/en/kita", "visits": 0},
+                    {"path": "/en/kita/herbst", "visits": 0},
                 ], "KITA_VISITS_" + str(days))
             credential.chmod(0o600)
             credential.write_text(tokens["fixture-count"])
