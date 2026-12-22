@@ -20,13 +20,14 @@ CONTRACT_PATH = ROOT / "ops/contracts/ausmalwiese-stats-worker-exact-deploy-v1.j
 ACCOUNT_SHA256 = "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34"
 WORKER = "coloring-pages-stats-v1"
 SOURCE_REPO = "rozkalnsandris/coloring-pages"
-SOURCE_COMMIT = "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1"
-SOURCE_BLOB = "8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b"
+SOURCE_COMMIT = "586a8ff4052fcbb6b2b0da640e993cf480a6a29d"
+SOURCE_BLOB = "a467b66f741ef2b258bfbf6b137b1b190134773c"
 ROUTES = {
     "coloring.rozkalns.net/api/stats/*": "rozkalns.net",
     "ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "www.ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "ausmalwiese.de/q": "ausmalwiese.de",
+    "ausmalwiese.de/en/q": "ausmalwiese.de",
 }
 # Cloudflare multipart upload API kinds, not Dashboard UI labels.
 KINDS = {
@@ -94,6 +95,13 @@ def verify_source(worker_bytes: Any) -> None:
     need('const PRINT_QR_HOST = "ausmalwiese.de";' in source
          and 'const PRINT_QR_DESTINATION = "https://ausmalwiese.de/";' in source,
          "SOURCE_QR_DRIFT")
+    # The English print-QR route shares the /q host branch and aggregate.
+    need(
+        'const PRINT_QR_DESTINATION_EN = "https://ausmalwiese.de/en/";' in source
+        and '(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST' in source
+        and 'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION' in source,
+        "SOURCE_EN_QR_DRIFT",
+    )
     need(
         'const host = "ausmalwiese.de";' in source
         and "clientRequestHTTPHost: host," in source

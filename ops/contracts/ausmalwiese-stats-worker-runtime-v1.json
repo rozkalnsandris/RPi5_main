@@ -1,21 +1,22 @@
 {
   "schema": "rozkalns.rpi5-main.ausmalwiese-stats-worker-runtime.v1",
-  "status": "source-only-traffic-privacy-repin-full-replace-owner-gated-not-installed-no-live",
+  "status": "source-only-en-qr-repin-full-replace-owner-gated-not-installed-no-live",
   "issue": 1118,
   "parent_issue": 996,
   "repository": "rozkalnsandris/RPi5_main",
   "application_repository": "rozkalnsandris/coloring-pages",
-  "application_commit": "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1",
-  "application_checkout_commit": "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1",
+  "application_commit": "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+  "application_checkout_commit": "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
   "worker": "coloring-pages-stats-v1",
-  "worker_blob": "8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b",
+  "worker_blob": "a467b66f741ef2b258bfbf6b137b1b190134773c",
   "config_blob": "3733263a391274f2b6b0f2023c8656565bde8e1a",
   "account_sha256": "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34",
   "routes": {
     "coloring.rozkalns.net/api/stats/*": "rozkalns.net",
     "ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "www.ausmalwiese.de/api/stats/*": "ausmalwiese.de",
-    "ausmalwiese.de/q": "ausmalwiese.de"
+    "ausmalwiese.de/q": "ausmalwiese.de",
+    "ausmalwiese.de/en/q": "ausmalwiese.de"
   },
   "installed_runtime": {
     "launcher": "/usr/local/sbin/rpi5-ausmalwiese-stats-worker-deploy",
@@ -214,7 +215,7 @@
   "install": {
     "confirmation": "INSTALL-AUSMALWIESE-STATS-WORKER-RUNTIME",
     "exact_rpi5_main_clean_checkout_required": true,
-    "exact_application_main_required": "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1",
+    "exact_application_main_required": "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
     "exact_application_worker_config_bytes_required": true,
     "application_unrelated_dirty_paths_ignored": true,
     "root_owned_targets": true,
@@ -281,7 +282,7 @@
     "run sanitized recovery preflight when latest reviewed candidate is uploaded but not active and freeze recovery snapshot_sha256",
     "under separate exact LIVE authority deploy that already-uploaded candidate once at 100 percent with zero uploads",
     "prove deployed provider-declared main-module SHA-256 equals reviewed local Worker source",
-    "verify routes bindings configuration and public HEAD /q behavior"
+    "verify routes bindings configuration and public HEAD /q and /en/q behavior"
   ],
   "source_authorized_capabilities": {
     "host_install": false,
