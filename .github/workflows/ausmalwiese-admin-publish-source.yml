@@ -194,7 +194,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 83e0c26aec1dbd2859aeb63254de170348e56e89
+          ref: 119a7de95712ed995e8c5de0a23e3788fe9f1097
           path: counterpart
           persist-credentials: false
       - name: Install exact synthetic QA dependencies
