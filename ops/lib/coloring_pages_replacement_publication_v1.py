@@ -94,16 +94,23 @@ def read_fixed(root, relative, limit=MAX_BYTES):
     def fingerprint(info):
         return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
                 info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_nlink)
+    def open_child(parent_fd, part, directory):
+        # Open the canonical existing directory entry, never the raw
+        # caller-supplied component string.
+        matches = [name for name in os.listdir(parent_fd) if name == part]
+        require(len(matches) == 1, 'unsafe fixture path')
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC
+        if directory:
+            flags |= os.O_DIRECTORY
+        return os.open(matches[0], flags, dir_fd=parent_fd)
+
     dir_fds = []
     try:
         dir_fds.append(os.open(root, os.O_RDONLY | os.O_DIRECTORY
                                  | os.O_NOFOLLOW | os.O_CLOEXEC))
         for part in parts[:-1]:
-            dir_fds.append(os.open(part, os.O_RDONLY | os.O_DIRECTORY
-                                     | os.O_NOFOLLOW | os.O_CLOEXEC,
-                                     dir_fd=dir_fds[-1]))
-        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
-                     dir_fd=dir_fds[-1])
+            dir_fds.append(open_child(dir_fds[-1], part, True))
+        fd = open_child(dir_fds[-1], parts[-1], False)
     finally:
         for dir_fd in reversed(dir_fds):
             os.close(dir_fd)
