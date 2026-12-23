@@ -64,9 +64,11 @@ OLD_LAUNCHER_BLOB = "d64b2f330da67d9f95927d06bd1984f4aac4a343"
 OLD_RELEASE_SHA256 = "e65d7b909482fe67629e1da0b42bc5a1b78f255397c01a789941240035b9b066"
 UPGRADE_TARGETS = (EXE, RELEASE)
 # Six exact existing files, deliberately distinct from launcher-only UPGRADE.
-REPLACE_INSTALLED_MAIN = "dc1eb44f4f8bb24a4dba20418a91c4756d3875be"
-REPLACE_INSTALLED_LAUNCHER_BLOB = "e1e7bf859669dfc5bd1a949e78d78c76a18f42bb"
-REPLACE_FROM_RELEASE = "b91a67fb34014bf0425ab6d0e488c8239a3083738084beaa8323cd10b002f22d"
+REPLACE_INSTALLED_MAIN = "74ba87f339feafdf2ea2c4596a9e919b52b4d199"
+REPLACE_INSTALLED_APP_SHA = "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1"
+REPLACE_INSTALLED_LAUNCHER_BLOB = "e646c802d671005d549450658785efe15d35e0b3"
+REPLACE_INSTALLED_WORKER_BLOB = "8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b"
+REPLACE_FROM_RELEASE = "95ed8c0e222b65111705e1701387bbb67001006218788d0a76ad0487df475a20"
 REPLACE_CONFIRM = "REPLACE-AUSMALWIESE-STATS-WORKER-FULL-RELEASE"
 REPLACE_TARGETS = (PROVISION, CORE, WORKER, CONFIG, EXE, RELEASE)
 FIND = "/usr/bin/find"
@@ -325,32 +327,35 @@ def predecessor_payloads(*, runner=subprocess.run):
 
 
 def replace_predecessor_payloads(*, runner=subprocess.run):
-    """Reconstruct only the reviewed two-file-upgraded installed predecessor."""
-    original = predecessor_payloads(runner=runner)
+    """Reconstruct only the reviewed fully replaced installed predecessor."""
     launcher = historical(
         SOURCE_ROOT, REPLACE_INSTALLED_MAIN, LAUNCHER_REL,
         expected_blob=REPLACE_INSTALLED_LAUNCHER_BLOB, runner=runner,
     )
-    # The intermediate upgrade changed exactly the launcher and release.json.
-    if (
-        historical(
-            SOURCE_ROOT, REPLACE_INSTALLED_MAIN, PROVISIONER_REL, runner=runner
-        ) != original[PROVISION][1]
-        or historical(
-            SOURCE_ROOT, REPLACE_INSTALLED_MAIN, CORE_REL, runner=runner
-        ) != original[CORE][1]
-    ):
-        raise Stop("full_replace_installed_source_drift")
+    provisioner = historical(
+        SOURCE_ROOT, REPLACE_INSTALLED_MAIN, PROVISIONER_REL, runner=runner
+    )
+    core = historical(SOURCE_ROOT, REPLACE_INSTALLED_MAIN, CORE_REL, runner=runner)
+    worker = historical(
+        APP_ROOT, REPLACE_INSTALLED_APP_SHA, WORKER_REL,
+        expected_blob=REPLACE_INSTALLED_WORKER_BLOB, runner=runner,
+    )
+    config = historical(
+        APP_ROOT, REPLACE_INSTALLED_APP_SHA, CONFIG_REL,
+        expected_blob=CONFIG_BLOB, runner=runner,
+    )
     manifest = release_bytes(
-        REPLACE_INSTALLED_MAIN, launcher,
-        original[PROVISION][1], original[CORE][1],
-        original[WORKER][1], original[CONFIG][1],
-        app_sha=OLD_APP_SHA, worker_blob=OLD_WORKER_BLOB,
+        REPLACE_INSTALLED_MAIN, launcher, provisioner, core, worker, config,
+        app_sha=REPLACE_INSTALLED_APP_SHA,
+        worker_blob=REPLACE_INSTALLED_WORKER_BLOB,
     )
     if hashlib.sha256(manifest).hexdigest() != REPLACE_FROM_RELEASE:
         raise Stop("full_replace_installed_release_mismatch")
     return {
-        **original,
+        PROVISION: ("500", provisioner),
+        CORE: ("400", core),
+        WORKER: ("400", worker),
+        CONFIG: ("400", config),
         EXE: ("500", launcher),
         RELEASE: ("400", manifest),
     }
