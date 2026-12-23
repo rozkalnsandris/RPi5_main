@@ -1,0 +1,11 @@
+[Unit]
+Description=Restore the pinned Ausmalwiese admin importer image if it was pruned
+Documentation=https://github.com/rozkalnsandris/RPi5_main
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_CONFIG=/home/rozkalns-simple-deployer/.docker
+ExecStart=/bin/sh -c "docker image inspect ghcr.io/rozkalnsandris/coloring-pages@sha256:d5546fac6922c3b01645f59d8c7d0658cbbcbe1a4eac3ccdd629621da863777c >/dev/null 2>&1 || docker pull ghcr.io/rozkalnsandris/coloring-pages@sha256:d5546fac6922c3b01645f59d8c7d0658cbbcbe1a4eac3ccdd629621da863777c"
+TimeoutStartSec=10min
