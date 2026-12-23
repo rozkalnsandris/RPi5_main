@@ -1,6 +1,6 @@
 # Ausmalwiese sitemap: category landing generator upgrade
 
-**Current source release:** the English sitemap successor (2026-12-23) described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
+**Current source release:** the hreflang sitemap successor (2026-12-23) described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
 
 Issue: #1094. Source-only candidate; no standing LIVE permission.
 
@@ -375,3 +375,20 @@ OLD is the guarded release installed after the #1631 successor (its publisher/in
 **Later owner gates, not granted here:** the coordinated suite upgrade and the one-shot sitemap publication (bound to fresh catalogue and prior-sitemap SHA-256) are separate LIVE decisions. Source merge is not a LIVE receipt; no host file, marker, service or published `sitemap.xml` changes with this source release.
 
 Google references: https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap and https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps .
+---
+
+## Hreflang sitemap — source successor (2026-12-23)
+
+The generator now declares `xmlns:xhtml` and emits, for every DE/EN pair, three `xhtml:link` alternates (`hreflang="de"`, `hreflang="en"`, `hreflang="x-default"` → the German URL): always for the eleven static pairs, and for a detail pair only when the catalogue record carries `translations.en` with a nonempty `title`. English detail URLs now list the same preview images as their German counterparts. The vendored bytes match Git blob `efa33dc4dfd94861181fe8c281bf6c916a21a40d`, byte-identical to `coloring-pages/tools/coloring-pages-sitemap`. The publisher and the replacement-flow candidate validate exactly this shape (namespace set, alternate order and hrefs, English image parity); forged, dropped or reordered alternates fail closed.
+
+The fixed-path suite upgrade now accepts **only** the exact English-release predecessor to this successor (all three components required). These are source identities, not evidence of installed state:
+
+| Fixed installed target | Exact OLD Git blob | Exact NEW Git blob | Mode |
+| --- | --- | --- | --- |
+| `/usr/local/share/coloring-pages/coloring-pages-sitemap` | `800e6870edfaf9617c9b695de90e70638fa46743` | `efa33dc4dfd94861181fe8c281bf6c916a21a40d` | root:root 0444 |
+| `/usr/local/bin/coloring-pages-sitemap-publish` | `0bb04eb964fbd9e870e5bf55d285c2f17ab83280` | `aca5acc7ef5232638508ad325725373ea333da22` | root:root 0755 |
+| `/usr/local/bin/coloring-pages-drive-ingest` | `8c21286252396dc95e85e443aaebd8cc24b03601` | `579958da4b965994a15bae3b49d741c490279618` | root:root 0755 |
+
+The Drive ingester changes only in its two trust constants. The replacement-flow participant pins (publisher, ingester, both sitemap candidate libs, the publication lib's candidate-generator pin and the execution lib itself) moved to the new bytes in the same source change. The reviewed three-file upgrade keeps the existing exact checkout/source verification, shared lock inode, writer quiescence and reciprocal bridge activation checks, marker checks, exclusive staging/fsync, and generator → publisher → ingest replacement order.
+
+Google references: https://developers.google.com/search/docs/specialty/international/localized-versions and https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap .

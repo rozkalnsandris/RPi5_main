@@ -23,20 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Exact English successor to the #1631 image-sitemap release: 22 static
-# URLs (the eleven German routes plus their /en counterparts) and English
-# detail URLs gated on a nonempty catalogue translations.en.title. OLD is
-# the current guarded release; NEW is this English successor pair plus the
-# Drive ingester that trusts exactly that pair.
+# Hreflang successor to the English release: the generator now emits
+# de/en/x-default xhtml:link alternates for static and translated detail
+# pairs and lists preview images on English detail URLs too; the publisher
+# and candidate validate exactly that shape. OLD is the current guarded
+# English release; NEW is this hreflang successor pair plus the Drive
+# ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
-    GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
-    INGEST: "34c114175bf87b4510f75361ad8469417a9d1ba2",
-}
-NEW = {
     OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
     GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
     INGEST: "8c21286252396dc95e85e443aaebd8cc24b03601",
+}
+NEW = {
+    OPERATOR: "aca5acc7ef5232638508ad325725373ea333da22",
+    GENERATOR: "efa33dc4dfd94861181fe8c281bf6c916a21a40d",
+    INGEST: "579958da4b965994a15bae3b49d741c490279618",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000

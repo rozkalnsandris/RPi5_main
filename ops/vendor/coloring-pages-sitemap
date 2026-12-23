@@ -34,6 +34,7 @@ MAX_URLS = 50_000
 MAX_BYTES = 50_000_000
 MAX_IMAGES_PER_URL = 1_000
 IMAGE_NAMESPACE = "http://www.google.com/schemas/sitemap-image/1.1"
+XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 # Stable importer names and immutable full-SHA-256 derivative corrections.
 PREVIEW_FILENAME = re.compile(r"preview(?:-([1-9]|1[0-2]))?(?:-([0-9a-f]{64}))?\.webp")
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -121,10 +122,27 @@ def generate_sitemap(catalog: object) -> str:
             raise ValueError(f"catalogue entry is not renderable: {activity_id}")
         activities[activity_id] = entry
 
+    def alternates(de_url: str, en_url: str) -> str:
+        """hreflang cluster for a DE/EN pair; x-default points at German."""
+        return "".join(
+            f'<xhtml:link rel="alternate" hreflang="{locale}" '
+            f'href="{escape(target, {chr(34): "&quot;"})}"/>'
+            for locale, target in (("de", de_url), ("en", en_url), ("x-default", de_url))
+        )
+
+    static_lines = []
+    for prefix in ("", "/en"):
+        for path in STATIC_PATHS:
+            de_url = f"{ORIGIN}{path}"
+            en_url = f"{ORIGIN}/en{path}"
+            static_lines.append(
+                f"  <url><loc>{escape(ORIGIN + prefix + path)}</loc>"
+                f"{alternates(de_url, en_url)}</url>"
+            )
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="{IMAGE_NAMESPACE}">',
-        *(f"  <url><loc>{escape(url)}</loc></url>" for url in STATIC_URLS),
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="{IMAGE_NAMESPACE}" xmlns:xhtml="{XHTML_NAMESPACE}">',
+        *static_lines,
     ]
     # Include the closing tag and final newline in the byte budget.
     size = sum(len(line.encode("utf-8")) + 1 for line in lines) + len("</urlset>\n")
@@ -132,19 +150,22 @@ def generate_sitemap(catalog: object) -> str:
         url = f"{ORIGIN}/detail.html?id={quote(activity_id, safe='')}"
         images = preview_urls(activities[activity_id], activity_id)
         # English detail URLs only for catalogue records that carry a
-        # published English translation; the initial shared-title list is
-        # advertised through hreflang alternates on the detail page.
+        # published English translation; only those pairs carry hreflang
+        # alternates, and the English entry lists the same preview images.
         translations = activities[activity_id].get("translations")
         english = translations.get("en") if isinstance(translations, dict) else None
         en_line = None
+        pair_links = ""
         if isinstance(english, dict) and nonempty(english.get("title")):
             en_url = f"{ORIGIN}/en/detail.html?id={quote(activity_id, safe='')}"
-            en_line = f"  <url><loc>{escape(en_url)}</loc></url>"
+            pair_links = alternates(url, en_url)
         tags = "".join(
             f"<image:image><image:loc>{escape(image)}</image:loc></image:image>"
             for image in images
         )
-        line = f"  <url><loc>{escape(url)}</loc>{tags}</url>"
+        if pair_links:
+            en_line = f"  <url><loc>{escape(en_url)}</loc>{pair_links}{tags}</url>"
+        line = f"  <url><loc>{escape(url)}</loc>{pair_links}{tags}</url>"
         size += len(line.encode("utf-8")) + 1
         if en_line is not None:
             size += len(en_line.encode("utf-8")) + 1

@@ -26,7 +26,7 @@ OWNER = "andris"
 CONTENT_ROOT = Path("/srv/coloring-pages-content")
 TRUSTED_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
 INSTALLED_ENTRYPOINT = Path("/usr/local/bin/coloring-pages-sitemap-publish")
-GENERATOR_GIT_BLOB = "800e6870edfaf9617c9b695de90e70638fa46743"
+GENERATOR_GIT_BLOB = "efa33dc4dfd94861181fe8c281bf6c916a21a40d"
 ORIGIN = "https://ausmalwiese.de"
 CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")
 STATIC_PATHS = (
@@ -48,8 +48,10 @@ MAX_CATALOGUE = 50_000_000
 MAX_SITEMAP = 50_000_000
 SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
 IMAGE_NAMESPACE = "http://www.google.com/schemas/sitemap-image/1.1"
+XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 NS = "{" + SITEMAP_NAMESPACE + "}"
 IMAGE_NS = "{" + IMAGE_NAMESPACE + "}"
+XHTML_NS = "{" + XHTML_NAMESPACE + "}"
 MAX_URLS = 50_000
 MAX_IMAGES_PER_URL = 1_000
 PREVIEW_NAME = re.compile(r"preview(?:-(?:[1-9]|1[0-2]))?(?:-[0-9a-f]{64})?[.]webp")
@@ -217,32 +219,50 @@ def validate_xml(data: bytes, previews: dict[str, list[str]]):
         for event, element in parser:
             if event == "start-ns":
                 namespaces.append(element)
-                if len(namespaces) > 2:
+                if len(namespaces) > 3:
                     raise Block("candidate XML namespace invalid")
         root = parser.root
     except ET.ParseError as exc:
         raise Block("candidate XML invalid") from exc
-    if namespaces != [("", SITEMAP_NAMESPACE), ("image", IMAGE_NAMESPACE)]:
+    if namespaces != [("", SITEMAP_NAMESPACE), ("image", IMAGE_NAMESPACE),
+                      ("xhtml", XHTML_NAMESPACE)]:
         raise Block("candidate XML namespace invalid")
     if root.tag != NS + "urlset" or root.attrib or not blank(root.text) or not blank(root.tail):
         raise Block("candidate XML root invalid")
-    expected = [(url, []) for url in STATIC_URLS]
+
+    def pair(de_url, en_url):
+        return [("de", de_url), ("en", en_url), ("x-default", de_url)]
+
+    expected = []
+    for prefix in ("", "/en"):
+        for path in STATIC_PATHS:
+            de_url = ORIGIN + path
+            en_url = ORIGIN + "/en" + path
+            expected.append((ORIGIN + prefix + path, pair(de_url, en_url), []))
     english = getattr(previews, "english", frozenset())
     for name in sorted(previews):
-        expected.append((ORIGIN + "/detail.html?id=" + name, previews[name]))
+        de_url = ORIGIN + "/detail.html?id=" + name
+        en_url = ORIGIN + "/en/detail.html?id=" + name
+        alternates = pair(de_url, en_url) if name in english else []
+        expected.append((de_url, alternates, previews[name]))
         if name in english:
-            expected.append((ORIGIN + "/en/detail.html?id=" + name, []))
+            expected.append((en_url, alternates, previews[name]))
     if len(root) != len(expected) or len(root) > MAX_URLS:
         raise Block("candidate XML URL set invalid")
-    for url, (location, images) in zip(root, expected):
+    for url, (location, alternates, images) in zip(root, expected):
         if (url.tag != NS + "url" or url.attrib or not blank(url.text)
                 or not blank(url.tail) or not len(url) or not exact_leaf(url[0], NS + "loc")):
             raise Block("candidate XML shape invalid")
         if url[0].text != location:
             raise Block("candidate XML URL set invalid")
-        if len(url) - 1 != len(images) or len(url) - 1 > MAX_IMAGES_PER_URL:
+        if len(url) - 1 - len(alternates) != len(images) or len(images) > MAX_IMAGES_PER_URL:
             raise Block("candidate XML image set invalid")
-        for image, expected_url in zip(list(url)[1:], images):
+        for link, (hreflang, href) in zip(list(url)[1:1 + len(alternates)], alternates):
+            if (link.tag != XHTML_NS + "link"
+                    or link.attrib != {"rel": "alternate", "hreflang": hreflang, "href": href}
+                    or len(link) != 0 or not blank(link.text) or not blank(link.tail)):
+                raise Block("candidate XML alternate shape invalid")
+        for image, expected_url in zip(list(url)[1 + len(alternates):], images):
             if (image.tag != IMAGE_NS + "image" or image.attrib or not blank(image.text)
                     or not blank(image.tail) or len(image) != 1
                     or not exact_leaf(image[0], IMAGE_NS + "loc")):

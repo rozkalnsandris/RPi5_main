@@ -11,6 +11,7 @@ import importlib.machinery
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import tempfile
@@ -86,7 +87,7 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "800e6870edfaf9617c9b695de90e70638fa46743")
+                         "efa33dc4dfd94861181fe8c281bf6c916a21a40d")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
@@ -136,7 +137,7 @@ class PublisherTests(unittest.TestCase):
         item["translations"] = {"en": {"title": title}}
         return item
 
-    def test_translated_activity_gets_english_detail_without_images(self):
+    def test_translated_activity_gets_english_detail_with_images_and_alternates(self):
         self.write_catalogue([self.translated("1234567"), record("7654321")])
         previews = mod.expected_previews(self.records)
         self.assertIsInstance(previews, mod.PreviewMap)
@@ -148,8 +149,10 @@ class PublisherTests(unittest.TestCase):
         german = mod.ORIGIN + "/detail.html?id=1234567"
         english = mod.ORIGIN + "/en/detail.html?id=1234567"
         index = [loc for loc, _ in entries].index(german)
-        self.assertGreater(entries[index][1], 0)
-        self.assertEqual(entries[index + 1], (english, 0))
+        # loc is followed by the three hreflang alternates and the
+        # activity's preview image on both pair members.
+        self.assertEqual(entries[index][1], 4)
+        self.assertEqual(entries[index + 1], (english, 4))
         self.assertNotIn(mod.ORIGIN + "/en/detail.html?id=7654321",
                          [loc for loc, _ in entries])
 
@@ -175,16 +178,19 @@ class PublisherTests(unittest.TestCase):
         self.assertNotEqual(forged, xml)
         with self.assertRaisesRegex(mod.Block, "URL set invalid"):
             mod.validate_xml(forged, previews)
-        dropped = xml.replace(
-            b"  <url><loc>https://ausmalwiese.de/en/detail.html?id=1234567</loc></url>\n", b"")
+        dropped = re.sub(
+            rb"  <url><loc>https://ausmalwiese\.de/en/detail\.html\?id=1234567</loc>.*?</url>\n",
+            b"", xml)
         self.assertNotEqual(dropped, xml)
         with self.assertRaisesRegex(mod.Block, "URL set invalid"):
             mod.validate_xml(dropped, previews)
 
     def test_herbst_missing_duplicate_query_variant_wrong_order_and_detail_drift_reject(self):
         xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
-        herbst = b"  <url><loc>https://ausmalwiese.de/herbst</loc></url>\n"
-        kalender = b"  <url><loc>https://ausmalwiese.de/kalender.html</loc></url>\n"
+        herbst = re.search(
+            rb"  <url><loc>https://ausmalwiese\.de/herbst</loc>.*?</url>\n", xml).group(0)
+        kalender = re.search(
+            rb"  <url><loc>https://ausmalwiese\.de/kalender\.html</loc>.*?</url>\n", xml).group(0)
         self.assertIn(herbst + kalender, xml)
         cases = (
             xml.replace(herbst, b""),
@@ -222,7 +228,8 @@ class PublisherTests(unittest.TestCase):
         out = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
         xml = self.paths.sitemap.read_bytes()
         root = mod.ET.fromstring(xml)
-        images = {url[0].text: [image[0].text for image in list(url)[1:]] for url in root}
+        images = {url[0].text: [child[0].text for child in list(url)[1:]
+                                if child.tag == mod.IMAGE_NS + "image"] for url in root}
         self.assertEqual(out["urls"], 24)
         self.assertTrue(all(not images[url] for url in mod.STATIC_URLS))
         self.assertEqual(images[mod.ORIGIN + "/detail.html?id=7654321"],
@@ -280,7 +287,8 @@ class PublisherTests(unittest.TestCase):
             xml.replace(first, first.replace(b"</image:loc>", b"</image:loc><image:title>x</image:title>")),
             xml.replace(first, first.replace(b"<image:loc>", b"<image:loc><extra/>")),
             xml.replace(first, first.replace(b"<image:loc>", b"<image:loc xmlns:extra='urn:test'>")),
-            xml.replace(b"/herbst</loc></url>", b"/herbst</loc>" + first + b"</url>"),
+            xml.replace(b'href="https://ausmalwiese.de/herbst"/></url>\n  <url><loc>https://ausmalwiese.de/kalender.html</loc>',
+                        b'href="https://ausmalwiese.de/herbst"/>' + first + b'</url>\n  <url><loc>https://ausmalwiese.de/kalender.html</loc>'),
             xml.replace(b"sitemap-image/1.1", b"sitemap-image/9.9"),
             xml.replace(b"<urlset ", b"<urlset extra='1' "),
             xml.replace(b"<url>", b"<url extra='1'>", 1),
