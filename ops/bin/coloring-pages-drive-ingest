@@ -951,7 +951,7 @@ def _trusted_root_bytes(path: Path, mode: int) -> bytes:
 
 def _trusted_git_blob(path: Path, mode: int, expected: str) -> None:
     raw = _trusted_root_bytes(path, mode)
-    actual = hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+    actual = hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw, usedforsecurity=False).hexdigest()
     if actual != expected:
         raise OperatorError("trusted Git blob changed")
 

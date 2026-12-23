@@ -33,7 +33,7 @@ class Stop(RuntimeError):
 
 
 def git_blob(data: bytes) -> str:
-    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data, usedforsecurity=False).hexdigest()
 
 
 def require_directory(path: Path, uid: int, gid: int, mode: int) -> None:

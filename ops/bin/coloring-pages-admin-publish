@@ -1266,7 +1266,7 @@ def existing_storage_dir(root: Path, token) -> Path:
     selected = select_existing_child(root, expected, directory=True)
     if selected is None:
         stop("storage directory is unavailable")
-    return root / selected[0]
+    return root / expected
 
 
 def read_existing_regular_file(root: Path, expected_name: str, limit: int) -> bytes:

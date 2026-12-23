@@ -39,7 +39,8 @@ class Stop(RuntimeError):
 
 def git_blob(data: bytes) -> str:
     return hashlib.sha1(
-        b"blob " + str(len(data)).encode("ascii") + b"\0" + data
+        b"blob " + str(len(data)).encode("ascii") + b"\0" + data,
+        usedforsecurity=False,
     ).hexdigest()
 
 

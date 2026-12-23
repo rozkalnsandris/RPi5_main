@@ -58,9 +58,27 @@ def ordinary_lock(lock, uid, gid):
         store.check()
 
 
+_COMPONENT = re.compile(r'[A-Za-z0-9._-]+')
+
+
+def _fixed_parts(relative):
+    if isinstance(relative, Path):
+        parts = relative.parts
+    elif isinstance(relative, str):
+        parts = tuple(relative.split('/'))
+    else:
+        parts = ()
+    require(parts and not Path(relative).is_absolute(), 'unsafe fixture path')
+    for part in parts:
+        if part in {'.', '..'} or _COMPONENT.fullmatch(part) is None:
+            raise Block('unsafe fixture path component')
+    return parts
+
+
 def read_fixed(root, relative, limit=MAX_BYTES):
-    path = root / relative
-    require(not Path(relative).is_absolute() and path.is_relative_to(root)
+    parts = _fixed_parts(relative)
+    path = root.joinpath(*parts)
+    require(path.is_relative_to(root)
             and path.resolve(strict=True) == path, 'unsafe fixture path')
     for ancestor in path.parents:
         if ancestor == root.parent:
@@ -76,7 +94,19 @@ def read_fixed(root, relative, limit=MAX_BYTES):
     def fingerprint(info):
         return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid,
                 info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_nlink)
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    dir_fds = []
+    try:
+        dir_fds.append(os.open(root, os.O_RDONLY | os.O_DIRECTORY
+                                 | os.O_NOFOLLOW | os.O_CLOEXEC))
+        for part in parts[:-1]:
+            dir_fds.append(os.open(part, os.O_RDONLY | os.O_DIRECTORY
+                                     | os.O_NOFOLLOW | os.O_CLOEXEC,
+                                     dir_fd=dir_fds[-1]))
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     dir_fd=dir_fds[-1])
+    finally:
+        for dir_fd in reversed(dir_fds):
+            os.close(dir_fd)
     with os.fdopen(fd, 'rb') as handle:
         require(fingerprint(os.fstat(handle.fileno())) == fingerprint(before), 'fixture file drift')
         raw = handle.read(limit + 1)
