@@ -19,19 +19,23 @@ from xml.sax.saxutils import escape
 ORIGIN = "https://ausmalwiese.de"
 CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")
 PILOT_TOPIC_ROUTES = ("herbst",)
-STATIC_URLS = (
-    f"{ORIGIN}/",
-    f"{ORIGIN}/kita",
-    *(f"{ORIGIN}/{route}" for route in CATEGORY_ROUTES),
-    *(f"{ORIGIN}/{route}" for route in PILOT_TOPIC_ROUTES),
-    f"{ORIGIN}/kalender.html",
+STATIC_PATHS = (
+    "/",
+    "/kita",
+    *(f"/{route}" for route in CATEGORY_ROUTES),
+    *(f"/{route}" for route in PILOT_TOPIC_ROUTES),
+    "/kalender.html",
+)
+# German routes first, then the same public routes in English.
+STATIC_URLS = tuple(
+    f"{ORIGIN}{prefix}{path}" for prefix in ("", "/en") for path in STATIC_PATHS
 )
 MAX_URLS = 50_000
 MAX_BYTES = 50_000_000
 MAX_IMAGES_PER_URL = 1_000
 IMAGE_NAMESPACE = "http://www.google.com/schemas/sitemap-image/1.1"
 # Stable importer names and immutable full-SHA-256 derivative corrections.
-PREVIEW_FILENAME = re.compile(r"preview(?:-(?:[1-9]|1[0-2]))?(?:-[0-9a-f]{64})?\.webp")
+PREVIEW_FILENAME = re.compile(r"preview(?:-([1-9]|1[0-2]))?(?:-([0-9a-f]{64}))?\.webp")
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
@@ -65,20 +69,35 @@ def preview_urls(entry: dict[str, object], activity_id: str) -> list[str]:
     prefix = f"/media/{activity_id}/"
     seen: set[str] = set()
     result: list[str] = []
-    for page in pages:
+    indexed_count = 0
+    versioned_indexed = False
+    for index, page in enumerate(pages, 1):
         value = page.get("preview")
         # Accept only the literal canonical path or exact same-origin absolute
         # spelling. No URL decoding/normalization, external hosts, credentials,
         # alternate authorities, traversal, escapes, query or fragment.
         path = value.removeprefix(ORIGIN) if isinstance(value, str) else ""
-        if not path.startswith(prefix) or not PREVIEW_FILENAME.fullmatch(path[len(prefix):]):
+        match = PREVIEW_FILENAME.fullmatch(path[len(prefix):]) if path.startswith(prefix) else None
+        if not match:
             raise ValueError(f"catalogue contains an invalid preview URL: {activity_id}")
+        slot, digest = match.groups()
+        if slot is not None:
+            indexed_count += 1
+            if int(slot) != index:
+                raise ValueError(f"catalogue contains an invalid preview slot: {activity_id}")
+            if digest is not None:
+                versioned_indexed = True
+                if ("pages" not in entry or not 2 <= len(pages) <= 12
+                        or not re.fullmatch(r"[0-9]{7}", activity_id) or value != path):
+                    raise ValueError(f"catalogue contains an invalid versioned preview: {activity_id}")
         url = ORIGIN + path
         if url not in seen:
             if len(result) >= MAX_IMAGES_PER_URL:
                 raise ValueError(f"activity exceeds image sitemap limit: {activity_id}")
             seen.add(url)
             result.append(url)
+    if versioned_indexed and indexed_count != len(pages):
+        raise ValueError(f"catalogue mixes indexed and unindexed previews: {activity_id}")
     return result
 
 
@@ -86,7 +105,7 @@ def generate_sitemap(catalog: object) -> str:
     """Emit canonical activity URLs and their actual public preview images."""
     if not isinstance(catalog, list):
         raise ValueError("catalogue must be an array")
-    if len(catalog) > MAX_URLS - len(STATIC_URLS):
+    if 2 * len(catalog) > MAX_URLS - len(STATIC_URLS):
         raise ValueError("catalogue exceeds single-sitemap URL limit")
 
     activities: dict[str, dict[str, object]] = {}
@@ -112,15 +131,28 @@ def generate_sitemap(catalog: object) -> str:
     for activity_id in sorted(activities):
         url = f"{ORIGIN}/detail.html?id={quote(activity_id, safe='')}"
         images = preview_urls(activities[activity_id], activity_id)
+        # English detail URLs only for catalogue records that carry a
+        # published English translation; the initial shared-title list is
+        # advertised through hreflang alternates on the detail page.
+        translations = activities[activity_id].get("translations")
+        english = translations.get("en") if isinstance(translations, dict) else None
+        en_line = None
+        if isinstance(english, dict) and nonempty(english.get("title")):
+            en_url = f"{ORIGIN}/en/detail.html?id={quote(activity_id, safe='')}"
+            en_line = f"  <url><loc>{escape(en_url)}</loc></url>"
         tags = "".join(
             f"<image:image><image:loc>{escape(image)}</image:loc></image:image>"
             for image in images
         )
         line = f"  <url><loc>{escape(url)}</loc>{tags}</url>"
         size += len(line.encode("utf-8")) + 1
+        if en_line is not None:
+            size += len(en_line.encode("utf-8")) + 1
         if size > MAX_BYTES:
             raise ValueError("sitemap exceeds uncompressed size limit")
         lines.append(line)
+        if en_line is not None:
+            lines.append(en_line)
     if size > MAX_BYTES:
         raise ValueError("sitemap exceeds uncompressed size limit")
     lines.extend(("</urlset>", ""))
