@@ -277,14 +277,14 @@ class MergerTests(unittest.TestCase):
 
     def test_vendored_titles_data(self):
         titles = mod.parse_titles(VENDOR_PATH.read_bytes())
-        self.assertEqual(len(titles), 501)
+        self.assertEqual(len(titles), 658)
         numeric = [key for key in titles if re.fullmatch(r"[0-9]{7}", key)]
         pinned = [key for key in titles if key.startswith("cp-")]
         slugs = [key for key in titles
                  if key not in numeric and key not in pinned]
-        self.assertEqual(len(numeric), 484)
-        self.assertEqual(len(pinned), 4)
-        self.assertEqual(len(slugs), 13)
+        self.assertEqual(len(numeric), 628)
+        self.assertEqual(len(pinned), 8)
+        self.assertEqual(len(slugs), 22)
         for key in titles:
             self.assertTrue(mod.ID.fullmatch(key))
         self.assertEqual(titles["0054221"], "Boy waving")
