@@ -86,7 +86,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         for digest in (
             "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
             "800e6870edfaf9617c9b695de90e70638fa46743",
-            "8c21286252396dc95e85e443aaebd8cc24b03601",
+            "79d0092e67fda1981b53d1d490fff13ce35002a2",
             "aca5acc7ef5232638508ad325725373ea333da22",
             "efa33dc4dfd94861181fe8c281bf6c916a21a40d",
             "579958da4b965994a15bae3b49d741c490279618",
@@ -112,7 +112,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         self.assertEqual(real.OLD, {
             real.OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
             real.GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
-            real.INGEST: "8c21286252396dc95e85e443aaebd8cc24b03601",
+            real.INGEST: "79d0092e67fda1981b53d1d490fff13ce35002a2",
         })
         self.assertEqual(real.NEW, {
             real.OPERATOR: "aca5acc7ef5232638508ad325725373ea333da22",
