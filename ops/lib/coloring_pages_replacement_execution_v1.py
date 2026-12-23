@@ -21,7 +21,7 @@ ADMIN = 'state/admin-publish/page-replacements'
 ACTUAL_BASE = '80426c12650d91c4b9a48c928aedd5c3b21c6cc5'
 ACTUAL_FIXTURE = REPO / 'tests/fixtures/coloring-pages-replacement'
 ACTUAL_PINS = {
-    'tools/coloring_pages_replacement_dispatch.py': 'a3d4d960adea155f3c221f5633e2d70704520033d6fb2137337e3f744dfcea35',
+    'tools/coloring_pages_replacement_dispatch.py': '9b7de4e466e5b70a681f5080972767a8f4fe1900f5514c1f9cc1a7861568bee3',
     'tools/coloring_pages_replacement_writer.py': '6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384',
     'tools/coloring-pages-import': '33c41bb86aa4d0edb55cd2ab872be67d3a3349a8b1b5bc41a9c218a720ca7a80',
     'tools/coloring-pages-print-master': 'f0f8b307b837eb11ccf116ed4d62ca3230cb98fd27d5b711c1a4a93d7379a064',
@@ -31,7 +31,7 @@ ACTUAL_PINS = {
     'metadata/topics.json': 'f9ab0c7064d8404b337b09e9253909924953f6b2ebcb8d2406cc6382d8765770',
     'requirements-build.txt': 'ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07',
 }
-WRITER_SOURCE = '5bab343c7115c93e88d0414a526f503c02dc3977acc72eaa3a88d27a255307f4'
+WRITER_SOURCE = 'eb55f753ceb5f3eda0a3a51318fca2479433e193791e5950544c4df8343b000d'
 EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 0678119 0901643 2314419 2775405 2889626 3798896
 7297970 6815543 5809727 0613080 1377848 2381761
