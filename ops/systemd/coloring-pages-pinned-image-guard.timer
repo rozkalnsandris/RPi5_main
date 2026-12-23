@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly check that the pinned Ausmalwiese admin importer image is present
+
+[Timer]
+OnBootSec=5min
+OnCalendar=hourly
+Persistent=true
+Unit=coloring-pages-pinned-image-guard.service
+
+[Install]
+WantedBy=timers.target
