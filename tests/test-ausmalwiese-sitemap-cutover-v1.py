@@ -26,7 +26,7 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
         c = POLICY["candidate_release"]
         self.assertEqual(POLICY["origin"], "https://ausmalwiese.de")
         self.assertEqual(c["drive_ingest_git_blob"], "b10dc43bceb8ac3b77d8af47661b11a4ca50ea90")
-        self.assertEqual(git_blob(INGEST.read_bytes()), "79d0092e67fda1981b53d1d490fff13ce35002a2")
+        self.assertEqual(git_blob(INGEST.read_bytes()), "8c21286252396dc95e85e443aaebd8cc24b03601")
         self.assertEqual(c["generator_git_blob"], "49c8ba34cf0a4c4ab100463df9adacc4c6e90c2c")
         self.assertEqual(c["publisher_git_blob"], "7b0330f30e27d6fe9c5f3e4fbf81fc6473ade660")
         self.assertEqual(git_blob(GENERATOR.read_bytes()), "800e6870edfaf9617c9b695de90e70638fa46743")

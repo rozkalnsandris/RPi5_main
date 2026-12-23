@@ -38,12 +38,12 @@ EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 1066839 1182412 2326012 3912267 3147286 7078476 7884237
 2612596 0821068 0254850 6573390 8919636 0930109 1785175 5710253""".split())
 SOURCE_PINS = {
-    'admin': {'ops/bin/coloring-pages-admin-publish': 'b0d5e2f0fd08e63484ee5bb95808ed7e9d9ed238fc7b70c61988ee0a83357c16'},
+    'admin': {'ops/bin/coloring-pages-admin-publish': 'a9cc104c7803b02186d6724ad1e0399bf7f6fde698dab1311b0756e46f8cf4ca'},
     'classification': {'scripts/ausmalwiese_catalog_classification_apply_v1.py': 'ec89f71ef83126daa59eb3bb2d0d7d8165acd76cac7cbbaf6931e25bf7b9f122'},
     'category-topic-projection': {'scripts/ausmalwiese_category_topic_public_projection_v1.py': '9ba5589a356a1b1910643fa7abbdf670e6dfe1d66e3c21834baaa22b211845c2'},
     'taxonomy-expansion': {'scripts/ausmalwiese_taxonomy_expansion_apply_v1.py': '59da303548bf162776cabe82273aa086f10fe3c8b8a12317990239dd2c277e62'},
     'bulk-links': {'scripts/ausmalwiese-category-topic-links-bulk-v1.py': '1792d307ac0d207e87f556e9f79a01cbadabd62a6cb4abc9edd474dcf4410363'},
-    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '874e141ed5a39960bb11b4f2c28f62612feac125e32c1a57b0d8b627535e8fe0'},
+    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '1b0933e5b5cb9ceb8167b878a1e76c63e8084c7a5c65587c963703ce654a69f5'},
     'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': '57054af7cb8a8200796c0eca22ef34a3458ab5f275e4ffacef31f195f582a690'},
     'sitemap-writer-gate-pinned': {'ops/bin/ausmalwiese-sitemap-writer-gate': '8c75c8eec91478f07055fb69f394120e85dee24bb164c1afd9cd8980b8613a5b'},
     'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': '3964bfb81c87e7637ee7091f12036ec9828e2bb755439af91530d3749c631218'},

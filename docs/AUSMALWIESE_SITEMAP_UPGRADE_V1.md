@@ -368,7 +368,7 @@ The fixed-path suite upgrade now accepts **only** the exact current-release pred
 | --- | --- | --- | --- |
 | `/usr/local/share/coloring-pages/coloring-pages-sitemap` | `8865756682465d8dd2f0831e0b8479be310facb7` | `800e6870edfaf9617c9b695de90e70638fa46743` | root:root 0444 |
 | `/usr/local/bin/coloring-pages-sitemap-publish` | `d71dd56fa2c816979b5303247d8ec5b45a3877c1` | `0bb04eb964fbd9e870e5bf55d285c2f17ab83280` | root:root 0755 |
-| `/usr/local/bin/coloring-pages-drive-ingest` | `34c114175bf87b4510f75361ad8469417a9d1ba2` | `79d0092e67fda1981b53d1d490fff13ce35002a2` | root:root 0755 |
+| `/usr/local/bin/coloring-pages-drive-ingest` | `34c114175bf87b4510f75361ad8469417a9d1ba2` | `8c21286252396dc95e85e443aaebd8cc24b03601` | root:root 0755 |
 
 OLD is the guarded release installed after the #1631 successor (its publisher/ingest source identities include the later guarded repins, which is why they differ from the #1631 NEW pair above). The Drive ingester changes only in its two trust constants, which now pin exactly the new publisher/generator pair. The replacement-flow participant pins for the publisher and ingester SHA-256 (`coloring_pages_replacement_execution_v1.py` `SOURCE_PINS` and `ops/contracts/coloring-pages-replacement-participants-v2.json`) moved to the new bytes in the same source change. The reviewed three-file upgrade keeps the existing exact checkout/source verification, shared lock inode, writer quiescence and reciprocal bridge activation checks, marker checks, exclusive staging/fsync, and generator → publisher → ingest replacement order. The historical cutover contract and the first-install-only installer remain unchanged historical records.
 
