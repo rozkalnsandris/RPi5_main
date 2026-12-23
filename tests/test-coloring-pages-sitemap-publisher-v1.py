@@ -203,12 +203,15 @@ class PublisherTests(unittest.TestCase):
                 mod.validate_xml(xml, mod.expected_previews(self.records))
 
     def test_exact_single_and_ordered_distinct_multi_previews(self):
-        item = record("abc-legacy")
-        base = "/media/abc-legacy/"
+        # The pinned generator only accepts versioned indexed previews on
+        # 7-digit activities, in slot order and with relative spelling; the
+        # absolute duplicate of the first preview exercises dedupe.
+        item = record("7654321")
+        base = "/media/7654321/"
         p1 = base + "preview-1.webp"
         p2 = base + "preview-2-" + "a" * 64 + ".webp"
         item["pages"] = [{"preview": value, "print": base + "print.png"}
-                         for value in (p2, p1, mod.ORIGIN + p2)]
+                         for value in (p1, p2, mod.ORIGIN + p1)]
         self.write_catalogue([item, record("1234567")])
         out = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
         xml = self.paths.sitemap.read_bytes()
@@ -216,13 +219,13 @@ class PublisherTests(unittest.TestCase):
         images = {url[0].text: [image[0].text for image in list(url)[1:]] for url in root}
         self.assertEqual(out["urls"], 24)
         self.assertTrue(all(not images[url] for url in mod.STATIC_URLS))
-        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=abc-legacy"],
-                         [mod.ORIGIN + p2, mod.ORIGIN + p1])
+        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=7654321"],
+                         [mod.ORIGIN + p1, mod.ORIGIN + p2])
         self.assertEqual(images[mod.ORIGIN + "/detail.html?id=1234567"],
                          [mod.ORIGIN + "/media/1234567/preview.webp"])
         self.assertNotIn(b"thumb.webp", xml)
         self.assertNotIn(b"print.png", xml)
-        self.assertNotIn(b"/media/abc-legacy/preview.webp", xml)
+        self.assertNotIn(b"/media/7654321/preview.webp", xml)
 
     def test_independent_catalogue_validation_rejects_bad_selected_previews(self):
         base = "/media/1234567/"
