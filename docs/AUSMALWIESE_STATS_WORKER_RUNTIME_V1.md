@@ -9,28 +9,30 @@ deployment is what still sends `/q` to the legacy host.
 ## Frozen application provenance
 
 - repository: `rozkalnsandris/coloring-pages`
-- immutable Worker/config provenance commit: `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`
-- operational installer checkout commit: `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`
+- immutable Worker/config provenance commit: `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`
+- operational installer checkout commit: `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`
 - Worker: `cloudflare/stats-worker.js`
-- Worker Git blob: `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`
+- Worker Git blob: `a467b66f741ef2b258bfbf6b137b1b190134773c`
 - Wrangler config Git blob:
   `3733263a391274f2b6b0f2023c8656565bde8e1a`
 - target Worker: `coloring-pages-stats-v1`
 - QR destination in the reviewed Worker:
   `https://ausmalwiese.de/`
+- English QR destination in the reviewed Worker:
+  `https://ausmalwiese.de/en/`
 
 The exact deploy core in
 `scripts/ausmalwiese_stats_worker_exact_deploy.py` is repinned to this
 provenance. It remains a pure protocol core; only the separately installed
 runtime below may provide authenticated transport.
 
-## #1204 Cloudflare-only Traffic + privacy source repin (not installed)
+## English QR (/en/q) source repin (not installed)
 
-- Application commit: `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`, Worker Git blob `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`; unchanged Wrangler config `3733263a391274f2b6b0f2023c8656565bde8e1a`.
-- New source verifier requires exact `ausmalwiese.de` host, HTTP-host filter, guarded 7/30-day ranges, `cloudflare_traffic_version:1`, HTTP Requests and its Cloudflare HTTP basis. Requests are not unique visitors or browser page views.
+- Application commit: `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`, Worker Git blob `a467b66f741ef2b258bfbf6b137b1b190134773c`; unchanged Wrangler config `3733263a391274f2b6b0f2023c8656565bde8e1a`.
+- New source verifier requires exact `ausmalwiese.de` host, HTTP-host filter, guarded 7/30-day ranges, `cloudflare_traffic_version:1`, HTTP Requests and its Cloudflare HTTP basis, plus the English QR destination `https://ausmalwiese.de/en/` bound to the shared `/q` + `/en/q` host route branch. Requests are not unique visitors or browser page views.
 - Historical predecessor remains app `e6c1a4a4fa9f8a9c82dc73babd6b4a2a1bdd4d63`, Worker blob `c2ac9da6e0701103e0041b30db7dfbea4298f96c`, and original old-release SHA-256. These are immutable predecessor evidence.
 - Existing `--upgrade-from` is launcher/release-only and rejects changed Worker or core via `upgrade_scope_drift`. Existing `--apply` rejects occupied root-owned targets. This repin cannot replace an installed package. A separately reviewed full-release replacement plus explicit LIVE authorization is required; neither is granted here.
-- PR #369 is merged at `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`. The frozen source now keeps #368 Traffic host fields and #256 retired personalized-route HTTP 410 behavior together. Any future Worker change invalidates this repin; provider/module bytes and LIVE zone verification remain distinct owner gates.
+- coloring-pages PR #682 is merged at `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`. The frozen source now keeps #368 Traffic host fields and #256 retired personalized-route HTTP 410 behavior together, and adds the English print-QR route `/en/q`. Any future Worker change invalidates this repin; provider/module bytes and LIVE zone verification remain distinct owner gates.
 ## Fixed installed layout
 
 A future separately authorized installation may create only:
@@ -43,8 +45,8 @@ A future separately authorized installation may create only:
 
 The source-only installer requires exact clean `RPi5_main/main`. It also
 requires the application checkout to be branch `main` at the exact operational
-checkout commit `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`, while the Worker/config bytes must still
-match the immutable provenance blobs from `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`. The pinned checkout
+checkout commit `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`, while the Worker/config bytes must still
+match the immutable provenance blobs from `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`. The pinned checkout
 does not change Worker/config content or widen deploy semantics; unrelated
 application working-tree changes do not widen the install scope.
 
@@ -107,8 +109,8 @@ The legacy launcher/release-only `--upgrade-from` remains unchanged.
 
 Source CI demonstrates only offline synthetic behavior, not actual root permissions,
 host readiness, active Worker version, Cloudflare bindings, or authorization.
-`coloring-pages` PR #369 is merged into `main` at `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`;
-this candidate binds its reconciled Traffic+privacy Worker blob `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`.
+`coloring-pages` PR #682 is merged into `main` at `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`;
+this candidate binds its English-QR Worker blob `a467b66f741ef2b258bfbf6b137b1b190134773c`.
 Any later upstream Worker update needs a new reviewed provenance pin. This source-only
 step does not authorize or prove a host installation or provider deployment.
 ## Protected credential
@@ -151,7 +153,7 @@ proves:
 
 - one latest uploaded full Worker version;
 - one 100%-active full Worker version;
-- exact four Worker routes across the two expected zones;
+- exact five Worker routes across the two expected zones;
 - exactly seven binding names/kinds;
 - exact D1 and Rate Limiter identities/policy;
 - secret names without secret values;
@@ -194,7 +196,7 @@ fields are ignored. Optional `result_info.page`, when present, must be integer
 page 1.
 
 The deploy-critical gates remain unchanged: latest must equal active before
-upload, four routes across two zones, seven binding kinds, D1/rate-limit
+upload, five routes across two zones, seven binding kinds, D1/rate-limit
 identity, secret-name-only proof, plaintext fingerprints, compatibility/runtime
 settings, version-detail/module SHA-256 proof, double-read snapshot equality,
 one upload and one deploy maximum, and no retry/rollback/cleanup.
@@ -215,7 +217,7 @@ Cloudflare's version metadata reports default-export handler names in
 `resources.script.handlers`. Those names are derived from the Worker source,
 so they are not part of the preserved runtime-settings fingerprint. For the
 exact reviewed Worker blob
-`8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`, every provider version whose
+`a467b66f741ef2b258bfbf6b137b1b190134773c`, every provider version whose
 main-module SHA-256 equals the reviewed candidate must report exactly the
 sorted handler set `fetch`, `scheduled`.
 
@@ -313,7 +315,7 @@ Inside that future LIVE envelope:
 
 1. Stats Gate A;
 2. install/provision this Stats Worker runtime if needed;
-3. sanitized Worker preflight -> exact upload/deploy -> public `HEAD /q`
+3. sanitized Worker preflight -> exact upload/deploy -> public `HEAD /q` and `HEAD /en/q`
    acceptance;
 4. sitemap/public acceptance if still required by fresh state;
 5. final legacy-host redirect verification/write only if still required.
@@ -441,3 +443,10 @@ Machine scope:
 `ops/contracts/ausmalwiese-stats-zone-binding-v1.json`
 Offline regressions:
 `python3 tests/test-ausmalwiese-stats-zone-binding-v1.py`
+
+## English QR (/en/q) final source-only provenance (2026-12-22)
+
+- Current reviewed `coloring-pages/main`: `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`, Worker Git blob `a467b66f741ef2b258bfbf6b137b1b190134773c`, Wrangler config `3733263a391274f2b6b0f2023c8656565bde8e1a` unchanged.
+- The exact deployment source verifier requires #368 Cloudflare host-scoped HTTP Requests/range semantics, #256 HTTP 410 retirement for legacy personal writes/cookie endpoints, and the English print-QR branch: `/en/q` on `ausmalwiese.de` redirects to `https://ausmalwiese.de/en/` and shares the `/q` print-QR aggregate. The frozen route inventory is five routes across two zones.
+- Previous candidate evidence is now the installed predecessor: app `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`, Worker `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`. Older predecessor evidence remains immutable: app `e6c1a4a4fa9f8a9c82dc73babd6b4a2a1bdd4d63`, Worker `c2ac9da6e0701103e0041b30db7dfbea4298f96c`, prior-release SHA-256 `e65d7b909482fe67629e1da0b42bc5a1b78f255397c01a789941240035b9b066`. GitHub cannot verify today's installed predecessor.
+- The installer's full-replace FROM-binding still names the pre-d0b00304 installed state; it must be re-bound by a separate reviewed change before this candidate can replace the installed d0b00304 package. The six-file full replacement is sequential and non-atomic; host installation, permissions, protected installed package inspection and Cloudflare Worker upload/deployment remain separately owner-gated. No LIVE state change or host eligibility is evidenced by source CI.

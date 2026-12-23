@@ -110,15 +110,15 @@ class ExactWorkerGateTests(unittest.TestCase):
         self.assertTrue(c["merge_approval"])
         self.assertEqual(c["issue"], 1118)
         self.assertEqual(
-            c["source_commit"], "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1"
+            c["source_commit"], "586a8ff4052fcbb6b2b0da640e993cf480a6a29d"
         )
         self.assertEqual(
-            c["source_blob"], "8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b"
+            c["source_blob"], "a467b66f741ef2b258bfbf6b137b1b190134773c"
         )
         self.assertEqual(
             c["config_blob"], "3733263a391274f2b6b0f2023c8656565bde8e1a"
         )
-        self.assertEqual(len(c["routes"]), 4)
+        self.assertEqual(len(c["routes"]), 5)
         self.assertEqual(len(c["bindings"]), 7)
         self.assertEqual(c["account_sha256"], op.ACCOUNT_SHA256)
         for key, value in (("mode", "WRITABLE_LIVE"), ("source_blob", "a" * 40),
@@ -149,6 +149,9 @@ class ExactWorkerGateTests(unittest.TestCase):
         raw = (
             'const PRINT_QR_HOST = "ausmalwiese.de";\n'
             'const PRINT_QR_DESTINATION = "https://ausmalwiese.de/";\n'
+            'const PRINT_QR_DESTINATION_EN = \"https://ausmalwiese.de/en/\";\n'
+            '(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST\n'
+            'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION\n'
             'const host = "ausmalwiese.de";\n'
             "clientRequestHTTPHost: host,\n"
             "ANALYTICS_RANGE_DAYS.has(requestedDays)\n"
@@ -182,6 +185,15 @@ class ExactWorkerGateTests(unittest.TestCase):
             ):
                 with self.subTest(lost=lost):
                     with self.assertRaisesRegex(op.Blocked, "SOURCE_TRAFFIC_DRIFT"):
+                        op.verify_source(raw.replace(lost, b""))
+
+            for lost in (
+                b'const PRINT_QR_DESTINATION_EN = "https://ausmalwiese.de/en/";',
+                b'(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST',
+                b'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION',
+            ):
+                with self.subTest(lost=lost):
+                    with self.assertRaisesRegex(op.Blocked, "SOURCE_EN_QR_DRIFT"):
                         op.verify_source(raw.replace(lost, b""))
 
             for lost in (
