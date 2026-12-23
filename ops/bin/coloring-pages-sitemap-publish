@@ -25,15 +25,20 @@ OWNER = "andris"
 CONTENT_ROOT = Path("/srv/coloring-pages-content")
 TRUSTED_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
 INSTALLED_ENTRYPOINT = Path("/usr/local/bin/coloring-pages-sitemap-publish")
-GENERATOR_GIT_BLOB = "8865756682465d8dd2f0831e0b8479be310facb7"
+GENERATOR_GIT_BLOB = "800e6870edfaf9617c9b695de90e70638fa46743"
 ORIGIN = "https://ausmalwiese.de"
 CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")
-STATIC_URLS = (
-    ORIGIN + "/",
-    ORIGIN + "/kita",
-    *(ORIGIN + "/" + route for route in CATEGORY_ROUTES),
-    ORIGIN + "/herbst",
-    ORIGIN + "/kalender.html",
+STATIC_PATHS = (
+    "/",
+    "/kita",
+    *( "/" + route for route in CATEGORY_ROUTES),
+    "/herbst",
+    "/kalender.html",
+)
+# German routes first, then the same public routes in English; this mirrors
+# the canonical generator pinned by GENERATOR_GIT_BLOB.
+STATIC_URLS = tuple(
+    ORIGIN + prefix + path for prefix in ("", "/en") for path in STATIC_PATHS
 )
 LOCAL_SITEMAP = "http://127.0.0.1:9191/sitemap.xml"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -186,13 +191,20 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+class PreviewMap(dict):
+    """Preview image sets plus the IDs that also publish an English page."""
+
+    english = frozenset()
+
+
 def expected_previews(records):
     """Independently derive ordered public image sets from locked catalogue data."""
     if not isinstance(records, list) or not records:
         raise Block("catalogue is missing activities")
     if len(records) > MAX_URLS - len(STATIC_URLS):
         raise Block("catalogue exceeds sitemap URL limit")
-    result = {}
+    result = PreviewMap()
+    english_ids = set()
     for item in records:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not ID.fullmatch(item["id"]):
             raise Block("catalogue contains invalid ID")
@@ -219,6 +231,11 @@ def expected_previews(records):
             if len(images) > MAX_IMAGES_PER_URL:
                 raise Block("catalogue exceeds image sitemap limit")
         result[name] = list(images)
+        translations = item.get("translations")
+        english = translations.get("en") if isinstance(translations, dict) else None
+        if isinstance(english, dict) and nonempty(english.get("title")):
+            english_ids.add(name)
+    result.english = frozenset(english_ids)
     return result
 
 
@@ -270,7 +287,11 @@ def validate_xml(data: bytes, previews: dict[str, list[str]]):
     if root.tag != NS + "urlset" or root.attrib or not blank(root.text) or not blank(root.tail):
         raise Block("candidate XML root invalid")
     expected = [(url, []) for url in STATIC_URLS]
-    expected.extend((ORIGIN + "/detail.html?id=" + name, previews[name]) for name in sorted(previews))
+    english = getattr(previews, "english", frozenset())
+    for name in sorted(previews):
+        expected.append((ORIGIN + "/detail.html?id=" + name, previews[name]))
+        if name in english:
+            expected.append((ORIGIN + "/en/detail.html?id=" + name, []))
     if len(root) != len(expected) or len(root) > MAX_URLS:
         raise Block("candidate XML URL set invalid")
     for url, (location, images) in zip(root, expected):

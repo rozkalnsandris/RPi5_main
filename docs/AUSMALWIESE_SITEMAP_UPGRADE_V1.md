@@ -1,6 +1,6 @@
 # Ausmalwiese sitemap: category landing generator upgrade
 
-**Current source release:** #1631, the image sitemap successor described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
+**Current source release:** the English sitemap successor (2026-12-23) described in the final section. Earlier release instructions and pins below are historical evidence, not current installed state or commands to execute.
 
 Issue: #1094. Source-only candidate; no standing LIVE permission.
 
@@ -354,3 +354,24 @@ The #1577 predecessor source is retained at `RPi5_main@b25d4eef005ce5e64b05c0af8
 **Separate later owner gates:** Before host adoption, verify actual representative rendered public detail `src`/alt against catalogue previews (single/multi/content-addressed where present). Consumer #659 records EVIDENCE_MISSING for this check. STOP on contradictions. Fresh installed predecessor blobs, exact checkout, lock/stage/marker and independent all-writer exclusion must be proven. Exact owner maintenance/quiescence, guarded coordinated upgrade, writer restoration and catalogue/prior-sitemap-SHA-bound publication remain independently authorized. Verify matching loopback/public XML, exact canonical URL/image parity and subsequent catalogue-update freshness. Preserve existing fail-closed no-retry/rollback/cleanup semantics. No GSC submission or other external settings change. Source merge is not a LIVE receipt or indexing guarantee.
 
 Google Search Central documents the image extension, supported WebP format, standard HTML image discovery, and the 1,000-image limit: https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps and https://developers.google.com/search/docs/appearance/google-images . Python XML security guidance: https://docs.python.org/3/library/xml.html#xml-security . Follow the separate #659 28/56-day Web/Image measurement plan after authorized publication.
+---
+
+## English sitemap — source successor (2026-12-23)
+
+The consumer generator on `coloring-pages` main already emits English URLs, and the replacement-flow candidate lib (`ops/lib/coloring_pages_sitemap_candidate_v1.py`) already mirrors them, but the standalone publisher suite still validated and generated the German-only #1631 URL set. This successor brings the standalone suite to the same English-aware release. The vendored bytes match Git blob `800e6870edfaf9617c9b695de90e70638fa46743`, byte-identical to `coloring-pages/tools/coloring-pages-sitemap` (verified at `coloring-pages/main@5d5d58c`).
+
+The URL set is now: **22 static canonical URLs** — the eleven German routes first, then the same eleven routes under `/en`, built by the identical prefix construction in the generator, the publisher and the candidate lib — followed, per catalogue activity in sorted order, by its German detail URL with its preview images and, **only if the catalogue record carries `translations.en` with a nonempty `title`**, immediately after it the English detail URL `/en/detail.html?id=...` with no image entries. The publisher derives the English ID set in its `PreviewMap` exactly as the candidate lib does and validates the same ordered set; forged or dropped English detail lines fail closed. The live catalogue currently carries no `translations`, so the English detail count is **0** until the catalogue carries them; the eleven English statics join the published set with the first publication from this release, and English detail lines then appear automatically per translated record.
+
+The fixed-path suite upgrade now accepts **only** the exact current-release predecessor to this successor (all three components required). These are source identities, not evidence of installed state:
+
+| Fixed installed target | Exact OLD Git blob | Exact NEW Git blob | Mode |
+| --- | --- | --- | --- |
+| `/usr/local/share/coloring-pages/coloring-pages-sitemap` | `8865756682465d8dd2f0831e0b8479be310facb7` | `800e6870edfaf9617c9b695de90e70638fa46743` | root:root 0444 |
+| `/usr/local/bin/coloring-pages-sitemap-publish` | `d71dd56fa2c816979b5303247d8ec5b45a3877c1` | `0bb04eb964fbd9e870e5bf55d285c2f17ab83280` | root:root 0755 |
+| `/usr/local/bin/coloring-pages-drive-ingest` | `34c114175bf87b4510f75361ad8469417a9d1ba2` | `79d0092e67fda1981b53d1d490fff13ce35002a2` | root:root 0755 |
+
+OLD is the guarded release installed after the #1631 successor (its publisher/ingest source identities include the later guarded repins, which is why they differ from the #1631 NEW pair above). The Drive ingester changes only in its two trust constants, which now pin exactly the new publisher/generator pair. The replacement-flow participant pins for the publisher and ingester SHA-256 (`coloring_pages_replacement_execution_v1.py` `SOURCE_PINS` and `ops/contracts/coloring-pages-replacement-participants-v2.json`) moved to the new bytes in the same source change. The reviewed three-file upgrade keeps the existing exact checkout/source verification, shared lock inode, writer quiescence and reciprocal bridge activation checks, marker checks, exclusive staging/fsync, and generator → publisher → ingest replacement order. The historical cutover contract and the first-install-only installer remain unchanged historical records.
+
+**Later owner gates, not granted here:** the coordinated suite upgrade and the one-shot sitemap publication (bound to fresh catalogue and prior-sitemap SHA-256) are separate LIVE decisions. Source merge is not a LIVE receipt; no host file, marker, service or published `sitemap.xml` changes with this source release.
+
+Google references: https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap and https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps .

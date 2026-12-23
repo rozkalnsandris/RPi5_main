@@ -81,28 +81,28 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             reconfirm=(lambda: dict(candidates)) if reconfirm is None else reconfirm,
         )
 
-    def test_historical_upgrade_pins_and_current_guarded_source_blobs(self):
+    def test_english_successor_pins_and_current_source_blobs(self):
         src = SCRIPT.read_text()
         for digest in (
-            "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
-            "b9042eddb3beaab5f04c015e328d789b600ab5ca",
-            "9799119143bd961a340cac44c761bed124d9b58d",
-            "94055489d4d9bec2621ede1c340f7598b1f4ae01",
+            "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
             "8865756682465d8dd2f0831e0b8479be310facb7",
-            "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
+            "34c114175bf87b4510f75361ad8469417a9d1ba2",
+            "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
+            "800e6870edfaf9617c9b695de90e70638fa46743",
+            "79d0092e67fda1981b53d1d490fff13ce35002a2",
         ):
             self.assertIn(digest, src)
         self.assertEqual(
             blob((ROOT / mod.OPERATOR).read_bytes()),
-            "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
+            "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
         )
         self.assertEqual(
             blob((ROOT / mod.GENERATOR).read_bytes()),
-            "8865756682465d8dd2f0831e0b8479be310facb7",
+            "800e6870edfaf9617c9b695de90e70638fa46743",
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "34c114175bf87b4510f75361ad8469417a9d1ba2",
+            "79d0092e67fda1981b53d1d490fff13ce35002a2",
         )
 
     def test_real_release_predecessor_and_successor_are_exact(self):
@@ -110,33 +110,40 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         real = importlib.machinery.SourceFileLoader(
             "coloring_sitemap_suite_release_pins", str(SCRIPT)).load_module()
         self.assertEqual(real.OLD, {
-            real.OPERATOR: "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
-            real.GENERATOR: "b9042eddb3beaab5f04c015e328d789b600ab5ca",
-            real.INGEST: "9799119143bd961a340cac44c761bed124d9b58d",
+            real.OPERATOR: "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
+            real.GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
+            real.INGEST: "34c114175bf87b4510f75361ad8469417a9d1ba2",
         })
         self.assertEqual(real.NEW, {
-            real.OPERATOR: "94055489d4d9bec2621ede1c340f7598b1f4ae01",
-            real.GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
-            real.INGEST: "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
+            real.OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
+            real.GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
+            real.INGEST: "79d0092e67fda1981b53d1d490fff13ce35002a2",
         })
         # Exact historical release remains in Git history, never repin the
         # old upgrade executor to the new guarded suite.
         for path, digest in real.NEW.items():
             raw = subprocess.check_output(["git", "cat-file", "blob", digest], cwd=ROOT)
             self.assertEqual(blob(raw), digest)
+        # The working tree IS the exact NEW successor release: the upgrade
+        # script was rebased onto the previously guarded source triple.
         guarded = {path: blob((ROOT / path).read_bytes()) for path in real.NEW}
-        self.assertEqual(guarded, {
-            real.OPERATOR: "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
-            real.GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
-            real.INGEST: "34c114175bf87b4510f75361ad8469417a9d1ba2",
-        })
-        self.assertNotEqual(real.NEW, guarded)
-        # Use the exact same synthetic predecessor as the other tests; the
-        # original NEW pins are not patched, so the guarded candidate must fail.
+        self.assertEqual(guarded, real.NEW)
+        # Use the exact same synthetic predecessor as the other tests; with
+        # OLD patched to it, the real NEW candidates pass preflight exactly,
+        # while any tampered candidate still fails closed.
+        candidates = {path: (ROOT / path).read_bytes() for path in real.NEW}
         with mock.patch.object(real, "OLD", {k: blob(v) for k, v in self.old.items()}):
+            result = real.preflight(
+                self.paths, candidates,
+                root_uid=self.uid, root_gid=self.gid, owner_uid=self.uid,
+                owner_gid=self.gid, expected_marker="absent",
+            )
+            self.assertEqual(result["result"], "CHECK_PASS")
+            tampered = dict(candidates)
+            tampered[real.OPERATOR] = b"tampered publisher\n"
             with self.assertRaisesRegex(real.UpgradeError, "candidate source SHA mismatch"):
                 real.preflight(
-                    self.paths, {path: (ROOT / path).read_bytes() for path in real.NEW},
+                    self.paths, tampered,
                     root_uid=self.uid, root_gid=self.gid, owner_uid=self.uid,
                     owner_gid=self.gid, expected_marker="absent",
                 )

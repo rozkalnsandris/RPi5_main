@@ -86,12 +86,12 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "8865756682465d8dd2f0831e0b8479be310facb7")
+                         "800e6870edfaf9617c9b695de90e70638fa46743")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
         self.assertEqual(result["result"], "CHECK_PASS")
-        self.assertEqual(result["urls"], 13)
+        self.assertEqual(result["urls"], 24)
         self.assertEqual(result["previous_sha256"], "absent")
         self.assertFalse(result["mutation_started"])
         self.assertFalse(self.paths.sitemap.exists())
@@ -102,7 +102,7 @@ class PublisherTests(unittest.TestCase):
         result = self.run_apply(expected_catalog=self.catalog_sha,
                                 expected_prior="absent", verify_http=called.append)
         self.assertEqual(result["result"], "PUBLISH_PASS")
-        self.assertEqual(result["urls"], 13)
+        self.assertEqual(result["urls"], 24)
         self.assertTrue(result["mutation_started"])
         self.assertEqual(called, [self.paths.sitemap.read_bytes()])
         self.assertEqual(stat.S_IMODE(self.paths.sitemap.stat().st_mode), 0o644)
@@ -122,11 +122,64 @@ class PublisherTests(unittest.TestCase):
         expected = [origin + path for path in (
             "/", "/kita", "/tiere", "/fahrzeuge", "/alphabet", "/lernen",
             "/figuren", "/jahreszeiten", "/essen-natur", "/herbst", "/kalender.html",
+            "/en/", "/en/kita", "/en/tiere", "/en/fahrzeuge", "/en/alphabet",
+            "/en/lernen", "/en/figuren", "/en/jahreszeiten", "/en/essen-natur",
+            "/en/herbst", "/en/kalender.html",
             "/detail.html?id=1234567", "/detail.html?id=7654321", "/detail.html?id=abc-legacy",
         )]
         locs = [url[0].text for url in mod.ET.fromstring(xml)]
         self.assertEqual(locs, expected)
-        self.assertEqual(mod.validate_xml(xml, mod.expected_previews(self.records)), 14)
+        self.assertEqual(mod.validate_xml(xml, mod.expected_previews(self.records)), 25)
+
+    def translated(self, activity_id, title="Colouring page"):
+        item = record(activity_id)
+        item["translations"] = {"en": {"title": title}}
+        return item
+
+    def test_translated_activity_gets_english_detail_without_images(self):
+        self.write_catalogue([self.translated("1234567"), record("7654321")])
+        previews = mod.expected_previews(self.records)
+        self.assertIsInstance(previews, mod.PreviewMap)
+        self.assertEqual(previews.english, frozenset({"1234567"}))
+        result = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
+        self.assertEqual(result["urls"], 25)
+        root = mod.ET.fromstring(self.paths.sitemap.read_bytes())
+        entries = [(url[0].text, len(url) - 1) for url in root]
+        german = mod.ORIGIN + "/detail.html?id=1234567"
+        english = mod.ORIGIN + "/en/detail.html?id=1234567"
+        index = [loc for loc, _ in entries].index(german)
+        self.assertGreater(entries[index][1], 0)
+        self.assertEqual(entries[index + 1], (english, 0))
+        self.assertNotIn(mod.ORIGIN + "/en/detail.html?id=7654321",
+                         [loc for loc, _ in entries])
+
+    def test_missing_or_empty_english_title_gets_no_english_detail(self):
+        for translations in (None, {}, {"en": {}}, {"en": {"title": ""}},
+                             {"en": {"title": "   "}}, {"en": {"title": 42}},
+                             {"de": {"title": "Malvorlage"}}):
+            with self.subTest(translations=translations):
+                item = record("1234567")
+                if translations is not None:
+                    item["translations"] = translations
+                self.assertEqual(mod.expected_previews([item]).english, frozenset())
+        xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
+        self.assertNotIn(b"/en/detail.html", xml)
+
+    def test_forged_or_dropped_english_detail_rejected(self):
+        self.write_catalogue([self.translated("1234567"), record("7654321")])
+        xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
+        previews = mod.expected_previews(self.records)
+        forged = xml.replace(
+            b"<loc>https://ausmalwiese.de/detail.html?id=7654321</loc>",
+            b"<loc>https://ausmalwiese.de/en/detail.html?id=7654321</loc>")
+        self.assertNotEqual(forged, xml)
+        with self.assertRaisesRegex(mod.Block, "URL set invalid"):
+            mod.validate_xml(forged, previews)
+        dropped = xml.replace(
+            b"  <url><loc>https://ausmalwiese.de/en/detail.html?id=1234567</loc></url>\n", b"")
+        self.assertNotEqual(dropped, xml)
+        with self.assertRaisesRegex(mod.Block, "URL set invalid"):
+            mod.validate_xml(dropped, previews)
 
     def test_herbst_missing_duplicate_query_variant_wrong_order_and_detail_drift_reject(self):
         xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
@@ -150,26 +203,35 @@ class PublisherTests(unittest.TestCase):
                 mod.validate_xml(xml, mod.expected_previews(self.records))
 
     def test_exact_single_and_ordered_distinct_multi_previews(self):
-        item = record("abc-legacy")
-        base = "/media/abc-legacy/"
+        # The pinned generator only accepts versioned indexed previews on
+        # 7-digit activities, in slot order and with relative spelling, and
+        # a versioned entry forbids unindexed siblings; dedupe is therefore
+        # exercised on the unindexed record below, whose two pages share one
+        # preview spelled relatively and absolutely.
+        item = record("7654321")
+        base = "/media/7654321/"
         p1 = base + "preview-1.webp"
         p2 = base + "preview-2-" + "a" * 64 + ".webp"
         item["pages"] = [{"preview": value, "print": base + "print.png"}
-                         for value in (p2, p1, mod.ORIGIN + p2)]
-        self.write_catalogue([item, record("1234567")])
+                         for value in (p1, p2)]
+        single = record("1234567")
+        shared = "/media/1234567/preview.webp"
+        single["pages"] = [{"preview": value, "print": "/media/1234567/print.png"}
+                           for value in (shared, mod.ORIGIN + shared)]
+        self.write_catalogue([item, single])
         out = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
         xml = self.paths.sitemap.read_bytes()
         root = mod.ET.fromstring(xml)
         images = {url[0].text: [image[0].text for image in list(url)[1:]] for url in root}
-        self.assertEqual(out["urls"], 13)
+        self.assertEqual(out["urls"], 24)
         self.assertTrue(all(not images[url] for url in mod.STATIC_URLS))
-        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=abc-legacy"],
-                         [mod.ORIGIN + p2, mod.ORIGIN + p1])
+        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=7654321"],
+                         [mod.ORIGIN + p1, mod.ORIGIN + p2])
         self.assertEqual(images[mod.ORIGIN + "/detail.html?id=1234567"],
                          [mod.ORIGIN + "/media/1234567/preview.webp"])
         self.assertNotIn(b"thumb.webp", xml)
         self.assertNotIn(b"print.png", xml)
-        self.assertNotIn(b"/media/abc-legacy/preview.webp", xml)
+        self.assertNotIn(b"/media/7654321/preview.webp", xml)
 
     def test_independent_catalogue_validation_rejects_bad_selected_previews(self):
         base = "/media/1234567/"
@@ -205,7 +267,7 @@ class PublisherTests(unittest.TestCase):
         first = b"<image:image><image:loc>https://ausmalwiese.de/media/1234567/preview-1.webp</image:loc></image:image>"
         second = first.replace(b"preview-1", b"preview-2")
         self.assertIn(first + second, xml)
-        self.assertEqual(mod.validate_xml(xml, expected), 12)
+        self.assertEqual(mod.validate_xml(xml, expected), 23)
         cases = (
             xml.replace(first, b""), xml.replace(first, first + first),
             xml.replace(first + second, second + first),
@@ -258,10 +320,10 @@ class PublisherTests(unittest.TestCase):
         item["pages"].pop()
         self.assertEqual(len(mod.expected_previews([item])["1234567"]), 1000)
 
-    def test_vendor_url_limit_includes_eleven_static_urls(self):
+    def test_vendor_url_limit_includes_twentytwo_static_urls(self):
         vendor = importlib.machinery.SourceFileLoader(
             "sitemap_vendor_bounds_under_test", str(VENDOR_PATH)).load_module()
-        with mock.patch.object(vendor, "MAX_URLS", 12):
+        with mock.patch.object(vendor, "MAX_URLS", 24):
             self.assertIn("/herbst</loc>", vendor.generate_sitemap([record("1234567")]))
             with self.assertRaisesRegex(ValueError, "URL limit"):
                 vendor.generate_sitemap(self.records)
@@ -279,7 +341,7 @@ class PublisherTests(unittest.TestCase):
         self.write_catalogue([record("7777777")])
         second = self.run_apply(expected_catalog=self.catalog_sha,
                                 expected_prior=first["sitemap_sha256"])
-        self.assertEqual(second["urls"], 12)
+        self.assertEqual(second["urls"], 23)
         self.assertNotEqual(second["sitemap_sha256"], first["sitemap_sha256"])
         self.assertIn(b"7777777", self.paths.sitemap.read_bytes())
 

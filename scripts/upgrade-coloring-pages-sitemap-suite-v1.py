@@ -23,16 +23,20 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Exact #1631 image-sitemap successor to the #1577 eleven-static-URL release.
+# Exact English successor to the #1631 image-sitemap release: 22 static
+# URLs (the eleven German routes plus their /en counterparts) and English
+# detail URLs gated on a nonempty catalogue translations.en.title. OLD is
+# the current guarded release; NEW is this English successor pair plus the
+# Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "ff8d9e9b65ee2eb067c0206410da0af74062a58b",
-    GENERATOR: "b9042eddb3beaab5f04c015e328d789b600ab5ca",
-    INGEST: "9799119143bd961a340cac44c761bed124d9b58d",
+    OPERATOR: "d71dd56fa2c816979b5303247d8ec5b45a3877c1",
+    GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
+    INGEST: "34c114175bf87b4510f75361ad8469417a9d1ba2",
 }
 NEW = {
-    OPERATOR: "94055489d4d9bec2621ede1c340f7598b1f4ae01",
-    GENERATOR: "8865756682465d8dd2f0831e0b8479be310facb7",
-    INGEST: "8efae4cb66ddb4569686a7b0d4126ac4c01f42b6",
+    OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
+    GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
+    INGEST: "79d0092e67fda1981b53d1d490fff13ce35002a2",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
