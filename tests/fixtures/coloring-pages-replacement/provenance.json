@@ -1,7 +1,7 @@
 {
   "repository": "rozkalnsandris/coloring-pages",
   "commit": "80426c12650d91c4b9a48c928aedd5c3b21c6cc5",
-  "writer_source_sha256": "a796e5e050f0d725f73e0ea3ea76ed6788072d2ae26581f480d429e04ecbbeef",
+  "writer_source_sha256": "5bab343c7115c93e88d0414a526f503c02dc3977acc72eaa3a88d27a255307f4",
   "files": [
     {
       "path": "tools/coloring_pages_replacement_dispatch.py",
