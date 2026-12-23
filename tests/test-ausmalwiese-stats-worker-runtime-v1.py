@@ -1004,9 +1004,11 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
         self.assertIn("!= APP_CHECKOUT_SHA", source)
 
     def test_full_replace_protocol_fixed_scope_and_identity(self):
-        self.assertEqual(installer.REPLACE_INSTALLED_MAIN, "dc1eb44f4f8bb24a4dba20418a91c4756d3875be")
-        self.assertEqual(installer.REPLACE_INSTALLED_LAUNCHER_BLOB, "e1e7bf859669dfc5bd1a949e78d78c76a18f42bb")
-        self.assertEqual(installer.REPLACE_FROM_RELEASE, "b91a67fb34014bf0425ab6d0e488c8239a3083738084beaa8323cd10b002f22d")
+        self.assertEqual(installer.REPLACE_INSTALLED_MAIN, "74ba87f339feafdf2ea2c4596a9e919b52b4d199")
+        self.assertEqual(installer.REPLACE_INSTALLED_APP_SHA, "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1")
+        self.assertEqual(installer.REPLACE_INSTALLED_LAUNCHER_BLOB, "e646c802d671005d549450658785efe15d35e0b3")
+        self.assertEqual(installer.REPLACE_INSTALLED_WORKER_BLOB, "8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b")
+        self.assertEqual(installer.REPLACE_FROM_RELEASE, "95ed8c0e222b65111705e1701387bbb67001006218788d0a76ad0487df475a20")
         self.assertNotEqual(installer.REPLACE_FROM_RELEASE, installer.OLD_RELEASE_SHA256)
         self.assertEqual(len(installer.REPLACE_TARGETS), 6)
         self.assertEqual(set(installer.REPLACE_TARGETS), {
@@ -1022,63 +1024,67 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
         self.assertIn('parser.add_argument("--replace-from", default="")', source)
 
 
-    def test_full_replace_reconstructs_only_two_file_upgraded_predecessor(self):
-        old = {
-            path: ("500" if path in (installer.EXE, installer.PROVISION)
-                   else "400", path.encode("ascii"))
-            for path in installer.REPLACE_TARGETS
-        }
-        launcher = b"reviewed-intermediate-launcher"
-        manifest = b"reviewed-intermediate-release"
+    def test_full_replace_reconstructs_installed_full_release_predecessor(self):
+        launcher = b"reviewed-installed-launcher"
+        provisioner = b"reviewed-installed-provisioner"
+        core_payload = b"reviewed-installed-core"
+        worker = b"reviewed-installed-worker"
+        config = b"reviewed-installed-config"
+        manifest = b"reviewed-installed-release"
         expected_sha = hashlib.sha256(manifest).hexdigest()
         source = {
             installer.LAUNCHER_REL: launcher,
-            installer.PROVISIONER_REL: old[installer.PROVISION][1],
-            installer.CORE_REL: old[installer.CORE][1],
+            installer.PROVISIONER_REL: provisioner,
+            installer.CORE_REL: core_payload,
+        }
+        app = {
+            installer.WORKER_REL: worker,
+            installer.CONFIG_REL: config,
         }
 
-        def historical(_root, ref, rel, **kw):
-            self.assertEqual(ref, installer.REPLACE_INSTALLED_MAIN)
-            if rel == installer.LAUNCHER_REL:
-                self.assertEqual(
-                    kw["expected_blob"],
-                    installer.REPLACE_INSTALLED_LAUNCHER_BLOB,
-                )
-            return source[rel]
+        def historical(root, ref, rel, **kw):
+            if root == installer.SOURCE_ROOT:
+                self.assertEqual(ref, installer.REPLACE_INSTALLED_MAIN)
+                if rel == installer.LAUNCHER_REL:
+                    self.assertEqual(
+                        kw["expected_blob"],
+                        installer.REPLACE_INSTALLED_LAUNCHER_BLOB,
+                    )
+                return source[rel]
+            self.assertEqual(root, installer.APP_ROOT)
+            self.assertEqual(ref, installer.REPLACE_INSTALLED_APP_SHA)
+            self.assertEqual(
+                kw["expected_blob"],
+                installer.REPLACE_INSTALLED_WORKER_BLOB
+                if rel == installer.WORKER_REL else installer.CONFIG_BLOB,
+            )
+            return app[rel]
 
         with (
-            mock.patch.object(installer, "predecessor_payloads", return_value=old),
             mock.patch.object(installer, "historical", side_effect=historical),
             mock.patch.object(installer, "release_bytes", return_value=manifest) as built,
             mock.patch.object(installer, "REPLACE_FROM_RELEASE", expected_sha),
         ):
             result = installer.replace_predecessor_payloads()
-        for path in (installer.PROVISION, installer.CORE, installer.WORKER, installer.CONFIG):
-            self.assertEqual(result[path], old[path])
-        self.assertEqual(result[installer.EXE], ("500", launcher))
-        self.assertEqual(result[installer.RELEASE], ("400", manifest))
+        self.assertEqual(result, {
+            installer.PROVISION: ("500", provisioner),
+            installer.CORE: ("400", core_payload),
+            installer.WORKER: ("400", worker),
+            installer.CONFIG: ("400", config),
+            installer.EXE: ("500", launcher),
+            installer.RELEASE: ("400", manifest),
+        })
         built.assert_called_once_with(
             installer.REPLACE_INSTALLED_MAIN, launcher,
-            old[installer.PROVISION][1], old[installer.CORE][1],
-            old[installer.WORKER][1], old[installer.CONFIG][1],
-            app_sha=installer.OLD_APP_SHA,
-            worker_blob=installer.OLD_WORKER_BLOB,
+            provisioner, core_payload, worker, config,
+            app_sha=installer.REPLACE_INSTALLED_APP_SHA,
+            worker_blob=installer.REPLACE_INSTALLED_WORKER_BLOB,
         )
 
-    def test_full_replace_rejects_intermediate_manifest_tamper(self):
-        old = {
-            p: ("500" if p in (installer.EXE, installer.PROVISION)
-                else "400", p.encode("ascii"))
-            for p in installer.REPLACE_TARGETS
-        }
+    def test_full_replace_rejects_installed_manifest_tamper(self):
         def historical(_root, _ref, rel, **_kw):
-            return {
-                installer.LAUNCHER_REL: b"launcher",
-                installer.PROVISIONER_REL: old[installer.PROVISION][1],
-                installer.CORE_REL: old[installer.CORE][1],
-            }[rel]
+            return rel.encode("ascii")
         with (
-            mock.patch.object(installer, "predecessor_payloads", return_value=old),
             mock.patch.object(installer, "historical", side_effect=historical),
             mock.patch.object(installer, "release_bytes", return_value=b"tampered"),
         ):
@@ -1087,21 +1093,21 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
             ):
                 installer.replace_predecessor_payloads()
 
-    def test_full_replace_rejects_intermediate_provisioner_core_drift(self):
-        old = {
-            p: ("500" if p in (installer.EXE, installer.PROVISION)
-                else "400", p.encode("ascii"))
-            for p in installer.REPLACE_TARGETS
-        }
+    def test_full_replace_rejects_installed_launcher_blob_drift(self):
+        def historical(_root, _ref, rel, **kw):
+            if rel == installer.LAUNCHER_REL:
+                self.assertEqual(
+                    kw["expected_blob"],
+                    installer.REPLACE_INSTALLED_LAUNCHER_BLOB,
+                )
+                raise installer.Stop("historical_source_mismatch")
+            return rel.encode("ascii")
         with (
-            mock.patch.object(installer, "predecessor_payloads", return_value=old),
-            mock.patch.object(installer, "historical", side_effect=[
-                b"launcher", b"changed-provisioner",
-            ]),
+            mock.patch.object(installer, "historical", side_effect=historical),
             mock.patch.object(installer, "release_bytes") as built,
         ):
             with self.assertRaisesRegex(
-                installer.Stop, "full_replace_installed_source_drift"
+                installer.Stop, "historical_source_mismatch"
             ):
                 installer.replace_predecessor_payloads()
             built.assert_not_called()
