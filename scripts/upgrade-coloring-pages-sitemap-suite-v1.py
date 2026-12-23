@@ -36,7 +36,7 @@ OLD = {
 NEW = {
     OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
     GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
-    INGEST: "79d0092e67fda1981b53d1d490fff13ce35002a2",
+    INGEST: "8c21286252396dc95e85e443aaebd8cc24b03601",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000

@@ -89,7 +89,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             "34c114175bf87b4510f75361ad8469417a9d1ba2",
             "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
             "800e6870edfaf9617c9b695de90e70638fa46743",
-            "79d0092e67fda1981b53d1d490fff13ce35002a2",
+            "8c21286252396dc95e85e443aaebd8cc24b03601",
         ):
             self.assertIn(digest, src)
         self.assertEqual(
@@ -102,7 +102,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "79d0092e67fda1981b53d1d490fff13ce35002a2",
+            "8c21286252396dc95e85e443aaebd8cc24b03601",
         )
 
     def test_real_release_predecessor_and_successor_are_exact(self):
@@ -117,7 +117,7 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         self.assertEqual(real.NEW, {
             real.OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
             real.GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
-            real.INGEST: "79d0092e67fda1981b53d1d490fff13ce35002a2",
+            real.INGEST: "8c21286252396dc95e85e443aaebd8cc24b03601",
         })
         # Exact historical release remains in Git history, never repin the
         # old upgrade executor to the new guarded suite.

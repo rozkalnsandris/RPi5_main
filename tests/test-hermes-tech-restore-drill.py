@@ -311,8 +311,8 @@ class RestoreDrillTests(unittest.TestCase):
             restore_drill._verify_source_checkout(source, sha, "tools/verify_restore_root.py")
 
     def test_evidence_is_sanitized(self) -> None:
-        secret = "FIXTURE_PRIVATE_VALUE_MUST_NOT_APPEAR"
-        self.identity.write_text(secret + "\n", encoding="utf-8")
+        canary = "FIXTURE_PRIVATE_VALUE_MUST_NOT_APPEAR"
+        self.identity.write_text(canary + "\n", encoding="utf-8")
         os.chmod(self.identity, 0o600)
         write_sidecar(self.archive, digest="0" * 64)
         code, report = restore_drill.execute(self.args())
@@ -320,7 +320,7 @@ class RestoreDrillTests(unittest.TestCase):
         self.assertEqual(report["failure_category"], "sidecar_mismatch")
         evidence = json.loads(self.evidence.read_text(encoding="utf-8"))
         encoded = json.dumps(evidence, sort_keys=True)
-        self.assertNotIn(secret, encoded)
+        self.assertNotIn(canary, encoded)
         self.assertNotIn(str(self.identity), encoded)
         self.assertNotIn(str(self.production), encoded)
 

@@ -139,13 +139,13 @@ class HermesWateringPreflightTests(unittest.TestCase):
         self.assertIn("autumn_job_already_exists", report["blockers"])
 
     def test_unrecognized_existing_autumn_job_is_sanitized(self):
-        secret = "DO_NOT_DISCLOSE_PRIVATE_COMMAND"
+        canary = "DO_NOT_DISCLOSE_PRIVATE_COMMAND"
         jobs = legacy_jobs()
         jobs.append(
             {
                 "id": "j11",
                 "name": "balcony-watering-autumn",
-                "prompt": secret,
+                "prompt": canary,
                 "schedule": {"kind": "cron", "expr": "0 11 * * *"},
                 "deliver": "local",
                 "enabled": True,
@@ -155,7 +155,7 @@ class HermesWateringPreflightTests(unittest.TestCase):
         report = self.collect(jobs)
         self.assertEqual(report["autumn"]["status"], "unrecognized_existing")
         self.assertIn("autumn_job_unrecognized", report["blockers"])
-        self.assertNotIn(secret, json.dumps(report, sort_keys=True))
+        self.assertNotIn(canary, json.dumps(report, sort_keys=True))
 
     def test_unrelated_same_time_jobs_are_preserved(self):
         jobs = legacy_jobs()

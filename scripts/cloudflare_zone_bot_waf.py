@@ -6,6 +6,7 @@ import argparse
 import getpass
 import warnings
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -255,7 +256,7 @@ def provision_secret(expected_main: str) -> None:
             os.fsync(fd)
         finally:
             os.close(fd)
-        if hashlib.sha256(owned_file(SECRET, 0o600)).digest() != hashlib.sha256(payload).digest():
+        if not hmac.compare_digest(owned_file(SECRET, 0o600), payload):
             raise GateError("secret_post_write_mismatch")
     except (OSError, GateError):
         raise GateError("secret_post_mutation_unknown_state") from None
