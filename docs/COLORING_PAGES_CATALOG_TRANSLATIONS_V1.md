@@ -32,12 +32,13 @@ fails closed if either install target already exists.
 ## Data source and refresh flow
 
 The canonical English titles live in the coloring-pages repository:
-`js/english-titles.js` (`globalThis.AusmalEnglishTitles`). Only the plain
-string-valued entries are catalogue titles (501 entries: 484 numeric
-7-digit IDs, 13 slugs, 4 `cp-` IDs); the object-valued entries in that file
-(`{title, category}` worksheet/set metadata) are a different surface and are
-deliberately not merged. The vendored JSON is the flat `{id: title}` map
-extracted from those string entries, serialized with
+`js/english-titles.js` (`globalThis.AusmalEnglishTitles`). The file holds two
+entry forms, and both are catalogue titles: plain string entries and
+object-valued worksheet/set entries (`{title, category}`), of which only
+the `title` is merged (the `category` is a site-side guard, not catalogue
+data). Together they cover the whole catalogue (658 entries: 628 numeric
+7-digit IDs, 22 slugs, 8 `cp-` IDs). The vendored JSON is the flat
+`{id: title}` map extracted from both forms, serialized with
 `json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True)` + LF.
 
 Refresh flow when titles change:
@@ -45,7 +46,7 @@ Refresh flow when titles change:
 1. Land the title change in coloring-pages (`js/english-titles.js`).
 2. Regenerate `ops/vendor/coloring-pages-english-titles.json` from it and
    land that in RPi5_main by PR (the entry counts per key shape must stay
-   consistent with the source; the unit test pins 501/484/13/4).
+   consistent with the source; the unit test pins 658/628/22/8).
 3. Refresh the installed data file from the merged RPi5_main checkout
    (the installer is first-install-only, so a data refresh replaces the
    root-owned 0444 file through a separately reviewed step — never by

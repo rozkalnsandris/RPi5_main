@@ -403,6 +403,10 @@
       [
         "python3",
         "./tests/test-ausmalwiese-taxonomy-manifest-materialize-1437-v1.py"
+      ],
+      [
+        "python3",
+        "./tests/test-coloring-pages-catalog-translations-v1.py"
       ]
     ],
     "hermes-cv": [
