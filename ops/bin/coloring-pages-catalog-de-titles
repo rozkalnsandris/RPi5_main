@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""Fixed-path, one-shot Coloring Pages catalogue German title-fixes merger.
+
+Applies the pinned, owner-approved German title corrections (restored
+umlauts plus the two renamed Faultier records) to the published ADMIN
+catalogue ``title`` fields. Every pinned entry carries the exact current
+title it expects; a record whose live title differs from both the expected
+old title and the approved new title blocks the whole run. No automatic
+activation: a run is either a read-only ``--check`` or a single SHA-bound
+``--apply`` under the shared Drive-ingest lock.
+"""
+
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+from dataclasses import dataclass
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import grp
+import re
+import stat
+import sys
+
+OWNER = "andris"
+CONTENT_ROOT = Path("/srv/coloring-pages-content")
+CATALOG = CONTENT_ROOT / "public" / "catalog.json"
+TITLES = Path("/usr/local/share/coloring-pages/de-title-fixes.json")
+LOCK = CONTENT_ROOT / "state/drive-ingest/.lock"
+STAGE_NAME = ".catalog.json.de-titles.partial"
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+MAX_CATALOGUE = 50_000_000
+MAX_TITLES = 10_000_000
+MAX_ID_LENGTH = 48
+MAX_TITLE_LENGTH = 200
+
+
+class Block(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class Paths:
+    catalog: Path
+    titles: Path
+    lock: Path
+
+    @property
+    def stage(self) -> Path:
+        return self.catalog.parent / STAGE_NAME
+
+
+def require_identity(path: Path, uid: int, gid: int, mode: int, *, directory=False):
+    try:
+        info = path.lstat()
+    except OSError as exc:
+        raise Block("required path missing") from exc
+    required = stat.S_ISDIR if directory else stat.S_ISREG
+    if (not required(info.st_mode) or path.is_symlink()
+            or info.st_uid != uid or info.st_gid != gid
+            or stat.S_IMODE(info.st_mode) != mode):
+        raise Block("path metadata or type invalid")
+    return info
+
+
+def secure_bytes(path: Path, uid: int, gid: int, mode: int, limit: int):
+    identity = require_identity(path, uid, gid, mode)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        actual = os.fstat(fd)
+        if (actual.st_dev, actual.st_ino) != (identity.st_dev, identity.st_ino):
+            raise Block("file identity changed")
+        if actual.st_size > limit:
+            raise Block("file exceeds maximum bytes")
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            data = handle.read(limit + 1)
+        if len(data) > limit:
+            raise Block("file exceeds maximum bytes")
+        return actual, data
+    finally:
+        os.close(fd)
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def guard_ordinary_writer(path, fd, uid, gid):
+    """Embedded in standalone writers; call on their held publication lock."""
+    path = Path(path).absolute()
+    parent = path.parent
+    before = parent.lstat()
+    if (parent.resolve(strict=True) != parent or not stat.S_ISDIR(before.st_mode)
+            or (before.st_uid, before.st_gid) != (uid, gid)
+            or stat.S_IMODE(before.st_mode) & 0o022):
+        raise RuntimeError('unsafe publication lock directory')
+    held = os.fstat(fd)
+
+    def verify_lock():
+        current = path.lstat()
+        ancestor = parent.lstat()
+        if (parent.resolve(strict=True) != parent
+                or (ancestor.st_dev, ancestor.st_ino, ancestor.st_mode, ancestor.st_uid, ancestor.st_gid)
+                != (before.st_dev, before.st_ino, before.st_mode, before.st_uid, before.st_gid)
+                or (current.st_dev, current.st_ino) != (held.st_dev, held.st_ino)
+                or not stat.S_ISREG(current.st_mode) or current.st_nlink != 1
+                or stat.S_IMODE(current.st_mode) != 0o600
+                or (current.st_uid, current.st_gid) != (uid, gid)):
+            raise RuntimeError('unsafe publication lock identity')
+
+    verify_lock()
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    root = parent / '.page-replacement-reservations'
+    try:
+        info = root.lstat()
+    except FileNotFoundError:
+        info = None
+    if info is not None:
+        if (not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o700
+                or (info.st_uid, info.st_gid) != (uid, gid)):
+            raise RuntimeError('unsafe replacement reservation storage')
+        try:
+            (root / 'active').lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise RuntimeError('replacement reservation active')
+        again = root.lstat()
+        if (again.st_dev, again.st_ino, again.st_mode, again.st_uid, again.st_gid) != (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_gid):
+            raise RuntimeError('replacement reservation storage changed')
+    verify_lock()
+
+
+@contextlib.contextmanager
+def locked(path: Path, uid: int, gid: int):
+    info = require_identity(path, uid, gid, 0o600)
+    fd = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        handle = os.fstat(fd)
+        if (handle.st_dev, handle.st_ino) != (info.st_dev, info.st_ino):
+            raise Block("lock inode changed")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise Block("Drive ingest lock is busy") from exc
+        again = require_identity(path, uid, gid, 0o600)
+        if (again.st_dev, again.st_ino) != (info.st_dev, info.st_ino):
+            raise Block("lock path changed")
+        try:
+            guard_ordinary_writer(path, fd, uid, gid)
+        except (OSError, RuntimeError) as exc:
+            raise Block("replacement reservation active or unsafe") from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON object key")
+        result[key] = value
+    return result
+
+
+def _valid_title(value):
+    return (isinstance(value, str) and bool(value) and value == value.strip()
+            and len(value) <= MAX_TITLE_LENGTH
+            and not any(ord(char) < 0x20 or ord(char) == 0x7F for char in value))
+
+
+def parse_titles(data: bytes):
+    """Parse and validate the pinned title fixes (id -> {expected_old, new})."""
+    try:
+        fixes = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object)
+    except (UnicodeError, ValueError) as exc:
+        raise Block("fixes JSON invalid") from exc
+    if not isinstance(fixes, dict) or not fixes:
+        raise Block("fixes must be a nonempty JSON object")
+    for activity_id, fix in fixes.items():
+        if (not isinstance(activity_id, str) or len(activity_id) > MAX_ID_LENGTH
+                or not ID.fullmatch(activity_id)):
+            raise Block("fixes contain an invalid activity ID")
+        if not isinstance(fix, dict) or set(fix) != {"expected_old", "new"}:
+            raise Block("fixes entries must hold exactly expected_old and new")
+        if not _valid_title(fix["expected_old"]) or not _valid_title(fix["new"]):
+            raise Block("fixes contain an empty, padded or overlong title")
+        if fix["expected_old"] == fix["new"]:
+            raise Block("fixes contain a no-op entry")
+    return fixes
+
+
+def validate_catalogue(records):
+    """Validate catalogue shape; return the set of catalogue activity IDs."""
+    if not isinstance(records, list) or not records:
+        raise Block("catalogue is missing activities")
+    seen = set()
+    for item in records:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) \
+                or not ID.fullmatch(item["id"]):
+            raise Block("catalogue contains invalid ID")
+        if item["id"] in seen:
+            raise Block("catalogue contains duplicate ID")
+        seen.add(item["id"])
+        if not isinstance(item.get("title"), str) or not item["title"]:
+            raise Block("catalogue record title must be a nonempty string")
+    return seen
+
+
+def merge(records, fixes):
+    """Apply the pinned title fixes in place; return merge statistics.
+
+    A targeted record whose title already equals the approved new title is
+    counted as already applied and left untouched. A targeted record whose
+    title equals neither the expected old title nor the new title blocks
+    the run: the live catalogue has drifted from the reviewed snapshot.
+    All other records and keys are untouched.
+    """
+    by_id = {item["id"]: item for item in records}
+    stats = {"targeted": len(fixes), "changed": 0, "already": 0}
+    for activity_id, fix in fixes.items():
+        item = by_id[activity_id]
+        if item["title"] == fix["new"]:
+            stats["already"] += 1
+        elif item["title"] == fix["expected_old"]:
+            item["title"] = fix["new"]
+            stats["changed"] += 1
+        else:
+            raise Block("title drift for activity " + activity_id)
+    return stats
+
+
+def serialize(records) -> bytes:
+    """The ADMIN catalogue serialization: indent 2, raw UTF-8, final LF."""
+    return (json.dumps(records, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def process(paths: Paths, *, apply: bool, expected_catalog: str | None = None,
+            expected_titles: str | None = None, uid: int, gid: int,
+            titles_uid: int = 0, titles_gid: int = 0, titles_mode: int = 0o444):
+    if expected_catalog is not None and not SHA256.fullmatch(expected_catalog):
+        raise Block("expected catalogue SHA-256 invalid")
+    if expected_titles is not None and not SHA256.fullmatch(expected_titles):
+        raise Block("expected titles SHA-256 invalid")
+    if apply and (expected_catalog is None or expected_titles is None):
+        raise Block("apply requires both exact expected hashes")
+    require_identity(paths.catalog.parent, uid, gid, 0o755, directory=True)
+    require_identity(paths.lock.parent, uid, gid, 0o755, directory=True)
+    _, titles_data = secure_bytes(paths.titles, titles_uid, titles_gid,
+                                   titles_mode, MAX_TITLES)
+    titles_hash = sha(titles_data)
+    if expected_titles is not None and titles_hash != expected_titles:
+        raise Block("titles snapshot drift")
+    titles = parse_titles(titles_data)
+    with locked(paths.lock, uid, gid):
+        old_info, catalog_data = secure_bytes(paths.catalog, uid, gid, 0o644,
+                                              MAX_CATALOGUE)
+        catalog_before = sha(catalog_data)
+        if expected_catalog is not None and catalog_before != expected_catalog:
+            raise Block("catalogue snapshot drift")
+        try:
+            records = json.loads(catalog_data.decode("utf-8"))
+        except (UnicodeError, ValueError) as exc:
+            raise Block("catalogue JSON invalid") from exc
+        known = validate_catalogue(records)
+        unknown = sorted(set(titles) - known)
+        if unknown:
+            raise Block("fixes contain unknown catalogue IDs: "
+                        + ",".join(unknown[:5]))
+        stats = merge(records, titles)
+        merged = serialize(records)
+        result = {"catalog_sha256_before": catalog_before,
+                  "catalog_sha256_after": sha(merged),
+                  "titles_sha256": titles_hash,
+                  "records": len(records),
+                  **stats,
+                  "mutation_started": False}
+        if not apply:
+            result["result"] = "NO_CHANGE" if merged == catalog_data else "CHECK_PASS"
+            return result
+        if merged == catalog_data:
+            result["result"] = "APPLY_PASS"
+            return result
+        if os.path.lexists(paths.stage):
+            raise Block("staged catalogue already exists; manual review required")
+        if paths.catalog.parent.stat().st_dev != paths.lock.parent.stat().st_dev:
+            raise Block("public and ingest state are on different filesystems")
+        # First authorized LIVE mutation. Never automatically retry, clean or roll back.
+        fd = os.open(paths.stage, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                     | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        try:
+            stage_info = os.fstat(fd)
+            if stage_info.st_dev != paths.catalog.parent.stat().st_dev:
+                raise Block("staged catalogue on a different filesystem")
+            written = 0
+            while written < len(merged):
+                size = os.write(fd, merged[written:])
+                if size <= 0:
+                    raise Block("staging write failed")
+                written += size
+            os.fchmod(fd, 0o644)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        result["mutation_started"] = True
+        _, staged = secure_bytes(paths.stage, uid, gid, 0o644, MAX_CATALOGUE)
+        if staged != merged:
+            raise Block("staged catalogue byte identity drift")
+        newer, current_catalog = secure_bytes(paths.catalog, uid, gid, 0o644,
+                                              MAX_CATALOGUE)
+        if ((newer.st_dev, newer.st_ino, newer.st_mtime_ns, newer.st_size)
+                != (old_info.st_dev, old_info.st_ino, old_info.st_mtime_ns,
+                    old_info.st_size)
+                or sha(current_catalog) != catalog_before):
+            raise Block("catalogue changed before replacement")
+        _, current_titles = secure_bytes(paths.titles, titles_uid, titles_gid,
+                                         titles_mode, MAX_TITLES)
+        if sha(current_titles) != titles_hash:
+            raise Block("titles changed before replacement")
+        os.replace(paths.stage, paths.catalog)
+        directory = os.open(paths.catalog.parent,
+                            os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+        _, published = secure_bytes(paths.catalog, uid, gid, 0o644, MAX_CATALOGUE)
+        if published != merged:
+            raise Block("published catalogue bytes changed")
+        result["result"] = "APPLY_PASS"
+        return result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--check", action="store_true")
+    group.add_argument("--apply", action="store_true")
+    parser.add_argument("--expected-catalog-sha256")
+    parser.add_argument("--expected-titles-sha256")
+    args = parser.parse_args(argv)
+    try:
+        if os.geteuid() == 0 or pwd.getpwuid(os.geteuid()).pw_name != OWNER:
+            raise Block("operator must run as andris, never root")
+        owner = pwd.getpwnam(OWNER)
+        group_id = grp.getgrnam(OWNER).gr_gid
+        paths = Paths(CATALOG, TITLES, LOCK)
+        result = process(paths, apply=args.apply,
+                         expected_catalog=args.expected_catalog_sha256,
+                         expected_titles=args.expected_titles_sha256,
+                         uid=owner.pw_uid, gid=group_id)
+        print("COLORING_CATALOG_DE_TITLES " + json.dumps(result, sort_keys=True))
+        return 0
+    except (Block, OSError, ValueError, KeyError) as exc:
+        # No automatic recovery even when the failure is after stage creation.
+        print("COLORING_CATALOG_DE_TITLES result=STOP error_class="
+              + type(exc).__name__, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

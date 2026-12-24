@@ -1,0 +1,338 @@
+{
+  "0060882": {
+    "expected_old": "Die Drei Ueben Marienkaefer Und Erdbeeren Zaehlen",
+    "new": "Die Drei Üben Marienkäfer Und Erdbeeren Zählen"
+  },
+  "0331383": {
+    "expected_old": "Weihnachten Zaehlen Zuckerstangen Glocken Geschenke Und Lebkuchen",
+    "new": "Weihnachten Zählen Zuckerstangen Glocken Geschenke Und Lebkuchen"
+  },
+  "0377852": {
+    "expected_old": "Vogelscheuche Baer Ausschneiden",
+    "new": "Vogelscheuche Bär Ausschneiden"
+  },
+  "0582848": {
+    "expected_old": "Ostern Zaehlen Regenschirme Und Schmetterlinge",
+    "new": "Ostern Zählen Regenschirme Und Schmetterlinge"
+  },
+  "0596361": {
+    "expected_old": "Herbst Zaehlaufgabe Mit Igel Und Regenschirmen",
+    "new": "Herbst Zählaufgabe Mit Igel Und Regenschirmen"
+  },
+  "0634759": {
+    "expected_old": "Pinguin Mit Weihnachtsmuetze Und Christbaumkugel",
+    "new": "Pinguin Mit Weihnachtsmütze Und Christbaumkugel"
+  },
+  "0776401": {
+    "expected_old": "Weihnachtsanhaenger Mit Strumpf Und Glocke",
+    "new": "Weihnachtsanhänger Mit Strumpf Und Glocke"
+  },
+  "0956769": {
+    "expected_old": "Die Fuenf Schreiben Und Schmetterlinge Zaehlen",
+    "new": "Die Fünf Schreiben Und Schmetterlinge Zählen"
+  },
+  "1037742": {
+    "expected_old": "Schneemann Mit Wintermuetze Und Schneeflocke",
+    "new": "Schneemann Mit Wintermütze Und Schneeflocke"
+  },
+  "1149088": {
+    "expected_old": "Weihnachtsanhaenger Mit Schneekugel Und Briefkasten",
+    "new": "Weihnachtsanhänger Mit Schneekugel Und Briefkasten"
+  },
+  "1172456": {
+    "expected_old": "Herbst Vier Zaehlaufgaben Drachen Und Holzstuecke",
+    "new": "Herbst Vier Zählaufgaben Drachen Und Holzstücke"
+  },
+  "1175696": {
+    "expected_old": "Weihnachtsanhaenger Mit Trommel Und Weihnachtskranz",
+    "new": "Weihnachtsanhänger Mit Trommel Und Weihnachtskranz"
+  },
+  "1333743": {
+    "expected_old": "Weihnachten Zaehlen Mit Tannenbaum Und Geschenken",
+    "new": "Weihnachten Zählen Mit Tannenbaum Und Geschenken"
+  },
+  "1341291": {
+    "expected_old": "Weihnachtsanhaenger Winterkleidung",
+    "new": "Weihnachtsanhänger Winterkleidung"
+  },
+  "1443630": {
+    "expected_old": "Herbst Vier Zaehlaufgaben Mais Und Schubkarre",
+    "new": "Herbst Vier Zählaufgaben Mais Und Schubkarre"
+  },
+  "1468005": {
+    "expected_old": "Deutscher Schaeferhund",
+    "new": "Deutscher Schäferhund"
+  },
+  "1584816": {
+    "expected_old": "Weihnachtsanhaenger Mit Tannenbaum Und Geschenk",
+    "new": "Weihnachtsanhänger Mit Tannenbaum Und Geschenk"
+  },
+  "1660188": {
+    "expected_old": "Herbst Vier Zaehlaufgaben Giesskanne Und Vogelscheuche",
+    "new": "Herbst Vier Zählaufgaben Gießkanne Und Vogelscheuche"
+  },
+  "1771914": {
+    "expected_old": "Die Vier Schreiben Und Blumen Zaehlen",
+    "new": "Die Vier Schreiben Und Blumen Zählen"
+  },
+  "1879994": {
+    "expected_old": "Weihnachten Zaehlen Mit Weihnachtskranz Und Handschuhen",
+    "new": "Weihnachten Zählen Mit Weihnachtskranz Und Handschuhen"
+  },
+  "2062562": {
+    "expected_old": "Weihnachten Rentier Und Plaetzchen",
+    "new": "Weihnachten Rentier Und Plätzchen"
+  },
+  "2212255": {
+    "expected_old": "Die Zwei Schreiben Und Fische Zaehlen",
+    "new": "Die Zwei Schreiben Und Fische Zählen"
+  },
+  "2314419": {
+    "expected_old": "Junge Im Gelaendewagen",
+    "new": "Junge Im Geländewagen"
+  },
+  "2420118": {
+    "expected_old": "Stockbrot Ueber Dem Lagerfeuer",
+    "new": "Stockbrot Über Dem Lagerfeuer"
+  },
+  "2449767": {
+    "expected_old": "Weihnachtsanhaenger Mit Pinguin Und Engel",
+    "new": "Weihnachtsanhänger Mit Pinguin Und Engel"
+  },
+  "2605429": {
+    "expected_old": "Die Fuenf Zerlegen Und Mengen Vergleichen",
+    "new": "Die Fünf Zerlegen Und Mengen Vergleichen"
+  },
+  "2804590": {
+    "expected_old": "Fruehling Zaehlen Marienkaefer Und Schmetterlinge",
+    "new": "Frühling Zählen Marienkäfer Und Schmetterlinge"
+  },
+  "2834741": {
+    "expected_old": "Die Zwei Ueben Schmetterlinge Und Autos Zaehlen",
+    "new": "Die Zwei Üben Schmetterlinge Und Autos Zählen"
+  },
+  "3056804": {
+    "expected_old": "Weihnachtsbaum Mit Grosser Schleife",
+    "new": "Weihnachtsbaum Mit Großer Schleife"
+  },
+  "3073041": {
+    "expected_old": "Die Fuenf Ueben Erdbeeren Und Sterne Zaehlen",
+    "new": "Die Fünf Üben Erdbeeren Und Sterne Zählen"
+  },
+  "3093416": {
+    "expected_old": "Grosse Blockfreunde",
+    "new": "Große Blockfreunde"
+  },
+  "3195591": {
+    "expected_old": "Weihnachtsanhaenger Mit Teddy Kerze Lebkuchenmann Und Kranz",
+    "new": "Weihnachtsanhänger Mit Teddy Kerze Lebkuchenmann Und Kranz"
+  },
+  "3412258": {
+    "expected_old": "Schultuete",
+    "new": "Schultüte"
+  },
+  "3528518": {
+    "expected_old": "Fruehling Zaehlen Karotten Und Gummistiefel",
+    "new": "Frühling Zählen Karotten Und Gummistiefel"
+  },
+  "3604765": {
+    "expected_old": "Weihnachtsanhaenger Winterfiguren",
+    "new": "Weihnachtsanhänger Winterfiguren"
+  },
+  "3613103": {
+    "expected_old": "Nordlicht Ueber Einem Iglu",
+    "new": "Nordlicht Über Einem Iglu"
+  },
+  "3630902": {
+    "expected_old": "Weihnachten Zaehlen Weihnachtsmuetzen Bonbons Sterne Und Handschuhe",
+    "new": "Weihnachten Zählen Weihnachtsmützen Bonbons Sterne Und Handschuhe"
+  },
+  "3701435": {
+    "expected_old": "Fruehling Zaehlen Hasen Und Tulpen",
+    "new": "Frühling Zählen Hasen Und Tulpen"
+  },
+  "3712451": {
+    "expected_old": "Ostern Zaehlen Hasenohren Und Vogelhaeuser",
+    "new": "Ostern Zählen Hasenohren Und Vogelhäuser"
+  },
+  "3822214": {
+    "expected_old": "Faultier",
+    "new": "Kleines Faultier an einem Ast"
+  },
+  "3827862": {
+    "expected_old": "Weihnachtsanhaenger Mit Lebkuchenhaus Und Kerze",
+    "new": "Weihnachtsanhänger Mit Lebkuchenhaus Und Kerze"
+  },
+  "4180125": {
+    "expected_old": "Winteranhaenger Mit Schlittschuh Und Stiefel",
+    "new": "Winteranhänger Mit Schlittschuh Und Stiefel"
+  },
+  "4235781": {
+    "expected_old": "Nachtwaechter",
+    "new": "Nachtwächter"
+  },
+  "4470924": {
+    "expected_old": "Die Eins Schreiben Und Aepfel Zaehlen",
+    "new": "Die Eins Schreiben Und Äpfel Zählen"
+  },
+  "4947747": {
+    "expected_old": "Kuerbis Ausschneiden Zusammenbauen",
+    "new": "Kürbis Ausschneiden Zusammenbauen"
+  },
+  "4971997": {
+    "expected_old": "Ostern Zaehlen Ostereier Und Kueken",
+    "new": "Ostern Zählen Ostereier Und Küken"
+  },
+  "5186599": {
+    "expected_old": "Ostern Zaehlen Schleifen Und Libellen",
+    "new": "Ostern Zählen Schleifen Und Libellen"
+  },
+  "5204081": {
+    "expected_old": "Kapuzenjunge Und Schildkroete",
+    "new": "Kapuzenjunge Und Schildkröte"
+  },
+  "5291077": {
+    "expected_old": "Deutschland Maedchen Flagge",
+    "new": "Deutschland Mädchen Flagge"
+  },
+  "5373991": {
+    "expected_old": "Herbst Zaehlen Und Zuordnen Mit Gummistiefeln Und Pilzen",
+    "new": "Herbst Zählen Und Zuordnen Mit Gummistiefeln Und Pilzen"
+  },
+  "5641240": {
+    "expected_old": "Herbst Vier Zaehlaufgaben Vogelbeeren Und Herbstbaeume",
+    "new": "Herbst Vier Zählaufgaben Vogelbeeren Und Herbstbäume"
+  },
+  "5679807": {
+    "expected_old": "Weihnachten Zaehlen Mit Rentier Und Schlitten",
+    "new": "Weihnachten Zählen Mit Rentier Und Schlitten"
+  },
+  "5853603": {
+    "expected_old": "Muellauto",
+    "new": "Müllauto"
+  },
+  "5959795": {
+    "expected_old": "Die Vier Ueben Autos Und Blaetter Zaehlen",
+    "new": "Die Vier Üben Autos Und Blätter Zählen"
+  },
+  "6135797": {
+    "expected_old": "Weihnachten Zaehlen Adventskraenze Trommeln Laternen Und Suessigkeiten",
+    "new": "Weihnachten Zählen Adventskränze Trommeln Laternen Und Süßigkeiten"
+  },
+  "6275812": {
+    "expected_old": "Die Drei Schreiben Und Pilze Zaehlen",
+    "new": "Die Drei Schreiben Und Pilze Zählen"
+  },
+  "6279818": {
+    "expected_old": "Fruehling Zaehlen Narzissen Und Bienen",
+    "new": "Frühling Zählen Narzissen Und Bienen"
+  },
+  "6323004": {
+    "expected_old": "Weihnachtsanhaenger Mit Lokomotive Und Kamin",
+    "new": "Weihnachtsanhänger Mit Lokomotive Und Kamin"
+  },
+  "6375346": {
+    "expected_old": "Herbst Zaehlen Und Zuordnen",
+    "new": "Herbst Zählen Und Zuordnen"
+  },
+  "6736813": {
+    "expected_old": "Rentier Mit Gloeckchen Und Geschenk",
+    "new": "Rentier Mit Glöckchen Und Geschenk"
+  },
+  "6771119": {
+    "expected_old": "Fruehling Zaehlen Entenkueken Und Regenschirme",
+    "new": "Frühling Zählen Entenküken Und Regenschirme"
+  },
+  "6779699": {
+    "expected_old": "Herbst Vier Zaehlaufgaben Gummistiefel Und Birnen",
+    "new": "Herbst Vier Zählaufgaben Gummistiefel Und Birnen"
+  },
+  "7057115": {
+    "expected_old": "Herbst Zaehlaufgabe Mit Igel Und Regenschirmen",
+    "new": "Herbst Zählaufgabe Mit Igel Und Regenschirmen"
+  },
+  "7358519": {
+    "expected_old": "Ostern Zaehlen Osterhuete Und Laemmchen",
+    "new": "Ostern Zählen Osterhüte Und Lämmchen"
+  },
+  "7443230": {
+    "expected_old": "Rentier Mit Weihnachtsmuetze",
+    "new": "Rentier Mit Weihnachtsmütze"
+  },
+  "7449265": {
+    "expected_old": "Faultier",
+    "new": "Faultier hängt an einem Ast"
+  },
+  "7517970": {
+    "expected_old": "Weihnachtsanhaenger Festliche Klassiker",
+    "new": "Weihnachtsanhänger Festliche Klassiker"
+  },
+  "7531196": {
+    "expected_old": "Grosser Eiskristall",
+    "new": "Großer Eiskristall"
+  },
+  "7583262": {
+    "expected_old": "Weihnachtsanhaenger Festlicher Abend",
+    "new": "Weihnachtsanhänger Festlicher Abend"
+  },
+  "7662832": {
+    "expected_old": "Weihnachtskobold In Weihnachtsmannkostuem",
+    "new": "Weihnachtskobold In Weihnachtsmannkostüm"
+  },
+  "7722959": {
+    "expected_old": "Weihnachten Schneemaenner Und Lebkuchenhaeuser",
+    "new": "Weihnachten Schneemänner Und Lebkuchenhäuser"
+  },
+  "7754384": {
+    "expected_old": "Christbaumkugel Mit Grosser Schneeflocke",
+    "new": "Christbaumkugel Mit Großer Schneeflocke"
+  },
+  "7923971": {
+    "expected_old": "Weihnachtsanhaenger Mit Nussknacker Und Schaukelpferd",
+    "new": "Weihnachtsanhänger Mit Nussknacker Und Schaukelpferd"
+  },
+  "7924201": {
+    "expected_old": "Maerchenschloss",
+    "new": "Märchenschloss"
+  },
+  "8344571": {
+    "expected_old": "Weihnachten Zaehlen Tannenbaum Kugeln Strumpfe Und Kerzen",
+    "new": "Weihnachten Zählen Tannenbaum Kugeln Strümpfe Und Kerzen"
+  },
+  "8450076": {
+    "expected_old": "Weihnachtsanhaenger Mit Nussknacker Und Lokomotive",
+    "new": "Weihnachtsanhänger Mit Nussknacker Und Lokomotive"
+  },
+  "8474683": {
+    "expected_old": "Weihnachten Zaehlen Mit Nussknacker Und Trommeln",
+    "new": "Weihnachten Zählen Mit Nussknacker Und Trommeln"
+  },
+  "8577294": {
+    "expected_old": "Weihnachten Zaehlen Rentiere Schneemaenner Schlitten Und Schneeflocken",
+    "new": "Weihnachten Zählen Rentiere Schneemänner Schlitten Und Schneeflocken"
+  },
+  "8611574": {
+    "expected_old": "Blaetter Zaehlen",
+    "new": "Blätter Zählen"
+  },
+  "8686021": {
+    "expected_old": "Martinstag Laterne Blaetter",
+    "new": "Martinstag Laterne Blätter"
+  },
+  "9178861": {
+    "expected_old": "Die Eins Ueben Blumen Und Marienkaefer Zaehlen",
+    "new": "Die Eins Üben Blumen Und Marienkäfer Zählen"
+  },
+  "9603726": {
+    "expected_old": "Weihnachtsmann Anhaenger Zum Ausmalen",
+    "new": "Weihnachtsmann Anhänger Zum Ausmalen"
+  },
+  "9688193": {
+    "expected_old": "Dirndl Maedchen",
+    "new": "Dirndl Mädchen"
+  },
+  "9965170": {
+    "expected_old": "Weihnachten Zaehlen Mit Lebkuchenmann Und Kerzen",
+    "new": "Weihnachten Zählen Mit Lebkuchenmann Und Kerzen"
+  }
+}
