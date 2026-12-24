@@ -87,12 +87,12 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "efa33dc4dfd94861181fe8c281bf6c916a21a40d")
+                         "ce69f1eca79ab37076943ee6a685ba377ff5c7ec")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
         self.assertEqual(result["result"], "CHECK_PASS")
-        self.assertEqual(result["urls"], 24)
+        self.assertEqual(result["urls"], 56)
         self.assertEqual(result["previous_sha256"], "absent")
         self.assertFalse(result["mutation_started"])
         self.assertFalse(self.paths.sitemap.exists())
@@ -103,7 +103,7 @@ class PublisherTests(unittest.TestCase):
         result = self.run_apply(expected_catalog=self.catalog_sha,
                                 expected_prior="absent", verify_http=called.append)
         self.assertEqual(result["result"], "PUBLISH_PASS")
-        self.assertEqual(result["urls"], 24)
+        self.assertEqual(result["urls"], 56)
         self.assertTrue(result["mutation_started"])
         self.assertEqual(called, [self.paths.sitemap.read_bytes()])
         self.assertEqual(stat.S_IMODE(self.paths.sitemap.stat().st_mode), 0o644)
@@ -122,15 +122,15 @@ class PublisherTests(unittest.TestCase):
         origin = "https://ausmalwiese.de"
         expected = [origin + path for path in (
             "/", "/kita", "/tiere", "/fahrzeuge", "/alphabet", "/lernen",
-            "/figuren", "/jahreszeiten", "/essen-natur", "/herbst", "/kalender.html",
+            "/figuren", "/jahreszeiten", "/essen-natur", "/herbst", "/halloween", "/weihnachten", "/winter", "/advent", "/sommer", "/fruehling", "/ostern", "/blumen", "/sport", "/einhoerner", "/dinosaurier", "/bauernhof", "/obst", "/gemuese", "/meerestiere", "/weltraum", "/kalender.html",
             "/en/", "/en/kita", "/en/tiere", "/en/fahrzeuge", "/en/alphabet",
             "/en/lernen", "/en/figuren", "/en/jahreszeiten", "/en/essen-natur",
-            "/en/herbst", "/en/kalender.html",
+            "/en/herbst", "/en/halloween", "/en/weihnachten", "/en/winter", "/en/advent", "/en/sommer", "/en/fruehling", "/en/ostern", "/en/blumen", "/en/sport", "/en/einhoerner", "/en/dinosaurier", "/en/bauernhof", "/en/obst", "/en/gemuese", "/en/meerestiere", "/en/weltraum", "/en/kalender.html",
             "/detail.html?id=1234567", "/detail.html?id=7654321", "/detail.html?id=abc-legacy",
         )]
         locs = [url[0].text for url in mod.ET.fromstring(xml)]
         self.assertEqual(locs, expected)
-        self.assertEqual(mod.validate_xml(xml, mod.expected_previews(self.records)), 25)
+        self.assertEqual(mod.validate_xml(xml, mod.expected_previews(self.records)), 57)
 
     def translated(self, activity_id, title="Colouring page"):
         item = record(activity_id)
@@ -143,7 +143,7 @@ class PublisherTests(unittest.TestCase):
         self.assertIsInstance(previews, mod.PreviewMap)
         self.assertEqual(previews.english, frozenset({"1234567"}))
         result = self.run_apply(expected_catalog=self.catalog_sha, expected_prior="absent")
-        self.assertEqual(result["urls"], 25)
+        self.assertEqual(result["urls"], 57)
         root = mod.ET.fromstring(self.paths.sitemap.read_bytes())
         entries = [(url[0].text, len(url) - 1) for url in root]
         german = mod.ORIGIN + "/detail.html?id=1234567"
@@ -189,14 +189,16 @@ class PublisherTests(unittest.TestCase):
         xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
         herbst = re.search(
             rb"  <url><loc>https://ausmalwiese\.de/herbst</loc>.*?</url>\n", xml).group(0)
+        weltraum = re.search(
+            rb"  <url><loc>https://ausmalwiese\.de/weltraum</loc>.*?</url>\n", xml).group(0)
         kalender = re.search(
             rb"  <url><loc>https://ausmalwiese\.de/kalender\.html</loc>.*?</url>\n", xml).group(0)
-        self.assertIn(herbst + kalender, xml)
+        self.assertIn(weltraum + kalender, xml)
         cases = (
             xml.replace(herbst, b""),
             xml.replace(herbst, herbst + herbst),
             xml.replace(b"/herbst</loc>", b"/?topic=herbst</loc>"),
-            xml.replace(herbst + kalender, kalender + herbst),
+            xml.replace(weltraum + kalender, kalender + weltraum),
             xml.replace(b"/herbst</loc>", b"/ostern</loc>"),
             xml.replace(b"id=1234567</loc>", b"id=9999999</loc>"),
         )
@@ -230,7 +232,7 @@ class PublisherTests(unittest.TestCase):
         root = mod.ET.fromstring(xml)
         images = {url[0].text: [child[0].text for child in list(url)[1:]
                                 if child.tag == mod.IMAGE_NS + "image"] for url in root}
-        self.assertEqual(out["urls"], 24)
+        self.assertEqual(out["urls"], 56)
         self.assertTrue(all(not images[url] for url in mod.STATIC_URLS))
         self.assertEqual(images[mod.ORIGIN + "/detail.html?id=7654321"],
                          [mod.ORIGIN + p1, mod.ORIGIN + p2])
@@ -274,7 +276,7 @@ class PublisherTests(unittest.TestCase):
         first = b"<image:image><image:loc>https://ausmalwiese.de/media/1234567/preview-1.webp</image:loc></image:image>"
         second = first.replace(b"preview-1", b"preview-2")
         self.assertIn(first + second, xml)
-        self.assertEqual(mod.validate_xml(xml, expected), 23)
+        self.assertEqual(mod.validate_xml(xml, expected), 55)
         cases = (
             xml.replace(first, b""), xml.replace(first, first + first),
             xml.replace(first + second, second + first),
@@ -287,8 +289,8 @@ class PublisherTests(unittest.TestCase):
             xml.replace(first, first.replace(b"</image:loc>", b"</image:loc><image:title>x</image:title>")),
             xml.replace(first, first.replace(b"<image:loc>", b"<image:loc><extra/>")),
             xml.replace(first, first.replace(b"<image:loc>", b"<image:loc xmlns:extra='urn:test'>")),
-            xml.replace(b'href="https://ausmalwiese.de/herbst"/></url>\n  <url><loc>https://ausmalwiese.de/kalender.html</loc>',
-                        b'href="https://ausmalwiese.de/herbst"/>' + first + b'</url>\n  <url><loc>https://ausmalwiese.de/kalender.html</loc>'),
+            xml.replace(b'href="https://ausmalwiese.de/herbst"/></url>\n  <url><loc>https://ausmalwiese.de/halloween</loc>',
+                        b'href="https://ausmalwiese.de/herbst"/>' + first + b'</url>\n  <url><loc>https://ausmalwiese.de/halloween</loc>'),
             xml.replace(b"sitemap-image/1.1", b"sitemap-image/9.9"),
             xml.replace(b"<urlset ", b"<urlset extra='1' "),
             xml.replace(b"<url>", b"<url extra='1'>", 1),
@@ -328,10 +330,10 @@ class PublisherTests(unittest.TestCase):
         item["pages"].pop()
         self.assertEqual(len(mod.expected_previews([item])["1234567"]), 1000)
 
-    def test_vendor_url_limit_includes_twentytwo_static_urls(self):
+    def test_vendor_url_limit_includes_fiftyfour_static_urls(self):
         vendor = importlib.machinery.SourceFileLoader(
             "sitemap_vendor_bounds_under_test", str(VENDOR_PATH)).load_module()
-        with mock.patch.object(vendor, "MAX_URLS", 24):
+        with mock.patch.object(vendor, "MAX_URLS", 56):
             self.assertIn("/herbst</loc>", vendor.generate_sitemap([record("1234567")]))
             with self.assertRaisesRegex(ValueError, "URL limit"):
                 vendor.generate_sitemap(self.records)
@@ -349,7 +351,7 @@ class PublisherTests(unittest.TestCase):
         self.write_catalogue([record("7777777")])
         second = self.run_apply(expected_catalog=self.catalog_sha,
                                 expected_prior=first["sitemap_sha256"])
-        self.assertEqual(second["urls"], 23)
+        self.assertEqual(second["urls"], 55)
         self.assertNotEqual(second["sitemap_sha256"], first["sitemap_sha256"])
         self.assertIn(b"7777777", self.paths.sitemap.read_bytes())
 
