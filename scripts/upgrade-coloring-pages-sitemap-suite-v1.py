@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Hreflang successor to the English release: the generator now emits
-# de/en/x-default xhtml:link alternates for static and translated detail
-# pairs and lists preview images on English detail URLs too; the publisher
-# and candidate validate exactly that shape. OLD is the current guarded
-# English release; NEW is this hreflang successor pair plus the Drive
-# ingester that trusts exactly that pair.
+# Topic-landings successor to the hreflang release (#709): the generator
+# now lists all 17 dedicated topic landing routes (herbst, halloween and
+# the 15 rollout topics) as static paths; the publisher and candidate
+# validate exactly that shape. OLD is the current guarded hreflang
+# release; NEW is this successor pair plus the Drive ingester that trusts
+# exactly that pair.
 OLD = {
-    OPERATOR: "0bb04eb964fbd9e870e5bf55d285c2f17ab83280",
-    GENERATOR: "800e6870edfaf9617c9b695de90e70638fa46743",
-    INGEST: "79d0092e67fda1981b53d1d490fff13ce35002a2",
-}
-NEW = {
     OPERATOR: "aca5acc7ef5232638508ad325725373ea333da22",
     GENERATOR: "efa33dc4dfd94861181fe8c281bf6c916a21a40d",
     INGEST: "579958da4b965994a15bae3b49d741c490279618",
+}
+NEW = {
+    OPERATOR: "a0b9f0bcca18998e8bfc12ae78e9ea56c78978b3",
+    GENERATOR: "ce69f1eca79ab37076943ee6a685ba377ff5c7ec",
+    INGEST: "62b0433126145df78a33170b06c148ad1e25d88a",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
