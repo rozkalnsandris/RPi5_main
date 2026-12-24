@@ -170,7 +170,10 @@ class IntegrationQA(unittest.TestCase):
         context, page = isolated_page(browser, origin, width)
         try:
             page.goto(origin + "/index.html", wait_until="domcontentloaded")
-            card = page.locator('[data-gallery] a.preview-image[href*="id=' + ID + '"] img').first
+            # The home page dedupes discovery picks out of the unfiltered
+            # gallery (coloring-pages #716), so with a one-entry catalogue
+            # the card renders in the picks section instead of [data-gallery].
+            card = page.locator('a.preview-image[href*="id=' + ID + '"] img').first
             expect(card).to_have_attribute("src", entry["thumb"], timeout=20000)
             page.goto(origin + "/detail.html?id=" + ID, wait_until="domcontentloaded")
             expect(page.locator("[data-detail-root]")).to_have_attribute("data-loaded-id", ID, timeout=20000)
