@@ -32,9 +32,9 @@ SECRET = SECRET_DIR / "ausmalwiese-stats-worker-write.json"
 
 REPOSITORY = "rozkalnsandris/RPi5_main"
 APP_REPOSITORY = "rozkalnsandris/coloring-pages"
-APP_SHA = "586a8ff4052fcbb6b2b0da640e993cf480a6a29d"
+APP_SHA = "7f12260a627892635e3285a08516cc90415ff78d"
 WORKER = "coloring-pages-stats-v1"
-WORKER_BLOB = "a467b66f741ef2b258bfbf6b137b1b190134773c"
+WORKER_BLOB = "862fea2f33ea9c718f0c448e233d871c14100542"
 CONFIG_BLOB = "3733263a391274f2b6b0f2023c8656565bde8e1a"
 CANDIDATE_HANDLERS = ("fetch", "scheduled")
 ACCOUNT_SHA256 = "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34"

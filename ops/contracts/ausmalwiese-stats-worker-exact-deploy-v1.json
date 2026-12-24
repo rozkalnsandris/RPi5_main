@@ -7,9 +7,9 @@
   "worker": "coloring-pages-stats-v1",
   "environment": "production",
   "source_repo": "rozkalnsandris/coloring-pages",
-  "source_commit": "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+  "source_commit": "7f12260a627892635e3285a08516cc90415ff78d",
   "source_path": "cloudflare/stats-worker.js",
-  "source_blob": "a467b66f741ef2b258bfbf6b137b1b190134773c",
+  "source_blob": "862fea2f33ea9c718f0c448e233d871c14100542",
   "config_path": "cloudflare/wrangler.stats-worker.jsonc",
   "config_blob": "3733263a391274f2b6b0f2023c8656565bde8e1a",
   "routes": {

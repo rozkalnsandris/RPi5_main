@@ -1,6 +1,6 @@
 # Ausmalwiese Stats Worker: exact-version operator source (#1032)
 
-**SOURCE CORE ONLY · repinned for English QR (/en/q) · no standalone LIVE authority.**
+**SOURCE CORE ONLY · repinned for the overview 30-day print window · no standalone LIVE authority.**
 
 This is the RPi5_main protocol core for one future owner-gated update of Cloudflare Production Worker `coloring-pages-stats-v1`, to use the already-merged `https://ausmalwiese.de/` QR redirect destination and the already-merged `https://ausmalwiese.de/en/` English QR redirect destination. Its trust boundary ends at the pure fixed-protocol Python module. **It is not an executable Cloudflare deployment tool in its current state** and does not claim to prove the live deployment. A separately security-reviewed, installed and explicitly owner-authorized protected adapter, credential provision and exact LIVE permission remain prerequisites.
 
@@ -9,7 +9,7 @@ This is the RPi5_main protocol core for one future owner-gated update of Cloudfl
 Current #1118 installed-runtime boundary: `docs/AUSMALWIESE_STATS_WORKER_RUNTIME_V1.md`. The pure core remains non-runnable by itself; its current source/config provenance is frozen for that reviewed runtime package.
 
 - GitHub issue: `RPi5_main#1032`, single outcome; no changes to redirect issue `RPi5_main#996`.
-- Source: `rozkalnsandris/coloring-pages@586a8ff4052fcbb6b2b0da640e993cf480a6a29d`, `cloudflare/stats-worker.js`, exact Git blob `a467b66f741ef2b258bfbf6b137b1b190134773c`.
+- Source: `rozkalnsandris/coloring-pages@7f12260a627892635e3285a08516cc90415ff78d`, `cloudflare/stats-worker.js`, exact Git blob `862fea2f33ea9c718f0c448e233d871c14100542`.
 - Existing app-side contract merged in `coloring-pages#248`: `deploy/stats-worker-exact-source-v1.json`. This RPi5 contract deliberately repeats and pins the exact Worker, routes and seven bindings.
 - Independently reviewed Cloudflare account SHA-256 fingerprint: `3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34` from `ops/contracts/ausmalwiese-worker-settings-account-binding-v1.json`; fingerprint is not an account ID or authority to use credentials.
 - RPi5 contract: `ops/contracts/ausmalwiese-stats-worker-exact-deploy-v1.json`.
@@ -77,3 +77,7 @@ The source core defines `future_run_once(trusted, approved, worker_bytes)` for *
 ## English QR (/en/q) source-only gate
 
 This candidate preserves the exact `ausmalwiese.de` HTTP-host filter and HTTP request API fields and the #256 personalized-route retirement, and adds the English print-QR route pinned by coloring-pages' exact-source contract v2: `ausmalwiese.de/en/q` redirects to `https://ausmalwiese.de/en/` through the same print-QR aggregate path as `/q`. The previously reviewed Worker `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b` (application `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`) is the installed predecessor; launcher-only upgrades cannot repin Worker/core. No Cloudflare or host mutation is authorized. coloring-pages PR #682 has been merged at `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`; this candidate is not installed, and any subsequent Worker change requires a fresh source review.
+
+## Overview 30-day window repin (2026-12-24)
+
+This candidate preserves every previously verified behavior (Traffic host fields, #256 retirement, `/q` and `/en/q`) and adds the overview endpoint's opt-in print window from coloring-pages PR #699, merged at `7f12260a627892635e3285a08516cc90415ff78d` with Worker blob `862fea2f33ea9c718f0c448e233d871c14100542`. The source verifier requires the window markers in addition to all earlier checks. The previously reviewed Worker `a467b66f741ef2b258bfbf6b137b1b190134773c` (application `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`) is the installed predecessor.

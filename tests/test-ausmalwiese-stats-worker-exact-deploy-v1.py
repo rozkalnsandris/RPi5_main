@@ -110,10 +110,10 @@ class ExactWorkerGateTests(unittest.TestCase):
         self.assertTrue(c["merge_approval"])
         self.assertEqual(c["issue"], 1118)
         self.assertEqual(
-            c["source_commit"], "586a8ff4052fcbb6b2b0da640e993cf480a6a29d"
+            c["source_commit"], "7f12260a627892635e3285a08516cc90415ff78d"
         )
         self.assertEqual(
-            c["source_blob"], "a467b66f741ef2b258bfbf6b137b1b190134773c"
+            c["source_blob"], "862fea2f33ea9c718f0c448e233d871c14100542"
         )
         self.assertEqual(
             c["config_blob"], "3733263a391274f2b6b0f2023c8656565bde8e1a"
@@ -172,6 +172,9 @@ class ExactWorkerGateTests(unittest.TestCase):
             'path==="/api/stats/print-aggregate"\n'
             'path==="/api/stats/print") return legacyPersonalizedRetired()\n'
             'path==="/api/stats/like") return legacyPersonalizedRetired()\n'
+            'searchParams.get("days")\n'
+            "window_prints\n"
+            "print_window_days\n"
         ).encode("utf-8")
         with mock.patch.object(op, "git_blob", return_value=op.SOURCE_BLOB):
             op.verify_source(raw)
@@ -194,6 +197,15 @@ class ExactWorkerGateTests(unittest.TestCase):
             ):
                 with self.subTest(lost=lost):
                     with self.assertRaisesRegex(op.Blocked, "SOURCE_EN_QR_DRIFT"):
+                        op.verify_source(raw.replace(lost, b""))
+
+            for lost in (
+                b'searchParams.get("days")',
+                b"window_prints",
+                b"print_window_days",
+            ):
+                with self.subTest(lost=lost):
+                    with self.assertRaisesRegex(op.Blocked, "SOURCE_OVERVIEW_WINDOW_DRIFT"):
                         op.verify_source(raw.replace(lost, b""))
 
             for lost in (

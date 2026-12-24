@@ -20,8 +20,8 @@ CONTRACT_PATH = ROOT / "ops/contracts/ausmalwiese-stats-worker-exact-deploy-v1.j
 ACCOUNT_SHA256 = "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34"
 WORKER = "coloring-pages-stats-v1"
 SOURCE_REPO = "rozkalnsandris/coloring-pages"
-SOURCE_COMMIT = "586a8ff4052fcbb6b2b0da640e993cf480a6a29d"
-SOURCE_BLOB = "a467b66f741ef2b258bfbf6b137b1b190134773c"
+SOURCE_COMMIT = "7f12260a627892635e3285a08516cc90415ff78d"
+SOURCE_BLOB = "862fea2f33ea9c718f0c448e233d871c14100542"
 ROUTES = {
     "coloring.rozkalns.net/api/stats/*": "rozkalns.net",
     "ausmalwiese.de/api/stats/*": "ausmalwiese.de",
@@ -101,6 +101,13 @@ def verify_source(worker_bytes: Any) -> None:
         and '(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST' in source
         and 'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION' in source,
         "SOURCE_EN_QR_DRIFT",
+    )
+    # The overview endpoint's opt-in print window feeds the homepage strip.
+    need(
+        'searchParams.get("days")' in source
+        and "window_prints" in source
+        and "print_window_days" in source,
+        "SOURCE_OVERVIEW_WINDOW_DRIFT",
     )
     need(
         'const host = "ausmalwiese.de";' in source
