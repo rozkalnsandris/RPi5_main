@@ -69,10 +69,10 @@ class PostPublishTests(unittest.TestCase):
         import hashlib
         return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
-    def test_reviewed_source_pins_are_the_exact_topic_landings_sitemap_release(self):
+    def test_reviewed_source_pins_are_the_exact_zahlen_lernen_sitemap_release(self):
         source = OPERATOR.read_text(encoding="utf-8")
-        expected_publisher = "a0b9f0bcca18998e8bfc12ae78e9ea56c78978b3"
-        expected_generator = "ce69f1eca79ab37076943ee6a685ba377ff5c7ec"
+        expected_publisher = "e1634ab7b29ca88825713c34a3bba15b3f9e21bb"
+        expected_generator = "5a8a26df27398df1ca6027910e25670b4d0c853f"
         self.assertEqual(
             self.blob((ROOT / "ops/bin/coloring-pages-sitemap-publish").read_bytes()),
             expected_publisher,
