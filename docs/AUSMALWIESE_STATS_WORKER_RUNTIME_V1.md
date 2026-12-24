@@ -9,10 +9,10 @@ deployment is what still sends `/q` to the legacy host.
 ## Frozen application provenance
 
 - repository: `rozkalnsandris/coloring-pages`
-- immutable Worker/config provenance commit: `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`
-- operational installer checkout commit: `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`
+- immutable Worker/config provenance commit: `7f12260a627892635e3285a08516cc90415ff78d`
+- operational installer checkout commit: `7f12260a627892635e3285a08516cc90415ff78d`
 - Worker: `cloudflare/stats-worker.js`
-- Worker Git blob: `a467b66f741ef2b258bfbf6b137b1b190134773c`
+- Worker Git blob: `862fea2f33ea9c718f0c448e233d871c14100542`
 - Wrangler config Git blob:
   `3733263a391274f2b6b0f2023c8656565bde8e1a`
 - target Worker: `coloring-pages-stats-v1`
@@ -76,9 +76,9 @@ cleanup path.
 
 `--replace-from=<exact previous release SHA-256>` is separate from `--upgrade-from`.
 The only accepted predecessor is the verified installed **fully replaced** release
-`95ed8c0e222b65111705e1701387bbb67001006218788d0a76ad0487df475a20` from reviewed `RPi5_main@74ba87f339feafdf2ea2c4596a9e919b52b4d199`
-(launcher Git blob `e646c802d671005d549450658785efe15d35e0b3`), built from application
-`d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1` (Worker Git blob `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`).
+`a4fbacd2e00a18e7836fa4be7dd9517d47eabbadc4d8fa364ab6635a81455cad` from reviewed `RPi5_main@af483963faae0319717b36b7096366bdcef422ba`
+(launcher Git blob `5743e44e370c941e7d8b3a44aa9efa3304252315`), built from application
+`586a8ff4052fcbb6b2b0da640e993cf480a6a29d` (Worker Git blob `a467b66f741ef2b258bfbf6b137b1b190134773c`).
 The earlier two-file-upgraded release
 `b91a67fb34014bf0425ab6d0e488c8239a3083738084beaa8323cd10b002f22d` and the prior original
 release `e65d7b909482fe67629e1da0b42bc5a1b78f255397c01a789941240035b9b066` remain immutable historical provenance;
@@ -452,3 +452,10 @@ Offline regressions:
 - The exact deployment source verifier requires #368 Cloudflare host-scoped HTTP Requests/range semantics, #256 HTTP 410 retirement for legacy personal writes/cookie endpoints, and the English print-QR branch: `/en/q` on `ausmalwiese.de` redirects to `https://ausmalwiese.de/en/` and shares the `/q` print-QR aggregate. The frozen route inventory is five routes across two zones.
 - Previous candidate evidence is now the installed predecessor: app `d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1`, Worker `8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b`. Older predecessor evidence remains immutable: app `e6c1a4a4fa9f8a9c82dc73babd6b4a2a1bdd4d63`, Worker `c2ac9da6e0701103e0041b30db7dfbea4298f96c`, prior-release SHA-256 `e65d7b909482fe67629e1da0b42bc5a1b78f255397c01a789941240035b9b066`. GitHub cannot verify today's installed predecessor.
 - The installer's full-replace FROM-binding still names the pre-d0b00304 installed state; it must be re-bound by a separate reviewed change before this candidate can replace the installed d0b00304 package. The six-file full replacement is sequential and non-atomic; host installation, permissions, protected installed package inspection and Cloudflare Worker upload/deployment remain separately owner-gated. No LIVE state change or host eligibility is evidenced by source CI.
+
+## Overview 30-day window final source-only provenance (2026-12-24)
+
+- Current reviewed `coloring-pages/main`: `7f12260a627892635e3285a08516cc90415ff78d`, Worker Git blob `862fea2f33ea9c718f0c448e233d871c14100542`, Wrangler config `3733263a391274f2b6b0f2023c8656565bde8e1a` unchanged.
+- coloring-pages PR #699 adds an opt-in `days` window (7 or 30) to `GET /api/stats/overview`: with a valid parameter each page gains `window_prints` summed from `daily_prints` and the response gains `print_window_days`; without the parameter the response is unchanged. The exact deployment source verifier now also requires the window markers (`SOURCE_OVERVIEW_WINDOW_DRIFT`). The homepage "Beliebte Themen" strip consumes the 30-day window.
+- Previous candidate evidence is now the installed predecessor: app `586a8ff4052fcbb6b2b0da640e993cf480a6a29d`, Worker `a467b66f741ef2b258bfbf6b137b1b190134773c`, installed release SHA-256 `a4fbacd2e00a18e7836fa4be7dd9517d47eabbadc4d8fa364ab6635a81455cad` from `RPi5_main@af483963faae0319717b36b7096366bdcef422ba`. The installer's full-replace FROM-binding is re-bound to that installed release in this same change. Older predecessor evidence remains immutable. GitHub cannot verify today's installed predecessor.
+- The six-file full replacement is sequential and non-atomic; host installation and Cloudflare Worker deployment remain separately owner-gated steps performed under the standing task authorization. No LIVE state change is evidenced by source CI.

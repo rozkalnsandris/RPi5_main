@@ -135,11 +135,11 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
     def test_core_repin_is_exact_current_source(self):
         self.assertEqual(
             core.SOURCE_COMMIT,
-            "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+            "7f12260a627892635e3285a08516cc90415ff78d",
         )
         self.assertEqual(
             core.SOURCE_BLOB,
-            "a467b66f741ef2b258bfbf6b137b1b190134773c",
+            "862fea2f33ea9c718f0c448e233d871c14100542",
         )
         self.assertEqual(
             core.CONFIG_BLOB,
@@ -967,13 +967,13 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
     def test_installer_upgrade_is_exact_predecessor_and_two_targets(self):
         self.assertEqual(
             installer.APP_SHA,
-            "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+            "7f12260a627892635e3285a08516cc90415ff78d",
         )
         self.assertEqual(
             installer.APP_CHECKOUT_SHA,
-            "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+            "7f12260a627892635e3285a08516cc90415ff78d",
         )
-        self.assertEqual(installer.WORKER_BLOB, "a467b66f741ef2b258bfbf6b137b1b190134773c")
+        self.assertEqual(installer.WORKER_BLOB, "862fea2f33ea9c718f0c448e233d871c14100542")
         self.assertEqual(runtime.WORKER_BLOB, installer.WORKER_BLOB)
         self.assertEqual(provisioner.WORKER_BLOB, installer.WORKER_BLOB)
         self.assertEqual(installer.OLD_APP_SHA, "e6c1a4a4fa9f8a9c82dc73babd6b4a2a1bdd4d63")
@@ -1004,11 +1004,11 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
         self.assertIn("!= APP_CHECKOUT_SHA", source)
 
     def test_full_replace_protocol_fixed_scope_and_identity(self):
-        self.assertEqual(installer.REPLACE_INSTALLED_MAIN, "74ba87f339feafdf2ea2c4596a9e919b52b4d199")
-        self.assertEqual(installer.REPLACE_INSTALLED_APP_SHA, "d0b00304bb18af1a5a4dfd0b4d0f838c47cea9b1")
-        self.assertEqual(installer.REPLACE_INSTALLED_LAUNCHER_BLOB, "e646c802d671005d549450658785efe15d35e0b3")
-        self.assertEqual(installer.REPLACE_INSTALLED_WORKER_BLOB, "8790a8ddc3b83771088c4cceb16a3b57ce5d1c8b")
-        self.assertEqual(installer.REPLACE_FROM_RELEASE, "95ed8c0e222b65111705e1701387bbb67001006218788d0a76ad0487df475a20")
+        self.assertEqual(installer.REPLACE_INSTALLED_MAIN, "af483963faae0319717b36b7096366bdcef422ba")
+        self.assertEqual(installer.REPLACE_INSTALLED_APP_SHA, "586a8ff4052fcbb6b2b0da640e993cf480a6a29d")
+        self.assertEqual(installer.REPLACE_INSTALLED_LAUNCHER_BLOB, "5743e44e370c941e7d8b3a44aa9efa3304252315")
+        self.assertEqual(installer.REPLACE_INSTALLED_WORKER_BLOB, "a467b66f741ef2b258bfbf6b137b1b190134773c")
+        self.assertEqual(installer.REPLACE_FROM_RELEASE, "a4fbacd2e00a18e7836fa4be7dd9517d47eabbadc4d8fa364ab6635a81455cad")
         self.assertNotEqual(installer.REPLACE_FROM_RELEASE, installer.OLD_RELEASE_SHA256)
         self.assertEqual(len(installer.REPLACE_TARGETS), 6)
         self.assertEqual(set(installer.REPLACE_TARGETS), {
@@ -1322,15 +1322,15 @@ class StatsWorkerRuntimeTests(unittest.TestCase):
         self.assertEqual(contract["parent_issue"], 996)
         self.assertEqual(
             contract["application_commit"],
-            "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+            "7f12260a627892635e3285a08516cc90415ff78d",
         )
         self.assertEqual(
             contract["application_checkout_commit"],
-            "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+            "7f12260a627892635e3285a08516cc90415ff78d",
         )
         self.assertEqual(
             contract["install"]["exact_application_main_required"],
-            "586a8ff4052fcbb6b2b0da640e993cf480a6a29d",
+            "7f12260a627892635e3285a08516cc90415ff78d",
         )
         self.assertEqual(
             contract["runtime_modes"]["apply"]["upload_writes_max"], 1
