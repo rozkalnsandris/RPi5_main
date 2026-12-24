@@ -166,11 +166,13 @@ def capture(root, entry, urls, *, expected_sha256):
                     page=context.new_page()
                     page.set_default_timeout(20000)
                     page.goto(ORIGIN+'/index.html',wait_until='domcontentloaded')
-                    card=page.locator('[data-gallery] a.preview-image[href*="id='+ident+'"] img').first
+                    card=page.locator('a.preview-image[href*="id='+ident+'"] img').first
                     # Older entries may not be rendered on the initial gallery page.
                     # Their catalogue alias and actual public thumb bytes are verified
                     # by the coordinator even when pagination hides the card.
-                    page.locator('[data-gallery] a.preview-image').first.wait_for(timeout=20000)
+                    # Discovery picks are deduped out of the unfiltered gallery
+                    # (coloring-pages #716); a card may render in either section.
+                    page.locator('a.preview-image').first.wait_for(timeout=20000)
                     if card.count():
                         expect(card).to_have_attribute('src',entry['thumb'])
                     page.goto(ORIGIN+'/detail.html?id='+ident,wait_until='domcontentloaded')
