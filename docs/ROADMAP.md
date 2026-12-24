@@ -80,7 +80,7 @@ Merging V12 does not install the engine or deploy to the host. Engine installati
 
 V13 imports the non-secret systemd source and operating contract for the shared `rpi5-tunnel` connector. Cloudflare remains remotely managed; `RPi5_main` becomes authoritative for the RPi5 connector runtime while application repositories are forbidden from controlling the shared tunnel lifecycle.
 
-The reviewed service pins `cloudflared 2026.7.3`, consumes the root-only token through systemd `LoadCredential=` and `--token-file`, exposes diagnostics/Prometheus metrics only on loopback, uses bounded resource controls and retains the networking required to reach Cloudflare edge and local origins. CI includes the ownership contract plus `systemd-analyze verify` against a production-path-neutralized copy of the unit.
+The reviewed service pins `cloudflared 2026.12.2`, consumes the root-only token through systemd `LoadCredential=` and `--token-file`, exposes diagnostics/Prometheus metrics only on loopback, uses bounded resource controls and retains the networking required to reach Cloudflare edge and local origins. CI includes the ownership contract plus `systemd-analyze verify` against a production-path-neutralized copy of the unit.
 
 The migration is explicitly no-downtime: the existing Docker connector remains online until the new host connector independently proves four active edge connections and all published applications pass end-to-end checks. The temporary Docker container IP used by the apex route is not a final origin. Token rotation, UFW cleanup, CV ownership removal, monitoring integration and later Terraform control-plane import are separate post-cutover gates.
 
