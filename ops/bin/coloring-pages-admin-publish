@@ -950,6 +950,7 @@ STEPS = [
     "Katalog aktualisieren",
     "Sitemap aktualisieren",
     "Veröffentlichung prüfen (Web)",
+    "Cloudflare Pages Sync anstoßen",
 ]
 CREATE_LOCK = threading.Lock()
 LOGGER = logging.getLogger("ausmalwiese.admin.publish")
@@ -2949,6 +2950,42 @@ def sitemap_best_effort() -> tuple[str, str | None]:
         return "stale", "unexpected"
 
 
+PAGES_SYNC_TRIGGER = CONTENT / "state" / "pages-sync.trigger"
+PAGES_SYNC_TRIGGER_SCHEMA = "rozkalns.ausmalwiese.pages-sync-trigger.v1"
+
+
+def request_pages_sync(job_id: str) -> str:
+    """Final publish step: ask the host-side Cloudflare Pages sync to run.
+
+    Writes a trigger file that the host watcher consumes. Best effort and
+    never raises: the publish is already complete at this point, and the
+    periodic Pages sync remains as fallback if the trigger cannot be
+    written.
+    """
+    try:
+        digest = hashlib.sha256()
+        with open(CATALOG, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        payload = {
+            "schema": PAGES_SYNC_TRIGGER_SCHEMA,
+            "job_id": job_id,
+            "requested_at": int(time.time()),
+            "catalog_sha256": digest.hexdigest(),
+        }
+        tmp = PAGES_SYNC_TRIGGER.with_name(PAGES_SYNC_TRIGGER.name + ".tmp")
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, PAGES_SYNC_TRIGGER)
+        audit("pages_sync_triggered", job_id=job_id, catalog_sha256=payload["catalog_sha256"])
+        return "ausgelöst"
+    except Exception:
+        try:
+            audit("pages_sync_trigger_failed", job_id=job_id)
+        except Exception:
+            pass
+        return "nicht möglich \u2013 Fallback aktiv"
+
+
 def initial_steps() -> list[dict]:
     return [{"label": label, "status": "pending"} for label in STEPS]
 
@@ -3209,6 +3246,9 @@ def run_job(job_id: str) -> None:
             sitemap_status=sitemap_status, sitemap_phase=sitemap_phase,
         ))
         audit("job_terminal", job_id=job_id, job_status="published", partial_result_count=len(results))
+        set_step(job_id, 10, "running")
+        sync_detail = request_pages_sync(job_id)
+        set_step(job_id, 10, "done", sync_detail)
     except Exception as exc:
         message = str(exc) if isinstance(exc, Stop) else "unexpected admin publisher error"
         def failed(payload):
