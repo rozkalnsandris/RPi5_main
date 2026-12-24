@@ -11,7 +11,7 @@ from coloring_pages_replacement_execution_v1 import pub, reservation, writer, AD
 from coloring_pages_replacement_reservation_v1 import require, locked_store, fsync_dir
 
 ACTUAL_BASE = '6b5f660c59cab74933b97d45ef2142755bcdd3f6'
-WRITER_SOURCE = '53fd8dc184aad4cee65242e97e49ac2110196befdd063e91d881c92dabe3bcee'
+WRITER_SOURCE = 'bbe91852556dc370d83e0dc73327045d0aa790f1347751c89408ee6a056e74c0'
 PINS = {
   "tools/coloring_pages_replacement_dispatch.py": [
     "db10af0208c99565b3347f995e201b2528f93989ff2b02f945647985448cc49b",
