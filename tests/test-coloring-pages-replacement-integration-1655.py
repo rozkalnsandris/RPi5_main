@@ -122,7 +122,9 @@ def browser_capture(browser, qa, root, entry, urls):
             context,page=qa.isolated_page(browser,origin,width)
             try:
                 page.goto(origin+'/index.html',wait_until='domcontentloaded')
-                card=page.locator('[data-gallery] a.preview-image[href*="id='+ident+'"] img').first
+                # coloring-pages #716 dedupes discovery picks out of the
+                # unfiltered gallery; the card may render in the picks section.
+                card=page.locator('a.preview-image[href*="id='+ident+'"] img').first
                 expect(card).to_have_attribute('src',entry['thumb'],timeout=20000)
                 page.goto(origin+'/detail.html?id='+ident,wait_until='domcontentloaded')
                 expect(page.locator('[data-detail-root]')).to_have_attribute('data-loaded-id',ident,timeout=20000)
