@@ -324,8 +324,8 @@ class AdminGuards(unittest.TestCase):
         pins = {
             'ops/bin/rpi5-backup': 'abd5dff07328c2e3a20c9518be01cb2b8f7c711d',
             'ops/bin/rpi5-backup-serialized': '23abe529a36d31ec180bba23f7b00209c1a899e2',
-            'ops/bin/coloring-pages-drive-ingest': 'bcf99c9538bb77c15d4509fb2fdb52a16a006d83',
-            'ops/bin/coloring-pages-sitemap-publish': 'd3c7f2dc3df41beae1be41ade80929b8841291ed',
+            'ops/bin/coloring-pages-drive-ingest': '0c6e323186a18d13ad6557af6ca3764744e2a604',
+            'ops/bin/coloring-pages-sitemap-publish': '731580877c422955debfced4beec254bfa981867',
             'ops/bin/ausmalwiese-sitemap-writer-gate': 'e0f91b75db2405e3d818c80e4e7e7e75079e5a1e',
             'ops/bin/ausmalwiese-catalog-hide': '1a60ac396e344b6248cbc2c62b3aae97900f8803',
             'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': 'd6df29d0c621c9971fc580812e487664e87622d5',
