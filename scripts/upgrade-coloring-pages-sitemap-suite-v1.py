@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Blockwelt successor to the haustiere release (#740): the
-# generator now lists all 24 dedicated topic landing routes (the 23
-# haustiere routes plus blockwelt) as static paths; the
+# Berufe successor to the blockwelt release (#743): the
+# generator now lists all 25 dedicated topic landing routes (the 24
+# blockwelt routes plus berufe) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded haustiere release; NEW is this successor pair
+# current guarded blockwelt release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "dec645df81cd97275121397c85da873d5e023d85",
-    GENERATOR: "3e02813385160a78def0e7451f996ba0b0840152",
-    INGEST: "efa644cdb56dedd0db2d289623ec0f8647f8d366",
-}
-NEW = {
     OPERATOR: "996faf6582841695cbb588dd0cabe9bf47cb41cb",
     GENERATOR: "e3c7f39d288d1cc1dfe68263b6d55a5e581916c9",
     INGEST: "9cbdb0e3e95bbf4ad41e82680c8c8945297d52a2",
+}
+NEW = {
+    OPERATOR: "e46aa4635735e88395a2d398e5bffba1b468e60c",
+    GENERATOR: "f2038022e643a25b45c749b3b23489dc9bb54559",
+    INGEST: "b1dbc950159f23ce383b399f8782f59770edd502",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000

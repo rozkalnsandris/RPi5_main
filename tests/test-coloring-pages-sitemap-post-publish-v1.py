@@ -71,8 +71,8 @@ class PostPublishTests(unittest.TestCase):
 
     def test_reviewed_source_pins_are_the_exact_haustiere_sitemap_release(self):
         source = OPERATOR.read_text(encoding="utf-8")
-        expected_publisher = "996faf6582841695cbb588dd0cabe9bf47cb41cb"
-        expected_generator = "e3c7f39d288d1cc1dfe68263b6d55a5e581916c9"
+        expected_publisher = "e46aa4635735e88395a2d398e5bffba1b468e60c"
+        expected_generator = "f2038022e643a25b45c749b3b23489dc9bb54559"
         self.assertEqual(
             self.blob((ROOT / "ops/bin/coloring-pages-sitemap-publish").read_bytes()),
             expected_publisher,
