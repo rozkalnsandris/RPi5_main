@@ -257,7 +257,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertNotIn('hashlib.sha1(', source)
         self.assertFalse(hasattr(self.drive, '_trusted_git_blob'))
         self.assertFalse(hasattr(self.drive, 'refresh_sitemap_after_new_ingest'))
-        for path, digest in [('ops/bin/coloring-pages-drive-ingest', '7604544536477ae43aeacf573dff61c51d2882d8'), ('ops/bin/coloring-pages-sitemap-publish', '0322a6039f529d8b96e52282ece6a60f0c8bcf61'), ('ops/vendor/coloring-pages-sitemap', '257e8a8b09df0f0072ae47ce65951eb6e07cf891'), ('ops/lib/coloring_pages_sitemap_generator_candidate_v1.py', publication.CANDIDATE_GENERATOR_BLOB)]:
+        for path, digest in [('ops/bin/coloring-pages-drive-ingest', 'bcf99c9538bb77c15d4509fb2fdb52a16a006d83'), ('ops/bin/coloring-pages-sitemap-publish', 'd3c7f2dc3df41beae1be41ade80929b8841291ed'), ('ops/vendor/coloring-pages-sitemap', '679044c7bbc908d0b4c34762ec3e17b9466384f1'), ('ops/lib/coloring_pages_sitemap_generator_candidate_v1.py', publication.CANDIDATE_GENERATOR_BLOB)]:
             raw = (ROOT / path).read_bytes()
             self.assertEqual(hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest(), digest)
         for module in (self.drive, self.sitemap):
