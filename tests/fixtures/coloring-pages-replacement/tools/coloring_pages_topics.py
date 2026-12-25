@@ -58,7 +58,7 @@ def validate_document(document):
         required = {"id", "label", "icon", "kind", "legacy_terms"}
         if kind == "seasonal":
             required |= {"active_from", "active_to"}
-        if set(topic) != required:
+        if not required <= set(topic) <= required | {"search_terms"}:
             raise RegistryError("topic fields are invalid")
         ident = topic["id"]
         if type(ident) is not str or len(ident) > 48 or not ID_RE.fullmatch(ident):
@@ -81,6 +81,13 @@ def validate_document(document):
             _text(term, 64, "legacy term")
         if len(set(terms)) != len(terms):
             raise RegistryError("duplicate topic terms")
+        search_terms = topic.get("search_terms", [])
+        if type(search_terms) is not list or len(search_terms) > MAX_TERMS:
+            raise RegistryError("topic search terms are invalid")
+        for term in search_terms:
+            _text(term, 64, "search term")
+        if len(set(search_terms)) != len(search_terms):
+            raise RegistryError("duplicate topic search terms")
         if kind == "seasonal":
             _date(topic["active_from"])
             _date(topic["active_to"])

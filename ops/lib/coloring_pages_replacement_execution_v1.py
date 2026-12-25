@@ -18,33 +18,33 @@ LEDGER = 'state/activity-page-replacement'
 RESERVATION = 'state/drive-ingest/' + ROOT_NAME
 ADMIN = 'state/admin-publish/page-replacements'
 # Exact coloring-pages source-only fixture bundle; never an installed operator.
-ACTUAL_BASE = '6b5f660c59cab74933b97d45ef2142755bcdd3f6'
+ACTUAL_BASE = '8f863aeb2ebebd83221fffd703f9ebfcfacd8f11'
 ACTUAL_FIXTURE = REPO / 'tests/fixtures/coloring-pages-replacement'
 ACTUAL_PINS = {
-    'tools/coloring_pages_replacement_dispatch.py': 'db10af0208c99565b3347f995e201b2528f93989ff2b02f945647985448cc49b',
+    'tools/coloring_pages_replacement_dispatch.py': 'b77529d37105270c5da40c9dfed6342a1935eefe6a58b00adc17ea5dee2ea56a',
     'tools/coloring_pages_replacement_writer.py': '6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384',
     'tools/coloring-pages-import': '33c41bb86aa4d0edb55cd2ab872be67d3a3349a8b1b5bc41a9c218a720ca7a80',
     'tools/coloring-pages-print-master': 'f0f8b307b837eb11ccf116ed4d62ca3230cb98fd27d5b711c1a4a93d7379a064',
     'tools/coloring_pages_categories.py': '7d718d43a7230e74f154f3856a060ad1f26d45f75ae57f0da814fbd666e2552e',
-    'tools/coloring_pages_topics.py': '94ddff2c7b82c460276d14ad27797675d600712e71df53c593142ec934485207',
+    'tools/coloring_pages_topics.py': 'bea312cc86afad26237a9ce7bf738d39ce94e607e0e93c0acd0da02623cd9c40',
     'metadata/categories.json': '4d4a4a748869994d83f7f715f39c72429c969e55091d54b1db6eb742659bf06b',
-    'metadata/topics.json': 'f9ab0c7064d8404b337b09e9253909924953f6b2ebcb8d2406cc6382d8765770',
+    'metadata/topics.json': 'ef0cd7b05073017a4dfac57676855d7a681269c1c3df8bc1610adf1efc2a02a5',
     'requirements-build.txt': 'ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07',
 }
-WRITER_SOURCE = '28ee1f646e88cc481c3b60bd780c2255f3ee433525124f3bac1710a41b02a885'
+WRITER_SOURCE = 'c5c042b9c8605c052033fb166af925a486324b90715036f4be5410957f9e5bd1'
 EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 0678119 0901643 2314419 2775405 2889626 3798896
 7297970 6815543 5809727 0613080 1377848 2381761
 1066839 1182412 2326012 3912267 3147286 7078476 7884237
 2612596 0821068 0254850 6573390 8919636 0930109 1785175 5710253""".split())
 SOURCE_PINS = {
-    'admin': {'ops/bin/coloring-pages-admin-publish': '6cb0144d6c1c80245e5ac099dbb84e61da240ff0f454ca2dedf996d2f5ea28bc'},
+    'admin': {'ops/bin/coloring-pages-admin-publish': 'c5011507814db68357b6554e824fefe1af4e83006d0805984f69e4863c0cd1d9'},
     'classification': {'scripts/ausmalwiese_catalog_classification_apply_v1.py': 'ec89f71ef83126daa59eb3bb2d0d7d8165acd76cac7cbbaf6931e25bf7b9f122'},
     'category-topic-projection': {'scripts/ausmalwiese_category_topic_public_projection_v1.py': '9ba5589a356a1b1910643fa7abbdf670e6dfe1d66e3c21834baaa22b211845c2'},
     'taxonomy-expansion': {'scripts/ausmalwiese_taxonomy_expansion_apply_v1.py': '59da303548bf162776cabe82273aa086f10fe3c8b8a12317990239dd2c277e62'},
     'bulk-links': {'scripts/ausmalwiese-category-topic-links-bulk-v1.py': '1792d307ac0d207e87f556e9f79a01cbadabd62a6cb4abc9edd474dcf4410363'},
-    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '5d090318b05ff2c2994db7d1a9f219420c773e05fc053463ed9835ac13b6be84'},
-    'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': 'b2526973568747b1b2bef9df24f05df962767d3d81f6dc4cb33c9a415d1fe70d'},
+    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': 'd2820503f75f87e30ef5448e5470c41ec80871a5f0f16e052a90e1daddfaec62'},
+    'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': 'f39b72b0c5c58ed4ec7ce55ecb11ea6acad3595913d2c682464125c39f73730f'},
     'sitemap-writer-gate-pinned': {'ops/bin/ausmalwiese-sitemap-writer-gate': '8c75c8eec91478f07055fb69f394120e85dee24bb164c1afd9cd8980b8613a5b'},
     'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': '3964bfb81c87e7637ee7091f12036ec9828e2bb755439af91530d3749c631218'},
     'catalog-hide-alphabet-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '6cea35a4cdd7f14b41917a0b833e61efe0db3f030b1b54ddd2c799547475713a'},

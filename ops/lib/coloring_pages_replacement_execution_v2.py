@@ -10,12 +10,12 @@ import coloring_pages_sitemap_candidate_v1 as sitemap
 from coloring_pages_replacement_execution_v1 import pub, reservation, writer, ADMIN, LEDGER, RESERVATION, EXCLUDED, SOURCE_PINS, stage_paths, layout, actual_derivatives
 from coloring_pages_replacement_reservation_v1 import require, locked_store, fsync_dir
 
-ACTUAL_BASE = '6b5f660c59cab74933b97d45ef2142755bcdd3f6'
-WRITER_SOURCE = 'bbe91852556dc370d83e0dc73327045d0aa790f1347751c89408ee6a056e74c0'
+ACTUAL_BASE = '8f863aeb2ebebd83221fffd703f9ebfcfacd8f11'
+WRITER_SOURCE = '7679d7e6254e36323c99adfd5128de2846f8cfd9e4c5e5b9cc9ef568ea948aa2'
 PINS = {
   "tools/coloring_pages_replacement_dispatch.py": [
-    "db10af0208c99565b3347f995e201b2528f93989ff2b02f945647985448cc49b",
-    "13354a17336ed4177b4ba547bb80e19d5e8697c2"
+    "b77529d37105270c5da40c9dfed6342a1935eefe6a58b00adc17ea5dee2ea56a",
+    "6f920316cf6b819fb17ac45f844a080a39677251"
   ],
   "tools/coloring_pages_replacement_writer.py": [
     "6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384",
@@ -38,16 +38,16 @@ PINS = {
     "e4a92cb3e2e7e2b2c763102449fdfa18f762ff12"
   ],
   "tools/coloring_pages_topics.py": [
-    "94ddff2c7b82c460276d14ad27797675d600712e71df53c593142ec934485207",
-    "e394ace51b1ea11ea5258e72e0c83543e5c60371"
+    "bea312cc86afad26237a9ce7bf738d39ce94e607e0e93c0acd0da02623cd9c40",
+    "196bee898f7343176db9eebe4588d004d3f3beec"
   ],
   "metadata/categories.json": [
     "4d4a4a748869994d83f7f715f39c72429c969e55091d54b1db6eb742659bf06b",
     "a37d09d980870521371f08d8906c8c383f962daf"
   ],
   "metadata/topics.json": [
-    "f9ab0c7064d8404b337b09e9253909924953f6b2ebcb8d2406cc6382d8765770",
-    "0314484037f78aacdfa06434c74377fbda2b7798"
+    "ef0cd7b05073017a4dfac57676855d7a681269c1c3df8bc1610adf1efc2a02a5",
+    "8f978b296970858a8aa07220d69be1bf6eea00eb"
   ],
   "requirements-build.txt": [
     "ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07",
