@@ -492,3 +492,19 @@ The fixed-path suite upgrade now accepts **only** the exact sankt-martin-release
 The Drive ingester changes only in its two trust constants, which now pin exactly the new publisher/generator pair. The replacement-flow participant pins (publisher, ingester, both sitemap candidate libs, the publication lib, the execution/runtime libs and the participants contract) moved to the new bytes in the same source change, and the coordinated replacement counterpart in coloring-pages was repinned to commit `1bc53cccedd24bb8eddb33b99f8d1afe33e6b116` (PR #739). The reviewed three-file upgrade keeps the existing exact checkout/source verification, shared lock inode, writer quiescence and reciprocal bridge activation checks, marker checks, exclusive staging/fsync, and generator → publisher → ingest replacement order.
 
 **Owner gates:** the coordinated suite upgrade and the one-shot sitemap publication (bound to fresh catalogue and prior-sitemap SHA-256) were separately authorized by the owner on 2026-12-25 under `ops/contracts/ausmalwiese-sitemap-exact-upgrade-v1.json` ("separate-exact-owner-live-authorization"). Source merge is not a LIVE receipt; no host file, marker, service or published `sitemap.xml` changes with this source release.
+
+## Haustiere sitemap — source successor (2026-12-25, #740)
+
+The generator now emits one additional static topic-landing route (DE+EN): /haustiere — 66 static URLs in total (33 routes x DE/EN), ordered German-first then English, topics between /herbst and /kalender.html. The vendored bytes match Git blob `3e02813385160a78def0e7451f996ba0b0840152`, byte-identical to `coloring-pages/tools/coloring-pages-sitemap` on coloring-pages main. The publisher and the replacement-flow candidates carry the same 23-route pilot set (herbst + the twenty-two topics above) and validate exactly this URL set; any missing, duplicated, reordered or query-variant route fails closed.
+
+The fixed-path suite upgrade now accepts **only** the exact menschen-release predecessor to this successor (all three components required). These are source identities, not evidence of installed state:
+
+| Fixed installed target | Exact OLD Git blob | Exact NEW Git blob | Mode |
+| --- | --- | --- | --- |
+| `/usr/local/share/coloring-pages/coloring-pages-sitemap` | `e502395c30c529709d8a5a296c2ae100dc2c9552` | `3e02813385160a78def0e7451f996ba0b0840152` | root:root 0444 |
+| `/usr/local/bin/coloring-pages-sitemap-publish` | `731580877c422955debfced4beec254bfa981867` | `dec645df81cd97275121397c85da873d5e023d85` | root:root 0755 |
+| `/usr/local/bin/coloring-pages-drive-ingest` | `0c6e323186a18d13ad6557af6ca3764744e2a604` | `efa644cdb56dedd0db2d289623ec0f8647f8d366` | root:root 0755 |
+
+The Drive ingester changes only in its two trust constants, which now pin exactly the new publisher/generator pair. The replacement-flow participant pins (publisher, ingester, both sitemap candidate libs, the publication lib, the execution/runtime libs and the participants contract) moved to the new bytes in the same source change, and the coordinated replacement counterpart in coloring-pages was repinned to commit `4c4d71103bc86420c913de8bfd0250a1ed62ec84` (PR #742). The reviewed three-file upgrade keeps the existing exact checkout/source verification, shared lock inode, writer quiescence and reciprocal bridge activation checks, marker checks, exclusive staging/fsync, and generator → publisher → ingest replacement order.
+
+**Owner gates:** the coordinated suite upgrade and the one-shot sitemap publication (bound to fresh catalogue and prior-sitemap SHA-256) were separately authorized by the owner on 2026-12-25 under `ops/contracts/ausmalwiese-sitemap-exact-upgrade-v1.json` ("separate-exact-owner-live-authorization"). Source merge is not a LIVE receipt; no host file, marker, service or published `sitemap.xml` changes with this source release.

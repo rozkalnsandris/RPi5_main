@@ -81,28 +81,28 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             reconfirm=(lambda: dict(candidates)) if reconfirm is None else reconfirm,
         )
 
-    def test_menschen_successor_pins_and_current_source_blobs(self):
+    def test_haustiere_successor_pins_and_current_source_blobs(self):
         src = SCRIPT.read_text()
         for digest in (
-            "d3c7f2dc3df41beae1be41ade80929b8841291ed",
-            "679044c7bbc908d0b4c34762ec3e17b9466384f1",
-            "bcf99c9538bb77c15d4509fb2fdb52a16a006d83",
             "731580877c422955debfced4beec254bfa981867",
             "e502395c30c529709d8a5a296c2ae100dc2c9552",
             "0c6e323186a18d13ad6557af6ca3764744e2a604",
+            "dec645df81cd97275121397c85da873d5e023d85",
+            "3e02813385160a78def0e7451f996ba0b0840152",
+            "efa644cdb56dedd0db2d289623ec0f8647f8d366",
         ):
             self.assertIn(digest, src)
         self.assertEqual(
             blob((ROOT / mod.OPERATOR).read_bytes()),
-            "731580877c422955debfced4beec254bfa981867",
+            "dec645df81cd97275121397c85da873d5e023d85",
         )
         self.assertEqual(
             blob((ROOT / mod.GENERATOR).read_bytes()),
-            "e502395c30c529709d8a5a296c2ae100dc2c9552",
+            "3e02813385160a78def0e7451f996ba0b0840152",
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "0c6e323186a18d13ad6557af6ca3764744e2a604",
+            "efa644cdb56dedd0db2d289623ec0f8647f8d366",
         )
 
     def test_real_release_predecessor_and_successor_are_exact(self):
@@ -110,14 +110,14 @@ class ExactSitemapSuiteTests(unittest.TestCase):
         real = importlib.machinery.SourceFileLoader(
             "coloring_sitemap_suite_release_pins", str(SCRIPT)).load_module()
         self.assertEqual(real.OLD, {
-            real.OPERATOR: "d3c7f2dc3df41beae1be41ade80929b8841291ed",
-            real.GENERATOR: "679044c7bbc908d0b4c34762ec3e17b9466384f1",
-            real.INGEST: "bcf99c9538bb77c15d4509fb2fdb52a16a006d83",
-        })
-        self.assertEqual(real.NEW, {
             real.OPERATOR: "731580877c422955debfced4beec254bfa981867",
             real.GENERATOR: "e502395c30c529709d8a5a296c2ae100dc2c9552",
             real.INGEST: "0c6e323186a18d13ad6557af6ca3764744e2a604",
+        })
+        self.assertEqual(real.NEW, {
+            real.OPERATOR: "dec645df81cd97275121397c85da873d5e023d85",
+            real.GENERATOR: "3e02813385160a78def0e7451f996ba0b0840152",
+            real.INGEST: "efa644cdb56dedd0db2d289623ec0f8647f8d366",
         })
         # Exact historical release remains in Git history, never repin the
         # old upgrade executor to the new guarded suite.

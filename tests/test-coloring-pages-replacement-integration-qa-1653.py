@@ -29,7 +29,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 COUNTERPART = Path(os.environ["REPLACEMENT_QA_COUNTERPART"]).resolve(strict=True)
-COUNTERPART_SHA = "1bc53cccedd24bb8eddb33b99f8d1afe33e6b116"
+COUNTERPART_SHA = "4c4d71103bc86420c913de8bfd0250a1ed62ec84"
 loader = SourceFileLoader("replacement_execution_tests", str(ROOT / "tests/test-coloring-pages-replacement-execution-v1.py"))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 fixture = importlib.util.module_from_spec(spec)
