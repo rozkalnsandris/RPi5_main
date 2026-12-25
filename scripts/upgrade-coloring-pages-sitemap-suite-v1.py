@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Buchstaben successor to the wildtiere release (#730): the
-# generator now lists all 20 dedicated topic landing routes (the 19
-# wildtiere routes plus buchstaben) as static paths; the
+# Sankt Martin successor to the buchstaben release (#733): the
+# generator now lists all 21 dedicated topic landing routes (the 20
+# buchstaben routes plus sankt-martin) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded wildtiere release; NEW is this successor pair
+# current guarded buchstaben release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "1a02abec2de92c8f05e66d0a5cae73c0a9939def",
-    GENERATOR: "5114f6b9a5d4f68ced3b22ed0887a433344b7eb0",
-    INGEST: "2f823ce710c6afb4f497cf5e79568d4d634fd9b5",
-}
-NEW = {
     OPERATOR: "0322a6039f529d8b96e52282ece6a60f0c8bcf61",
     GENERATOR: "257e8a8b09df0f0072ae47ce65951eb6e07cf891",
     INGEST: "7604544536477ae43aeacf573dff61c51d2882d8",
+}
+NEW = {
+    OPERATOR: "d3c7f2dc3df41beae1be41ade80929b8841291ed",
+    GENERATOR: "679044c7bbc908d0b4c34762ec3e17b9466384f1",
+    INGEST: "bcf99c9538bb77c15d4509fb2fdb52a16a006d83",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
