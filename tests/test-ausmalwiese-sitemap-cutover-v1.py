@@ -45,7 +45,7 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
         self.assertIn('STATIC_PATHS = (', operator)
         self.assertIn('"/herbst",', operator)
         self.assertIn('"/kalender.html",', operator)
-        self.assertIn('ORIGIN + prefix + path for prefix in ("", "/en")', operator)
+        self.assertIn('ORIGIN + "/en" + en_path(path) for path in STATIC_PATHS', operator)
         self.assertIn('LOCAL_SITEMAP = "http://127.0.0.1:9191/sitemap.xml"', operator)
 
     def test_first_install_only_guard_remains_and_is_pinned(self):
