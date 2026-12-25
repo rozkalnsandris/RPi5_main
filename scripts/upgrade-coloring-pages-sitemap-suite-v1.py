@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Tanzen successor to the English-slug release (#751): the
-# generator now lists all 27 dedicated topic landing routes (the 26
-# English-slug routes plus tanzen) as static paths; the
+# Autos successor to the Tanzen release (#755): the
+# generator now lists all 28 dedicated topic landing routes (the 27
+# Tanzen routes plus autos) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded English-slug release; NEW is this successor pair
+# current guarded Tanzen release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "0120d517b27da5f1352829e6a422e23940b5a522",
-    GENERATOR: "368986a0c44249c11b5a24c1fbbe331d167a3fd9",
-    INGEST: "cd3ff81c2c892c0911f0db0140be6c85171dc3a9",
-}
-NEW = {
     OPERATOR: "1febe9e357b11cf1b72f221640e2b786627ac9bd",
     GENERATOR: "4d49c43b95e459233c9a0bbb9d3429425762454e",
     INGEST: "fdd7e03e3f76c53bd6ad48033114fa2dbcbfa07d",
+}
+NEW = {
+    OPERATOR: "6cbad8c269971af9b27158e57dbbacefc7bfd957",
+    GENERATOR: "4b90d15dafd654f6fc6ed6271c2919cead84166e",
+    INGEST: "5b04ee5da078e5281b8cd2c0041a01a9678c31b6",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
