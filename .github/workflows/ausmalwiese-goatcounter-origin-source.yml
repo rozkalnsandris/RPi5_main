@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 4111ae925205d91868d328151fcbcaad0a48c4b7
+          ref: 0f0f1245b62b3e5dd051a09c95f254f1f46c61be
           path: .final-response-fixture
           persist-credentials: false
           sparse-checkout-cone-mode: false
