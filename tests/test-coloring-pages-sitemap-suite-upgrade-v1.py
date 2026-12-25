@@ -87,22 +87,22 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             "e46aa4635735e88395a2d398e5bffba1b468e60c",
             "f2038022e643a25b45c749b3b23489dc9bb54559",
             "b1dbc950159f23ce383b399f8782f59770edd502",
-            "95f735bfe94b20a90ef61358e2b51202bb2d80d6",
-            "cd5a34eff1f35264ae42f5797964297e50481a73",
-            "af5af0038168fbf379f0646364996b646e510851",
+            "0120d517b27da5f1352829e6a422e23940b5a522",
+            "368986a0c44249c11b5a24c1fbbe331d167a3fd9",
+            "cd3ff81c2c892c0911f0db0140be6c85171dc3a9",
         ):
             self.assertIn(digest, src)
         self.assertEqual(
             blob((ROOT / mod.OPERATOR).read_bytes()),
-            "95f735bfe94b20a90ef61358e2b51202bb2d80d6",
+            "0120d517b27da5f1352829e6a422e23940b5a522",
         )
         self.assertEqual(
             blob((ROOT / mod.GENERATOR).read_bytes()),
-            "cd5a34eff1f35264ae42f5797964297e50481a73",
+            "368986a0c44249c11b5a24c1fbbe331d167a3fd9",
         )
         self.assertEqual(
             blob((ROOT / mod.INGEST).read_bytes()),
-            "af5af0038168fbf379f0646364996b646e510851",
+            "cd3ff81c2c892c0911f0db0140be6c85171dc3a9",
         )
 
     def test_real_release_predecessor_and_successor_are_exact(self):
@@ -115,9 +115,9 @@ class ExactSitemapSuiteTests(unittest.TestCase):
             real.INGEST: "b1dbc950159f23ce383b399f8782f59770edd502",
         })
         self.assertEqual(real.NEW, {
-            real.OPERATOR: "95f735bfe94b20a90ef61358e2b51202bb2d80d6",
-            real.GENERATOR: "cd5a34eff1f35264ae42f5797964297e50481a73",
-            real.INGEST: "af5af0038168fbf379f0646364996b646e510851",
+            real.OPERATOR: "0120d517b27da5f1352829e6a422e23940b5a522",
+            real.GENERATOR: "368986a0c44249c11b5a24c1fbbe331d167a3fd9",
+            real.INGEST: "cd3ff81c2c892c0911f0db0140be6c85171dc3a9",
         })
         # Exact historical release remains in Git history, never repin the
         # old upgrade executor to the new guarded suite.

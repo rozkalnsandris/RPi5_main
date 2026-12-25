@@ -27,17 +27,17 @@ INGEST = "ops/bin/coloring-pages-drive-ingest"
 # generator now lists all 26 dedicated topic landing routes (the 25
 # berufe routes plus ausschneiden) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded berufe release; NEW is this successor pair
+# current guarded ausschneiden release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "e46aa4635735e88395a2d398e5bffba1b468e60c",
-    GENERATOR: "f2038022e643a25b45c749b3b23489dc9bb54559",
-    INGEST: "b1dbc950159f23ce383b399f8782f59770edd502",
-}
-NEW = {
     OPERATOR: "95f735bfe94b20a90ef61358e2b51202bb2d80d6",
     GENERATOR: "cd5a34eff1f35264ae42f5797964297e50481a73",
     INGEST: "af5af0038168fbf379f0646364996b646e510851",
+}
+NEW = {
+    OPERATOR: "0120d517b27da5f1352829e6a422e23940b5a522",
+    GENERATOR: "368986a0c44249c11b5a24c1fbbe331d167a3fd9",
+    INGEST: "cd3ff81c2c892c0911f0db0140be6c85171dc3a9",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000

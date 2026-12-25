@@ -26,7 +26,7 @@ OWNER = "andris"
 CONTENT_ROOT = Path("/srv/coloring-pages-content")
 TRUSTED_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
 INSTALLED_ENTRYPOINT = Path("/usr/local/bin/coloring-pages-sitemap-publish")
-GENERATOR_GIT_BLOB = "cd5a34eff1f35264ae42f5797964297e50481a73"
+GENERATOR_GIT_BLOB = "368986a0c44249c11b5a24c1fbbe331d167a3fd9"
 ORIGIN = "https://ausmalwiese.de"
 CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")
 STATIC_PATHS = (
@@ -61,10 +61,62 @@ STATIC_PATHS = (
     "/ausschneiden",
     "/kalender.html",
 )
+# Public English path for every German route, without the /en prefix. The
+# German slug stays the internal catalogue/admin identity; only the English
+# public path differs. This table is the single source of truth for English
+# slugs: tools/build_english.py reads it from here, and the sitemap publisher
+# pair in RPi5_main validates exactly the URLs derived from it.
+EN_PATHS = {
+    "/": "/",
+    "/kita": "/preschool",
+    "/kita/herbst": "/preschool/autumn",
+    "/tiere": "/animals",
+    "/fahrzeuge": "/vehicles",
+    "/alphabet": "/alphabet",
+    "/lernen": "/learning",
+    "/figuren": "/characters",
+    "/jahreszeiten": "/seasons",
+    "/essen-natur": "/food-and-nature",
+    "/herbst": "/autumn",
+    "/halloween": "/halloween",
+    "/weihnachten": "/christmas",
+    "/winter": "/winter",
+    "/advent": "/advent",
+    "/sommer": "/summer",
+    "/fruehling": "/spring",
+    "/ostern": "/easter",
+    "/blumen": "/flowers",
+    "/sport": "/sports",
+    "/einhoerner": "/unicorns",
+    "/dinosaurier": "/dinosaurs",
+    "/bauernhof": "/farm",
+    "/obst": "/fruit",
+    "/gemuese": "/vegetables",
+    "/meerestiere": "/sea-animals",
+    "/weltraum": "/space",
+    "/zahlen-lernen": "/numbers",
+    "/wildtiere": "/wild-animals",
+    "/buchstaben": "/letters",
+    "/sankt-martin": "/st-martins-day",
+    "/menschen": "/people",
+    "/haustiere": "/pets",
+    "/blockwelt": "/block-world",
+    "/berufe": "/jobs",
+    "/ausschneiden": "/cutting-out",
+    "/kalender.html": "/calendar.html",
+    "/datenschutz.html": "/privacy-policy.html",
+    "/impressum.html": "/legal-notice.html",
+}
+
+
+def en_path(path: str) -> str:
+    """Public English path (without the /en prefix) for a German route."""
+    return EN_PATHS.get(path, path)
 # German routes first, then the same public routes in English; this mirrors
 # the canonical generator pinned by GENERATOR_GIT_BLOB.
 STATIC_URLS = tuple(
-    ORIGIN + prefix + path for prefix in ("", "/en") for path in STATIC_PATHS
+    [ORIGIN + path for path in STATIC_PATHS]
+    + [ORIGIN + "/en" + en_path(path) for path in STATIC_PATHS]
 )
 LOCAL_SITEMAP = "http://127.0.0.1:9191/sitemap.xml"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -262,8 +314,8 @@ def validate_xml(data: bytes, previews: dict[str, list[str]]):
     for prefix in ("", "/en"):
         for path in STATIC_PATHS:
             de_url = ORIGIN + path
-            en_url = ORIGIN + "/en" + path
-            expected.append((ORIGIN + prefix + path, pair(de_url, en_url), []))
+            en_url = ORIGIN + "/en" + en_path(path)
+            expected.append((en_url if prefix else de_url, pair(de_url, en_url), []))
     english = getattr(previews, "english", frozenset())
     for name in sorted(previews):
         de_url = ORIGIN + "/detail.html?id=" + name
