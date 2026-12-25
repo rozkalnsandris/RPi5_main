@@ -387,7 +387,7 @@ def validate_topics_registry(doc):
         required = {"id", "label", "icon", "kind", "legacy_terms"}
         if topic["kind"] == "seasonal":
             required |= {"active_from", "active_to"}
-        if set(topic) != required:
+        if not required <= set(topic) <= required | {"search_terms"}:
             stop("managed topic fields invalid")
         ident = topic["id"]
         if type(ident) is not str or len(ident) > 48 or not CATALOG_ID.fullmatch(ident) or ident in seen:
@@ -410,6 +410,16 @@ def validate_topics_registry(doc):
                 stop("managed topic keyword invalid")
         if len(set(terms)) != len(terms):
             stop("managed topic duplicate keywords")
+        search_terms = topic.get("search_terms", [])
+        if type(search_terms) is not list or len(search_terms) > 32:
+            stop("managed topic search terms invalid")
+        for word in search_terms:
+            if (type(word) is not str or not 1 <= len(word) <= 64 or word != word.strip()
+                    or unicodedata.normalize("NFC", word) != word
+                    or any(unicodedata.category(ch)[0] == "C" for ch in word)):
+                stop("managed topic search term invalid")
+        if len(set(search_terms)) != len(search_terms):
+            stop("managed topic duplicate search terms")
         if topic["kind"] == "seasonal":
             for key in ("active_from", "active_to"):
                 stamp = topic[key]

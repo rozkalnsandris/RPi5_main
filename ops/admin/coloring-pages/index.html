@@ -2135,15 +2135,18 @@ var topicsRows=document.getElementById("topicsRows"),topicsStatus=document.getEl
     topicsCreate=document.getElementById("topicsCreate"),topicsForm=document.getElementById("topicsForm"),
     topicsDialog=document.getElementById("topicsDialog"),topicsEditForm=document.getElementById("topicsEditForm");
 var topicsManagedEtag="",topicsManagedEnabled=false,topicsWriting=false;
+var topicsSearchTerms={};
 function topicsFormValues(p){
   var get=function(k){return document.getElementById(p+k).value};
   var kind=get("Kind"),term=get("Terms").split(/\r?\n/).map(function(v){return v.trim()}).filter(Boolean);
   var item={id:get("Id").trim(),label:get("Label").trim(),icon:get("Icon").trim(),
             kind:kind,legacy_terms:term};
   if(kind==="seasonal"){item.active_from=get("From").trim();item.active_to=get("To").trim()}
+  if(topicsSearchTerms[p])item.search_terms=topicsSearchTerms[p].slice();
   return item;
 }
 function topicsFill(p,t){
+  topicsSearchTerms[p]=Array.isArray(t.search_terms)?t.search_terms.slice():null;
   var fields={Id:t.id,Label:t.label,Icon:t.icon,Kind:t.kind,From:t.active_from||"",
               To:t.active_to||"",Terms:(t.legacy_terms||[]).join("\n")};
   Object.keys(fields).forEach(function(k){document.getElementById(p+k).value=fields[k]});
