@@ -26,9 +26,63 @@ STATIC_PATHS = (
     *(f"/{route}" for route in PILOT_TOPIC_ROUTES),
     "/kalender.html",
 )
+# Public English path for every German route, without the /en prefix. The
+# German slug stays the internal catalogue/admin identity; only the English
+# public path differs. This table is the single source of truth for English
+# slugs: tools/build_english.py reads it from here, and the sitemap publisher
+# pair in RPi5_main validates exactly the URLs derived from it.
+EN_PATHS = {
+    "/": "/",
+    "/kita": "/preschool",
+    "/kita/herbst": "/preschool/autumn",
+    "/tiere": "/animals",
+    "/fahrzeuge": "/vehicles",
+    "/alphabet": "/alphabet",
+    "/lernen": "/learning",
+    "/figuren": "/characters",
+    "/jahreszeiten": "/seasons",
+    "/essen-natur": "/food-and-nature",
+    "/herbst": "/autumn",
+    "/halloween": "/halloween",
+    "/weihnachten": "/christmas",
+    "/winter": "/winter",
+    "/advent": "/advent",
+    "/sommer": "/summer",
+    "/fruehling": "/spring",
+    "/ostern": "/easter",
+    "/blumen": "/flowers",
+    "/sport": "/sports",
+    "/einhoerner": "/unicorns",
+    "/dinosaurier": "/dinosaurs",
+    "/bauernhof": "/farm",
+    "/obst": "/fruit",
+    "/gemuese": "/vegetables",
+    "/meerestiere": "/sea-animals",
+    "/weltraum": "/space",
+    "/zahlen-lernen": "/numbers",
+    "/wildtiere": "/wild-animals",
+    "/buchstaben": "/letters",
+    "/sankt-martin": "/st-martins-day",
+    "/menschen": "/people",
+    "/haustiere": "/pets",
+    "/blockwelt": "/block-world",
+    "/berufe": "/jobs",
+    "/ausschneiden": "/cutting-out",
+    "/kalender.html": "/calendar.html",
+    "/datenschutz.html": "/privacy-policy.html",
+    "/impressum.html": "/legal-notice.html",
+}
+
+
+def en_path(path: str) -> str:
+    """Public English path (without the /en prefix) for a German route."""
+    return EN_PATHS.get(path, path)
+
+
 # German routes first, then the same public routes in English.
 STATIC_URLS = tuple(
-    f"{ORIGIN}{prefix}{path}" for prefix in ("", "/en") for path in STATIC_PATHS
+    [f"{ORIGIN}{path}" for path in STATIC_PATHS]
+    + [f"{ORIGIN}/en{en_path(path)}" for path in STATIC_PATHS]
 )
 MAX_URLS = 50_000
 MAX_BYTES = 50_000_000
@@ -134,9 +188,9 @@ def generate_sitemap(catalog: object) -> str:
     for prefix in ("", "/en"):
         for path in STATIC_PATHS:
             de_url = f"{ORIGIN}{path}"
-            en_url = f"{ORIGIN}/en{path}"
+            en_url = f"{ORIGIN}/en{en_path(path)}"
             static_lines.append(
-                f"  <url><loc>{escape(ORIGIN + prefix + path)}</loc>"
+                f"  <url><loc>{escape(en_url if prefix else de_url)}</loc>"
                 f"{alternates(de_url, en_url)}</url>"
             )
     lines = [

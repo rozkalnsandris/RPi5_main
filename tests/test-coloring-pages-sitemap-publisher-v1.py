@@ -87,7 +87,7 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "cd5a34eff1f35264ae42f5797964297e50481a73")
+                         "368986a0c44249c11b5a24c1fbbe331d167a3fd9")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
@@ -123,9 +123,9 @@ class PublisherTests(unittest.TestCase):
         expected = [origin + path for path in (
             "/", "/kita", "/tiere", "/fahrzeuge", "/alphabet", "/lernen",
             "/figuren", "/jahreszeiten", "/essen-natur", "/herbst", "/halloween", "/weihnachten", "/winter", "/advent", "/sommer", "/fruehling", "/ostern", "/blumen", "/sport", "/einhoerner", "/dinosaurier", "/bauernhof", "/obst", "/gemuese", "/meerestiere", "/weltraum", "/zahlen-lernen", "/wildtiere", "/buchstaben", "/sankt-martin", "/menschen", "/haustiere", "/blockwelt", "/berufe", "/ausschneiden", "/kalender.html",
-            "/en/", "/en/kita", "/en/tiere", "/en/fahrzeuge", "/en/alphabet",
-            "/en/lernen", "/en/figuren", "/en/jahreszeiten", "/en/essen-natur",
-            "/en/herbst", "/en/halloween", "/en/weihnachten", "/en/winter", "/en/advent", "/en/sommer", "/en/fruehling", "/en/ostern", "/en/blumen", "/en/sport", "/en/einhoerner", "/en/dinosaurier", "/en/bauernhof", "/en/obst", "/en/gemuese", "/en/meerestiere", "/en/weltraum", "/en/zahlen-lernen", "/en/wildtiere", "/en/buchstaben", "/en/sankt-martin", "/en/menschen", "/en/haustiere", "/en/blockwelt", "/en/berufe", "/en/ausschneiden", "/en/kalender.html",
+            "/en/", "/en/preschool", "/en/animals", "/en/vehicles", "/en/alphabet",
+            "/en/learning", "/en/characters", "/en/seasons", "/en/food-and-nature",
+            "/en/autumn", "/en/halloween", "/en/christmas", "/en/winter", "/en/advent", "/en/summer", "/en/spring", "/en/easter", "/en/flowers", "/en/sports", "/en/unicorns", "/en/dinosaurs", "/en/farm", "/en/fruit", "/en/vegetables", "/en/sea-animals", "/en/space", "/en/numbers", "/en/wild-animals", "/en/letters", "/en/st-martins-day", "/en/people", "/en/pets", "/en/block-world", "/en/jobs", "/en/cutting-out", "/en/calendar.html",
             "/detail.html?id=1234567", "/detail.html?id=7654321", "/detail.html?id=abc-legacy",
         )]
         locs = [url[0].text for url in mod.ET.fromstring(xml)]

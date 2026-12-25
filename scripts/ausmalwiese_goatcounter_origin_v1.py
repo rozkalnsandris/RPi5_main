@@ -283,11 +283,11 @@ FINAL_ROUTES = {
     **{"/" + name: "/" + name for name in (
         "tiere", "fahrzeuge", "alphabet", "lernen", "figuren",
         "jahreszeiten", "essen-natur", "herbst")},
-    "/en/": "/en/", "/en/index.html": "/en/", "/en/kita": "/en/kita",
-    "/en/kita/herbst": "/en/kita/herbst",
+    "/en/": "/en/", "/en/index.html": "/en/", "/en/preschool": "/en/preschool",
+    "/en/preschool/autumn": "/en/preschool/autumn",
     **{"/en/" + name: "/en/" + name for name in (
-        "tiere", "fahrzeuge", "alphabet", "lernen", "figuren",
-        "jahreszeiten", "essen-natur", "herbst")},
+        "animals", "vehicles", "alphabet", "learning", "characters",
+        "seasons", "food-and-nature", "autumn")},
 }
 FINAL_STRINGS = frozenset({"host", "method", "path", "page_id", "source", "country"})
 FINAL_FIELDS = FINAL_STRINGS | {"status", "html", "completed", "eligible"}
