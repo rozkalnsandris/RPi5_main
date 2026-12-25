@@ -204,8 +204,8 @@ class SourceWiringTests(unittest.TestCase):
         'scripts/ausmalwiese-category-topic-links-bulk-v1.py': 'apply',
     }
     PINNED = {
-        'ops/bin/coloring-pages-drive-ingest': 'efa644cdb56dedd0db2d289623ec0f8647f8d366',
-        'ops/bin/coloring-pages-sitemap-publish': 'dec645df81cd97275121397c85da873d5e023d85',
+        'ops/bin/coloring-pages-drive-ingest': '9cbdb0e3e95bbf4ad41e82680c8c8945297d52a2',
+        'ops/bin/coloring-pages-sitemap-publish': '996faf6582841695cbb588dd0cabe9bf47cb41cb',
         'ops/bin/ausmalwiese-sitemap-writer-gate': 'e0f91b75db2405e3d818c80e4e7e7e75079e5a1e',
         'ops/bin/ausmalwiese-catalog-hide': '1a60ac396e344b6248cbc2c62b3aae97900f8803',
         'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': 'd6df29d0c621c9971fc580812e487664e87622d5',
