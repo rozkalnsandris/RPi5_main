@@ -26,11 +26,11 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
         c = POLICY["candidate_release"]
         self.assertEqual(POLICY["origin"], "https://ausmalwiese.de")
         self.assertEqual(c["drive_ingest_git_blob"], "b10dc43bceb8ac3b77d8af47661b11a4ca50ea90")
-        self.assertEqual(git_blob(INGEST.read_bytes()), "6a22987de80921d599b366dc4c0ba946ff1b0f03")
+        self.assertEqual(git_blob(INGEST.read_bytes()), "9f3613abdb6c2964054bc71eab4e2f6f80067453")
         self.assertEqual(c["generator_git_blob"], "49c8ba34cf0a4c4ab100463df9adacc4c6e90c2c")
         self.assertEqual(c["publisher_git_blob"], "7b0330f30e27d6fe9c5f3e4fbf81fc6473ade660")
-        self.assertEqual(git_blob(GENERATOR.read_bytes()), "e59bf60d448ac45eecc154887f4a9fb80c86839f")
-        self.assertEqual(git_blob(OPERATOR.read_bytes()), "3cb65a1d7dbb2ae73893f808da7e40ff071d5bff")
+        self.assertEqual(git_blob(GENERATOR.read_bytes()), "5a244c71f3bdd9b773f44f1ca01f870cb98fa539")
+        self.assertEqual(git_blob(OPERATOR.read_bytes()), "ab3df675a02760d4e214a85ed0ec4bb7163bdbac")
         self.assertNotEqual(c["publisher_git_blob"], POLICY["old_release"]["publisher_git_blob"])
 
     def test_generator_and_publisher_are_new_origin_only(self):
@@ -40,7 +40,7 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
         self.assertIn('ORIGIN = "https://ausmalwiese.de"', operator)
         self.assertNotIn('https://coloring.rozkalns.net', generator)
         self.assertNotIn('https://coloring.rozkalns.net', operator)
-        self.assertIn('GENERATOR_GIT_BLOB = "e59bf60d448ac45eecc154887f4a9fb80c86839f"', operator)
+        self.assertIn('GENERATOR_GIT_BLOB = "5a244c71f3bdd9b773f44f1ca01f870cb98fa539"', operator)
         self.assertIn('CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")', operator)
         self.assertIn('STATIC_PATHS = (', operator)
         self.assertIn('"/herbst",', operator)
@@ -60,8 +60,8 @@ class AusmalwieseSitemapCutoverTests(unittest.TestCase):
     def test_post_ingest_source_pin_is_aligned_but_activation_remains_gated(self):
         txt = INGEST.read_text()
         pins = POLICY["candidate_release"]
-        self.assertIn('SITEMAP_OPERATOR_BLOB = "3cb65a1d7dbb2ae73893f808da7e40ff071d5bff"', txt)
-        self.assertIn('SITEMAP_GENERATOR_BLOB = "e59bf60d448ac45eecc154887f4a9fb80c86839f"', txt)
+        self.assertIn('SITEMAP_OPERATOR_BLOB = "ab3df675a02760d4e214a85ed0ec4bb7163bdbac"', txt)
+        self.assertIn('SITEMAP_GENERATOR_BLOB = "5a244c71f3bdd9b773f44f1ca01f870cb98fa539"', txt)
         self.assertNotIn(f'SITEMAP_OPERATOR_BLOB = "{pins["publisher_git_blob"]}"', txt)
         self.assertNotIn(f'SITEMAP_GENERATOR_BLOB = "{pins["generator_git_blob"]}"', txt)
         self.assertIn('SITEMAP_ENABLE_MARKER', txt)
