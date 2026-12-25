@@ -17,7 +17,7 @@ from coloring_pages_replacement_reservation_v1 import (
 MAX_BYTES = 50_000_000
 MAX_PLAN = 64_000
 MAX_MEDIA_TOTAL = 128_000_000
-CANDIDATE_GENERATOR_BLOB = '368986a0c44249c11b5a24c1fbbe331d167a3fd9'
+CANDIDATE_GENERATOR_BLOB = '4d49c43b95e459233c9a0bbb9d3429425762454e'
 FIXTURE_PREFIX = 'cp-replacement-fixture-'
 PLAN_KEYS = {'request_id', 'manifest_sha256', 'prior_sitemap_sha256',
              'candidate_sitemap_sha256', 'generator_sha256',
