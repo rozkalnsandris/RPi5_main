@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Baufahrzeuge successor to the Drachen release (#761): the
-# generator now lists all 30 dedicated topic landing routes (the 29
-# Drachen routes plus baufahrzeuge) as static paths; the
+# Deutschland successor to the Baufahrzeuge release (#764): the
+# generator now lists all 31 dedicated topic landing routes (the 30
+# Baufahrzeuge routes plus deutschland) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded Drachen release; NEW is this successor pair
+# current guarded Baufahrzeuge release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "3cb65a1d7dbb2ae73893f808da7e40ff071d5bff",
-    GENERATOR: "e59bf60d448ac45eecc154887f4a9fb80c86839f",
-    INGEST: "6a22987de80921d599b366dc4c0ba946ff1b0f03",
-}
-NEW = {
     OPERATOR: "ab3df675a02760d4e214a85ed0ec4bb7163bdbac",
     GENERATOR: "5a244c71f3bdd9b773f44f1ca01f870cb98fa539",
     INGEST: "9f3613abdb6c2964054bc71eab4e2f6f80067453",
+}
+NEW = {
+    OPERATOR: "e3747a64c681ec2f011dae8c3fccb8c6bd8d382e",
+    GENERATOR: "44fc2e3f67a52b3dccb1df25a89ff453b6ddcc46",
+    INGEST: "8c40771053d17e84019e44c8390e0cbfa5cc19b2",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
