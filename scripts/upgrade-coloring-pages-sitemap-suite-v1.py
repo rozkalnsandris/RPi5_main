@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Menschen successor to the sankt-martin release (#736): the
-# generator now lists all 22 dedicated topic landing routes (the 21
-# sankt-martin routes plus menschen) as static paths; the
+# Haustiere successor to the menschen release (#736): the
+# generator now lists all 23 dedicated topic landing routes (the 22
+# menschen routes plus haustiere) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded sankt-martin release; NEW is this successor pair
+# current guarded menschen release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "d3c7f2dc3df41beae1be41ade80929b8841291ed",
-    GENERATOR: "679044c7bbc908d0b4c34762ec3e17b9466384f1",
-    INGEST: "bcf99c9538bb77c15d4509fb2fdb52a16a006d83",
-}
-NEW = {
     OPERATOR: "731580877c422955debfced4beec254bfa981867",
     GENERATOR: "e502395c30c529709d8a5a296c2ae100dc2c9552",
     INGEST: "0c6e323186a18d13ad6557af6ca3764744e2a604",
+}
+NEW = {
+    OPERATOR: "dec645df81cd97275121397c85da873d5e023d85",
+    GENERATOR: "3e02813385160a78def0e7451f996ba0b0840152",
+    INGEST: "efa644cdb56dedd0db2d289623ec0f8647f8d366",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000

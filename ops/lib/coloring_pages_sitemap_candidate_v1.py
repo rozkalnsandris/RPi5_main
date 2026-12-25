@@ -26,7 +26,7 @@ OWNER = "andris"
 CONTENT_ROOT = Path("/srv/coloring-pages-content")
 TRUSTED_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
 INSTALLED_ENTRYPOINT = Path("/usr/local/bin/coloring-pages-sitemap-publish")
-GENERATOR_GIT_BLOB = "e502395c30c529709d8a5a296c2ae100dc2c9552"
+GENERATOR_GIT_BLOB = "3e02813385160a78def0e7451f996ba0b0840152"
 ORIGIN = "https://ausmalwiese.de"
 CATEGORY_ROUTES = ("tiere", "fahrzeuge", "alphabet", "lernen", "figuren", "jahreszeiten", "essen-natur")
 STATIC_PATHS = (
@@ -55,6 +55,7 @@ STATIC_PATHS = (
     "/buchstaben",
     "/sankt-martin",
     "/menschen",
+    "/haustiere",
     "/kalender.html",
 )
 # German routes first, then the same public routes in English; this mirrors

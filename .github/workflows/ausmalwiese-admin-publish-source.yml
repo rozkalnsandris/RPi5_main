@@ -194,7 +194,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 1bc53cccedd24bb8eddb33b99f8d1afe33e6b116
+          ref: 4c4d71103bc86420c913de8bfd0250a1ed62ec84
           path: counterpart
           persist-credentials: false
       - name: Install exact synthetic QA dependencies
@@ -229,7 +229,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 1bc53cccedd24bb8eddb33b99f8d1afe33e6b116
+          ref: 4c4d71103bc86420c913de8bfd0250a1ed62ec84
           path: counterpart-v2
           persist-credentials: false
       - name: Verify actual composable history and public consumers
@@ -243,7 +243,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: rozkalnsandris/coloring-pages
-          ref: 1bc53cccedd24bb8eddb33b99f8d1afe33e6b116
+          ref: 4c4d71103bc86420c913de8bfd0250a1ed62ec84
           path: counterpart-runtime-v2
           persist-credentials: false
       - name: Verify coordinated immutable worker source and host transport contract
