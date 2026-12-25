@@ -77,6 +77,8 @@ EN_PATHS = {
 def en_path(path: str) -> str:
     """Public English path (without the /en prefix) for a German route."""
     return EN_PATHS.get(path, path)
+
+
 # German routes first, then the same public routes in English.
 STATIC_URLS = tuple(
     [f"{ORIGIN}{path}" for path in STATIC_PATHS]
