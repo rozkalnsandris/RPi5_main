@@ -15,7 +15,7 @@ WRITER_SOURCE = '96fdb4cb2a7b39e7b1e018c236d0d2150e02bbeb9aafd20b22af2aa6cfd3f8f
 PINS = {
   "tools/coloring_pages_replacement_dispatch.py": [
     "ebed53d66fdd81b9e0ff9a0ba8250f7d08b02f1faee9551968ee5bdfc5fecc2a",
-    "77102017d157ba309b05f47f956e8ae9e00967a5"
+    "32a40b0e9a9d2a7f011da306ed8b5e352e0f2f8e"
   ],
   "tools/coloring_pages_replacement_writer.py": [
     "6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384",
