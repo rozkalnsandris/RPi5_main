@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Einsatzfahrzeuge successor to the Wetter release (#776): the
-# generator now lists all 35 dedicated topic landing routes (the 34
-# Wetter routes plus einsatzfahrzeuge) as static paths; the
+# Verkehrsmittel successor to the Einsatzfahrzeuge release (#782): the
+# generator now lists all 36 dedicated topic landing routes (the 35
+# Einsatzfahrzeuge routes plus verkehrsmittel) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded Wetter release; NEW is this successor pair
+# current guarded Einsatzfahrzeuge release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "f2dd3735ff5360bde4566f57df799d934e892a09",
-    GENERATOR: "081621e9e9364cdae0eddddea58844d3dc0a8244",
-    INGEST: "046f9fc176f2d74534054aa7d36fc6bb89ebdeaa",
-}
-NEW = {
     OPERATOR: "e2900f4916cd8c47ddbbee515aacb3e78f967ecb",
     GENERATOR: "cc1c1b6718feaf58c444a3ba50ce3e77c22cc8a9",
     INGEST: "273ddd3119a63d3581ae620f3267e4339fcdaeec",
+}
+NEW = {
+    OPERATOR: "bc970068e192de614d93ede1547e1a8579bd5b80",
+    GENERATOR: "8804391fdf2eb7b712ae6cbb1b7426c972901101",
+    INGEST: "25683f4748fb588328fb9ecd8a1e7156ecaf5ed8",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
