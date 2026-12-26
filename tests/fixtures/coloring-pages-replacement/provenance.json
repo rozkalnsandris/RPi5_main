@@ -1,12 +1,12 @@
 {
   "repository": "rozkalnsandris/coloring-pages",
-  "commit": "c57aa81433fcfdf554670bcd960da139636101d5",
-  "writer_source_sha256": "8611859321af0b9c21907c67e84c2d5183114ca332ab7fc42069c085196fde34",
+  "commit": "3017b8f0f83bfdc1426e491f165721f1c96e73cb",
+  "writer_source_sha256": "87bb6e086704e460ca50ca11f2abf30d8463910e7144e8a0dbe2010720b16ad3",
   "files": [
     {
       "path": "tools/coloring_pages_replacement_dispatch.py",
-      "git_blob": "382a21b7ebb79e95e00cdedca5cf9be0d36da02b",
-      "sha256": "ab8bfddd311150e9d43e9f524a40946c69b9e3dd368deba005a7ed587567c203"
+      "git_blob": "45896806cec67dab50b1a3e4a609ef61296ee1a4",
+      "sha256": "27605cbacffe534fe8cf831d091714445da37abb2d5b53466a9cef07ec335c76"
     },
     {
       "path": "tools/coloring_pages_replacement_writer.py",
