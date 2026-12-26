@@ -14,7 +14,7 @@ import coloring_pages_replacement_publication_v1 as publication
 COUNTERPART = "a39725bd3fec30ba2fa4ff97e39009956c6f0de2"
 COUNTERPART_PINS = {
     "coloring_pages_replacement_reservation_v1.py": "8312d6917f4330a572ac7a1476d2478324d7b855dc1c102822feca83f1544955",
-    "coloring_pages_replacement_publication_v1.py": "4d87c8130aec36515dfb7b58bf57f6e87eb4b32edd889690764729da59214c30",
+    "coloring_pages_replacement_publication_v1.py": "de2a38966f10bad74b8dc51bcf5e621446f43035a32ce1c93005996d545f935b",
 }
 LEDGER = "state/activity-page-replacement"
 ADMIN = "state/admin-publish/page-replacements"

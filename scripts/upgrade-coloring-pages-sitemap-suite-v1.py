@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Kuchen & Süßes successor to the Nikolaus release (#789): the
-# generator now lists all 38 dedicated topic landing routes (the 37
-# Nikolaus routes plus kuchen-suesses) as static paths; the
+# Lesen successor to the Kuchen & Süßes release (#792): the
+# generator now lists all 39 dedicated topic landing routes (the 38
+# Kuchen & Süßes routes plus lesen) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded Nikolaus release; NEW is this successor pair
+# current guarded Kuchen & Süßes release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "85d23183c6d98438087b1893630fa159741d8dce",
-    GENERATOR: "27ec2db6a26fa70f8bec2bb1a68a3a0d28ec1840",
-    INGEST: "a5e38f67c908c7ae2f4416797753dba4c95475e2",
-}
-NEW = {
     OPERATOR: "b585bddf29c315a352756089f0de8d66593c74aa",
     GENERATOR: "9cd9fc9074423981a8ff30a0bcc9928c4d362444",
     INGEST: "847e872389aac0e4581d2297555ad9633b05bd97",
+}
+NEW = {
+    OPERATOR: "67d36309847340eb8fdc8b9e8edfd7e67732ed63",
+    GENERATOR: "3f8da3e4abecab67ad61ae70bee1b2781acc8db3",
+    INGEST: "bbc2b80f51647ac69e38c596af6bc520e7c92bf8",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
