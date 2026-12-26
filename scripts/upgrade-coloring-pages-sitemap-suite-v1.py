@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Märchen successor to the Babys release (#770): the
-# generator now lists all 33 dedicated topic landing routes (the 32
-# Babys routes plus maerchen) as static paths; the
+# Wetter successor to the Märchen release (#773): the
+# generator now lists all 34 dedicated topic landing routes (the 33
+# Märchen routes plus wetter) as static paths; the
 # publisher and candidate validate exactly that shape. OLD is the
-# current guarded Babys release; NEW is this successor pair
+# current guarded Märchen release; NEW is this successor pair
 # plus the Drive ingester that trusts exactly that pair.
 OLD = {
-    OPERATOR: "be22f72d1dfad8b4d17b97398aed27fd3dcba27c",
-    GENERATOR: "0da7b284486f9264103092a62a12e32bbdde44dc",
-    INGEST: "d6ea5ebeb179e2d21fb6d850b5264395208d755f",
-}
-NEW = {
     OPERATOR: "5930d9e12639812977837ea5bbb463fd609e7816",
     GENERATOR: "a47c028944f2b9ea3f32223bdb41f6086090c368",
     INGEST: "8aaa4a6cb45b93840f288e845568f53ee51c22dc",
+}
+NEW = {
+    OPERATOR: "f2dd3735ff5360bde4566f57df799d934e892a09",
+    GENERATOR: "081621e9e9364cdae0eddddea58844d3dc0a8244",
+    INGEST: "046f9fc176f2d74534054aa7d36fc6bb89ebdeaa",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000
