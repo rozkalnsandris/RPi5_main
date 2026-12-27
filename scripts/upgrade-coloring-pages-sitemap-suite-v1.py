@@ -23,21 +23,21 @@ SCRIPT_REL = "scripts/upgrade-coloring-pages-sitemap-suite-v1.py"
 OPERATOR = "ops/bin/coloring-pages-sitemap-publish"
 GENERATOR = "ops/vendor/coloring-pages-sitemap"
 INGEST = "ops/bin/coloring-pages-drive-ingest"
-# Schulanfang successor to the Lesen release (#795): the
-# generator now lists all 40 dedicated topic landing routes (the 39
-# Lesen routes plus schulanfang) as static paths; the
-# publisher and candidate validate exactly that shape. OLD is the
-# current guarded Lesen release; NEW is this successor pair
-# plus the Drive ingester that trusts exactly that pair.
+# Clean-URL successor to the Schulanfang release (#795): the
+# generator, publisher and candidate now build detail URLs in the
+# canonical clean form /detail?id= and /en/detail?id= (no .html);
+# OLD is the current guarded Schulanfang release; NEW is this
+# successor pair plus the Drive ingester that trusts exactly
+# that pair.
 OLD = {
-    OPERATOR: "67d36309847340eb8fdc8b9e8edfd7e67732ed63",
-    GENERATOR: "3f8da3e4abecab67ad61ae70bee1b2781acc8db3",
-    INGEST: "bbc2b80f51647ac69e38c596af6bc520e7c92bf8",
-}
-NEW = {
     OPERATOR: "77b9aa6c6fab3ffcf49574fd9a80f4b4b9ed2217",
     GENERATOR: "8440272cf5c8e152ec7ebc0131a82db13a61ea83",
     INGEST: "2088855ff165f4f0715bcc520850690faf317437",
+}
+NEW = {
+    OPERATOR: "488b3fb8a17d467346ece140e49183c9b7ee1574",
+    GENERATOR: "1dc4f79db76cdb52caf8d276db424014a3ba3a70",
+    INGEST: "2364cc58c01ceed5b64b0d08e443b7912a8b9f34",
 }
 MARKER_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 MAX_BYTES = 100_000

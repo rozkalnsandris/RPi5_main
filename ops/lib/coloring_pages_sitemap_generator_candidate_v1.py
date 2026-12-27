@@ -215,7 +215,7 @@ def generate_sitemap(catalog: object) -> str:
     # Include the closing tag and final newline in the byte budget.
     size = sum(len(line.encode("utf-8")) + 1 for line in lines) + len("</urlset>\n")
     for activity_id in sorted(activities):
-        url = f"{ORIGIN}/detail.html?id={quote(activity_id, safe='')}"
+        url = f"{ORIGIN}/detail?id={quote(activity_id, safe='')}"
         images = preview_urls(activities[activity_id], activity_id)
         # English detail URLs only for catalogue records that carry a
         # published English translation; only those pairs carry hreflang
@@ -225,7 +225,7 @@ def generate_sitemap(catalog: object) -> str:
         en_line = None
         pair_links = ""
         if isinstance(english, dict) and nonempty(english.get("title")):
-            en_url = f"{ORIGIN}/en/detail.html?id={quote(activity_id, safe='')}"
+            en_url = f"{ORIGIN}/en/detail?id={quote(activity_id, safe='')}"
             pair_links = alternates(url, en_url)
         tags = "".join(
             f"<image:image><image:loc>{escape(image)}</image:loc></image:image>"
