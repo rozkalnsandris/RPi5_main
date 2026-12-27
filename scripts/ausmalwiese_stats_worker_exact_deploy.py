@@ -20,8 +20,8 @@ CONTRACT_PATH = ROOT / "ops/contracts/ausmalwiese-stats-worker-exact-deploy-v1.j
 ACCOUNT_SHA256 = "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34"
 WORKER = "coloring-pages-stats-v1"
 SOURCE_REPO = "rozkalnsandris/coloring-pages"
-SOURCE_COMMIT = "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
-SOURCE_BLOB = "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
+SOURCE_COMMIT = "7030f5d4c3258cf8c198d2e1f46624cfde2dffad"
+SOURCE_BLOB = "cc0bc3d8e244e268b57e694e37a6ba27ce684d9a"
 ROUTES = {
     "coloring.rozkalns.net/api/stats/*": "rozkalns.net",
     "ausmalwiese.de/api/stats/*": "ausmalwiese.de",
