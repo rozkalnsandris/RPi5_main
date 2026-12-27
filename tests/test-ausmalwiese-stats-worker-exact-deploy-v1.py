@@ -110,15 +110,15 @@ class ExactWorkerGateTests(unittest.TestCase):
         self.assertTrue(c["merge_approval"])
         self.assertEqual(c["issue"], 1118)
         self.assertEqual(
-            c["source_commit"], "7f12260a627892635e3285a08516cc90415ff78d"
+            c["source_commit"], "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
         )
         self.assertEqual(
-            c["source_blob"], "862fea2f33ea9c718f0c448e233d871c14100542"
+            c["source_blob"], "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
         )
         self.assertEqual(
             c["config_blob"], "3733263a391274f2b6b0f2023c8656565bde8e1a"
         )
-        self.assertEqual(len(c["routes"]), 5)
+        self.assertEqual(len(c["routes"]), 7)
         self.assertEqual(len(c["bindings"]), 7)
         self.assertEqual(c["account_sha256"], op.ACCOUNT_SHA256)
         for key, value in (("mode", "WRITABLE_LIVE"), ("source_blob", "a" * 40),
@@ -151,7 +151,8 @@ class ExactWorkerGateTests(unittest.TestCase):
             'const PRINT_QR_DESTINATION = "https://ausmalwiese.de/";\n'
             'const PRINT_QR_DESTINATION_EN = \"https://ausmalwiese.de/en/\";\n'
             '(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST\n'
-            'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION\n'
+            'const isEn = path === "/en/q";\n'
+            'isEn ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION\n'
             'const host = "ausmalwiese.de";\n'
             "clientRequestHTTPHost: host,\n"
             "ANALYTICS_RANGE_DAYS.has(requestedDays)\n"
@@ -173,6 +174,9 @@ class ExactWorkerGateTests(unittest.TestCase):
             'path==="/api/stats/print") return legacyPersonalizedRetired()\n'
             'path==="/api/stats/like") return legacyPersonalizedRetired()\n'
             'searchParams.get("days")\n'
+            '(path === "/ig" || path === "/en/ig") && url.hostname === PRINT_QR_HOST\n'
+            "INSTAGRAM_DESTINATION_EN\n"
+            "daily_print_qr_scans_by_lang\n"
             "window_prints\n"
             "print_window_days\n"
         ).encode("utf-8")
@@ -193,7 +197,8 @@ class ExactWorkerGateTests(unittest.TestCase):
             for lost in (
                 b'const PRINT_QR_DESTINATION_EN = "https://ausmalwiese.de/en/";',
                 b'(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST',
-                b'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION',
+                b'const isEn = path === "/en/q";',
+                b'isEn ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION',
             ):
                 with self.subTest(lost=lost):
                     with self.assertRaisesRegex(op.Blocked, "SOURCE_EN_QR_DRIFT"):
@@ -206,6 +211,15 @@ class ExactWorkerGateTests(unittest.TestCase):
             ):
                 with self.subTest(lost=lost):
                     with self.assertRaisesRegex(op.Blocked, "SOURCE_OVERVIEW_WINDOW_DRIFT"):
+                        op.verify_source(raw.replace(lost, b""))
+
+            for lost in (
+                b'(path === "/ig" || path === "/en/ig") && url.hostname === PRINT_QR_HOST',
+                b"INSTAGRAM_DESTINATION_EN",
+                b"daily_print_qr_scans_by_lang",
+            ):
+                with self.subTest(lost=lost):
+                    with self.assertRaisesRegex(op.Blocked, "SOURCE_IG_LANG_DRIFT"):
                         op.verify_source(raw.replace(lost, b""))
 
             for lost in (
