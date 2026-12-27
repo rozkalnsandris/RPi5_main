@@ -618,6 +618,7 @@ class Tests(unittest.TestCase):
         self.assertIn('path == "/api/catalog"',source)
         self.assertIn('path == "/api/catalog/edit"',source)
         self.assertIn('path == "/api/catalog/archive"',source)
+        self.assertIn('path == "/api/catalog/delete"',source)
         self.assertIn('path == "/api/catalog/restore"',source)
         self.assertIn('path == "/api/archive/delete"',source)
         self.assertIn('path == "/api/archive"',source)
@@ -630,7 +631,7 @@ class Tests(unittest.TestCase):
         self.assertIn('DELETE_CONFIRM = "DELETE"',source)
         self.assertIn('delete_validated_directory(MEDIA, page_id, media_inventory)',source)
         self.assertIn('delete_validated_directory(ORIGINALS, page_id, original_inventory)',source)
-        self.assertIn('delete_validated_inbox(page_id, inbox_inventory)',source)
+        self.assertIn('delete_validated_inbox_files(page_id, inbox_files)',source)
         self.assertIn('used = reserved_ids()',source)
         self.assertIn('MAX_ACTIVITY_EVENTS = 200',source)
         self.assertIn('"X-Ausmalwiese-CSRF"',source)
@@ -867,8 +868,12 @@ class MultiPageTests(unittest.TestCase):
         self.assertEqual((multi["min_pages"], multi["max_pages"]), (2, 12))
         self.assertFalse(multi["image_pin_changed"])
         src = MODULE.read_text()
-        guard = src.index("multi-page permanent deletion requires reviewed indexed inbox support")
+        # Owner decision 2026-12-27: indexed multi-page inbox files are
+        # part of permanent deletion; the preflight inventory must run
+        # before the delete-prepared state is persisted.
+        guard = src.index("inspect_delete_inbox_files(page_id)")
         self.assertLess(guard, src.index('state="delete-prepared"', guard))
+        self.assertNotIn("multi-page permanent deletion requires reviewed indexed inbox support", src)
         self.assertIn('prior_multi_page_job(upload_id) if multi_page else None', src)
 
 
@@ -1058,7 +1063,7 @@ class StaticTests(unittest.TestCase):
         self.assertIn('id="catalogSearch"',html)
         self.assertIn('id="editDialog"',html)
         self.assertIn('"/api/catalog/edit"',html)
-        self.assertIn('"/api/catalog/archive"',html)
+        self.assertIn('"/api/catalog/delete"',html)
         self.assertIn('"/api/catalog/restore"',html)
         self.assertIn('"/api/archive/delete"',html)
         self.assertIn('"/api/archive"',html)
@@ -1074,7 +1079,7 @@ class StaticTests(unittest.TestCase):
         self.assertIn("catalogEtag=catalogValidator(d.catalog_sha256)",html)
         self.assertIn("if(changed){clearErr();clearEditPreviews()}",html)
         self.assertNotIn('catalogEtag=r.headers.get("ETag")',html)
-        self.assertIn('The image and original files are kept',html)
+        self.assertIn('Delete removes a page and its files permanently',html)
         self.assertIn("state/admin-publish/logs",installer)
         contract=json.loads((ROOT/"ops/contracts/coloring-pages-admin-publish-v1.json").read_text())
         self.assertEqual(contract["listener"],{"host":"127.0.0.1","port":8765})
@@ -1136,6 +1141,13 @@ class StaticTests(unittest.TestCase):
         self.assertFalse(deletion["automatic_retry"])
         self.assertFalse(deletion["automatic_rollback"])
         self.assertFalse(deletion["automatic_cleanup"])
+        direct=manager["direct_delete"]
+        self.assertEqual(direct["endpoint"],"POST /api/catalog/delete")
+        self.assertEqual(direct["source_state"],"live-catalog")
+        self.assertEqual(direct["confirmation"],["exact-id","literal-DELETE"])
+        self.assertTrue(direct["persist_delete_prepared_before_file_mutation"])
+        self.assertEqual(direct["transition"],["delete-prepared","deleted"])
+        self.assertIn("/srv/coloring-pages-content/inbox/<id>-<index>.png-if-exact-regular-file-exists",direct["exact_targets"])
         reservation=manager["id_reservation"]
         self.assertTrue(reservation["deleted_tombstones"])
         self.assertFalse(reservation["reuse_deleted_id"])

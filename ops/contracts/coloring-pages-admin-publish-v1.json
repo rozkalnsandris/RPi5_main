@@ -328,7 +328,9 @@
       "exact_targets": [
         "/srv/coloring-pages-content/originals/<id>/",
         "/srv/coloring-pages-content/public/media/<id>/",
-        "/srv/coloring-pages-content/inbox/<id>.png-if-exact-regular-file-exists"
+        "/srv/coloring-pages-content/inbox/<id>.png-if-exact-regular-file-exists",
+        "/srv/coloring-pages-content/inbox/<id>-<index>.png-if-exact-regular-file-exists",
+        "/srv/coloring-pages-content/inbox/replacement-<32-hex>-<id>-<index>.png-if-exact-regular-file-exists"
       ],
       "directory_shape": "direct-child-real-directory-containing-direct-regular-files-only",
       "max_files": 128,
@@ -345,6 +347,39 @@
       "automatic_rollback": false,
       "automatic_cleanup": false,
       "interrupted_state": "delete-prepared-visible-manual-review-only"
+    },
+    "direct_delete": {
+      "endpoint": "POST /api/catalog/delete",
+      "source_state": "live-catalog",
+      "confirmation": [
+        "exact-id",
+        "literal-DELETE"
+      ],
+      "requires_current_catalog_if_match": true,
+      "shared_lock": "/srv/coloring-pages-content/state/drive-ingest/.lock",
+      "transition": [
+        "delete-prepared",
+        "deleted"
+      ],
+      "persist_delete_prepared_before_file_mutation": true,
+      "exact_targets": [
+        "/srv/coloring-pages-content/originals/<id>/",
+        "/srv/coloring-pages-content/public/media/<id>/",
+        "/srv/coloring-pages-content/inbox/<id>.png-if-exact-regular-file-exists",
+        "/srv/coloring-pages-content/inbox/<id>-<index>.png-if-exact-regular-file-exists",
+        "/srv/coloring-pages-content/inbox/replacement-<32-hex>-<id>-<index>.png-if-exact-regular-file-exists"
+      ],
+      "directory_shape": "direct-child-real-directory-containing-direct-regular-files-only",
+      "max_files": 128,
+      "max_total_bytes": 1073741824,
+      "archive_tombstone_deleted": false,
+      "drive_deleted": false,
+      "bulk_delete": false,
+      "automatic_retry": false,
+      "automatic_rollback": false,
+      "automatic_cleanup": false,
+      "interrupted_state": "delete-prepared-visible-manual-review-only",
+      "owner_decision": "2026-12-27 catalog button is Delete, not Archive; revised and multi-page entries are deletable, replacement ledger retained as private history"
     },
     "id_reservation": {
       "live_catalog_ids": true,
