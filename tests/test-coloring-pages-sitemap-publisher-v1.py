@@ -87,7 +87,7 @@ class PublisherTests(unittest.TestCase):
         data = VENDOR_PATH.read_bytes()
         self.assertEqual(mod.generator_blob(data), mod.GENERATOR_GIT_BLOB)
         self.assertEqual(mod.GENERATOR_GIT_BLOB,
-                         "8440272cf5c8e152ec7ebc0131a82db13a61ea83")
+                         "1dc4f79db76cdb52caf8d276db424014a3ba3a70")
 
     def test_read_only_preflight_creates_nothing(self):
         result = self.run_check()
@@ -109,7 +109,7 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.paths.sitemap.stat().st_mode), 0o644)
         self.assertFalse(self.paths.stage.exists())
         self.assertIn(b"<urlset", self.paths.sitemap.read_bytes())
-        self.assertIn(b"https://ausmalwiese.de/detail.html?id=1234567", self.paths.sitemap.read_bytes())
+        self.assertIn(b"https://ausmalwiese.de/detail?id=1234567", self.paths.sitemap.read_bytes())
         for route in (b"tiere", b"fahrzeuge", b"alphabet", b"lernen", b"figuren", b"jahreszeiten", b"essen-natur"):
             self.assertIn(b"https://ausmalwiese.de/" + route, self.paths.sitemap.read_bytes())
         self.assertIn(b"https://ausmalwiese.de/herbst", self.paths.sitemap.read_bytes())
@@ -126,7 +126,7 @@ class PublisherTests(unittest.TestCase):
             "/en/", "/en/preschool", "/en/animals", "/en/vehicles", "/en/alphabet",
             "/en/learning", "/en/characters", "/en/seasons", "/en/food-and-nature",
             "/en/autumn", "/en/halloween", "/en/christmas", "/en/winter", "/en/advent", "/en/summer", "/en/spring", "/en/easter", "/en/flowers", "/en/sports", "/en/unicorns", "/en/dinosaurs", "/en/farm", "/en/fruit", "/en/vegetables", "/en/sea-animals", "/en/space", "/en/numbers", "/en/wild-animals", "/en/letters", "/en/st-martins-day", "/en/people", "/en/pets", "/en/block-world", "/en/jobs", "/en/cutting-out", "/en/dancing", "/en/cars", "/en/dragons", "/en/construction-vehicles", "/en/germany", "/en/babies", "/en/fairy-tales", "/en/weather", "/en/emergency-vehicles", "/en/transportation", "/en/st-nicholas-day", "/en/cakes-and-sweets", "/en/reading", "/en/back-to-school", "/en/calendar.html",
-            "/detail.html?id=1234567", "/detail.html?id=7654321", "/detail.html?id=abc-legacy",
+            "/detail?id=1234567", "/detail?id=7654321", "/detail?id=abc-legacy",
         )]
         locs = [url[0].text for url in mod.ET.fromstring(xml)]
         self.assertEqual(locs, expected)
@@ -146,14 +146,14 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(result["urls"], 103)
         root = mod.ET.fromstring(self.paths.sitemap.read_bytes())
         entries = [(url[0].text, len(url) - 1) for url in root]
-        german = mod.ORIGIN + "/detail.html?id=1234567"
-        english = mod.ORIGIN + "/en/detail.html?id=1234567"
+        german = mod.ORIGIN + "/detail?id=1234567"
+        english = mod.ORIGIN + "/en/detail?id=1234567"
         index = [loc for loc, _ in entries].index(german)
         # loc is followed by the three hreflang alternates and the
         # activity's preview image on both pair members.
         self.assertEqual(entries[index][1], 4)
         self.assertEqual(entries[index + 1], (english, 4))
-        self.assertNotIn(mod.ORIGIN + "/en/detail.html?id=7654321",
+        self.assertNotIn(mod.ORIGIN + "/en/detail?id=7654321",
                          [loc for loc, _ in entries])
 
     def test_missing_or_empty_english_title_gets_no_english_detail(self):
@@ -173,13 +173,13 @@ class PublisherTests(unittest.TestCase):
         xml = mod.invoke_generator(self.generator, self.paths.catalog, self.catalog_sha)
         previews = mod.expected_previews(self.records)
         forged = xml.replace(
-            b"<loc>https://ausmalwiese.de/detail.html?id=7654321</loc>",
-            b"<loc>https://ausmalwiese.de/en/detail.html?id=7654321</loc>")
+            b"<loc>https://ausmalwiese.de/detail?id=7654321</loc>",
+            b"<loc>https://ausmalwiese.de/en/detail?id=7654321</loc>")
         self.assertNotEqual(forged, xml)
         with self.assertRaisesRegex(mod.Block, "URL set invalid"):
             mod.validate_xml(forged, previews)
         dropped = re.sub(
-            rb"  <url><loc>https://ausmalwiese\.de/en/detail\.html\?id=1234567</loc>.*?</url>\n",
+            rb"  <url><loc>https://ausmalwiese\.de/en/detail\?id=1234567</loc>.*?</url>\n",
             b"", xml)
         self.assertNotEqual(dropped, xml)
         with self.assertRaisesRegex(mod.Block, "URL set invalid"):
@@ -234,9 +234,9 @@ class PublisherTests(unittest.TestCase):
                                 if child.tag == mod.IMAGE_NS + "image"] for url in root}
         self.assertEqual(out["urls"], 102)
         self.assertTrue(all(not images[url] for url in mod.STATIC_URLS))
-        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=7654321"],
+        self.assertEqual(images[mod.ORIGIN + "/detail?id=7654321"],
                          [mod.ORIGIN + p1, mod.ORIGIN + p2])
-        self.assertEqual(images[mod.ORIGIN + "/detail.html?id=1234567"],
+        self.assertEqual(images[mod.ORIGIN + "/detail?id=1234567"],
                          [mod.ORIGIN + "/media/1234567/preview.webp"])
         self.assertNotIn(b"thumb.webp", xml)
         self.assertNotIn(b"print.png", xml)

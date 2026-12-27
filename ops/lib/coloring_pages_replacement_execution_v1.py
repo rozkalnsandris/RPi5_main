@@ -18,10 +18,10 @@ LEDGER = 'state/activity-page-replacement'
 RESERVATION = 'state/drive-ingest/' + ROOT_NAME
 ADMIN = 'state/admin-publish/page-replacements'
 # Exact coloring-pages source-only fixture bundle; never an installed operator.
-ACTUAL_BASE = '394fb5b402f646f7a80e5c1d171b42ea90533b6e'
+ACTUAL_BASE = '1ec9e8b23a259b4947b3cad95ce8883cf618a60a'
 ACTUAL_FIXTURE = REPO / 'tests/fixtures/coloring-pages-replacement'
 ACTUAL_PINS = {
-    'tools/coloring_pages_replacement_dispatch.py': 'de8a3678f5ac5f29576d03739234ed8026b9ee06f0ef008bbd1aa5348766d9ad',
+    'tools/coloring_pages_replacement_dispatch.py': '6be378eca4809ba5a5e6f2517d468ef33763e5f8286ec3f012a9f9d0c613206d',
     'tools/coloring_pages_replacement_writer.py': '6b9cebce5b88311be1708424d72608a5d59414e7faf866838581d30739ff3384',
     'tools/coloring-pages-import': '33c41bb86aa4d0edb55cd2ab872be67d3a3349a8b1b5bc41a9c218a720ca7a80',
     'tools/coloring-pages-print-master': 'f0f8b307b837eb11ccf116ed4d62ca3230cb98fd27d5b711c1a4a93d7379a064',
@@ -31,7 +31,7 @@ ACTUAL_PINS = {
     'metadata/topics.json': 'ef0cd7b05073017a4dfac57676855d7a681269c1c3df8bc1610adf1efc2a02a5',
     'requirements-build.txt': 'ae3337e5ae362bf1fad83355272ff595b58aae13d7a7ac67617f6f3161fa0c07',
 }
-WRITER_SOURCE = 'fff6018759fd1b14225c60193724f4b04f4223321263eb8deccce77f7bad9eab'
+WRITER_SOURCE = '478967f321d924b6912b76644289c4dfb633e11a2c10bd86d347ff7c9e6a7baf'
 EXCLUDED = frozenset("""3398005 2997759 8100589 8203063 5302250 6266418
 0678119 0901643 2314419 2775405 2889626 3798896
 7297970 6815543 5809727 0613080 1377848 2381761
@@ -43,8 +43,8 @@ SOURCE_PINS = {
     'category-topic-projection': {'scripts/ausmalwiese_category_topic_public_projection_v1.py': '9ba5589a356a1b1910643fa7abbdf670e6dfe1d66e3c21834baaa22b211845c2'},
     'taxonomy-expansion': {'scripts/ausmalwiese_taxonomy_expansion_apply_v1.py': '59da303548bf162776cabe82273aa086f10fe3c8b8a12317990239dd2c277e62'},
     'bulk-links': {'scripts/ausmalwiese-category-topic-links-bulk-v1.py': '1792d307ac0d207e87f556e9f79a01cbadabd62a6cb4abc9edd474dcf4410363'},
-    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': '7ee9fb063e1a52e1a3bd167775d5d429a1c9c768deb5158c28d0c8a8f98c8f21'},
-    'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': 'b4db332c9d9b4f9a51637b5fd6e9b27f2c354a83b58041646ad980d2e90fcab1'},
+    'drive-ingest-pinned': {'ops/bin/coloring-pages-drive-ingest': 'c33453c1d1b0ca68d49174a9537ec9e69933f197a855f4c0667af6fb56527155'},
+    'sitemap-publish-pinned': {'ops/bin/coloring-pages-sitemap-publish': 'c605ae2c2dd55d2746a09426ea86049b96ee1189a000fc31b1bace9c68380eeb'},
     'sitemap-writer-gate-pinned': {'ops/bin/ausmalwiese-sitemap-writer-gate': '8c75c8eec91478f07055fb69f394120e85dee24bb164c1afd9cd8980b8613a5b'},
     'catalog-hide-pinned': {'ops/bin/ausmalwiese-catalog-hide': '3964bfb81c87e7637ee7091f12036ec9828e2bb755439af91530d3749c631218'},
     'catalog-hide-alphabet-pinned': {'ops/bin/ausmalwiese-catalog-hide-alphabet-nr-20261021': '6cea35a4cdd7f14b41917a0b833e61efe0db3f030b1b54ddd2c799547475713a'},

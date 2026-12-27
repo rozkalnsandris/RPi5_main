@@ -919,8 +919,8 @@ SITEMAP_GATE_BYTES = b"coloring-pages-sitemap-post-publish-v1\n"
 SITEMAP_PUBLISHER = Path("/usr/local/bin/coloring-pages-sitemap-publish")
 SITEMAP_GENERATOR = Path("/usr/local/share/coloring-pages/coloring-pages-sitemap")
 # Candidate pin: paired reservation-guarded publisher; legacy install remains separately gated.
-SITEMAP_OPERATOR_BLOB = "77b9aa6c6fab3ffcf49574fd9a80f4b4b9ed2217"
-SITEMAP_GENERATOR_BLOB = "8440272cf5c8e152ec7ebc0131a82db13a61ea83"
+SITEMAP_OPERATOR_BLOB = "488b3fb8a17d467346ece140e49183c9b7ee1574"
+SITEMAP_GENERATOR_BLOB = "1dc4f79db76cdb52caf8d276db424014a3ba3a70"
 SITEMAP_ROOT_DIRS = (
     Path("/usr/local"),
     Path("/usr/local/bin"),
