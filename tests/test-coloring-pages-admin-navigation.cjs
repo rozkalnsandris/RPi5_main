@@ -116,7 +116,7 @@ function harness() {
     console,
     fetch:async(url,options={})=>{
       calls.push({url,options});
-      if(["/api/catalog/edit","/api/catalog/archive","/api/catalog/restore","/api/archive/delete"].includes(url))return {ok:state.status===200,status:state.status,json:async()=>state.status===200?({status:"ok",deleted_file_count:1}):({error:"stale"})};
+      if(["/api/catalog/edit","/api/catalog/archive","/api/catalog/delete","/api/catalog/restore","/api/archive/delete"].includes(url))return {ok:state.status===200,status:state.status,json:async()=>state.status===200?({status:"ok",deleted_file_count:1}):({error:"stale"})};
       if(url==="/api/catalog"){
         const fails=!!state.usageReadFails;
         if(state.usageHold&&options.cache!=="no-store")await new Promise(resolve=>state.pendingUsage.push(resolve));
@@ -1066,11 +1066,11 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.equal(h.state.confirmText,"You have unsaved changes. Leave this page?");
   h.go("archive");assert.equal(h.s.location.hash,"#edit/0000001");assert.equal(h.ids.editTitle.value,"Unsaved");
   h.state.confirm=true;h.go("archive");assert.equal(h.s.currentRoute,"archive");
-  await h.s.archiveCatalogEntry(h.state.entries[0]);assert.match(h.state.prompts.at(-1),/^Archiving hides this entry/);
+  await h.s.deleteCatalogEntry(h.state.entries[0]);assert.match(h.state.prompts.at(-1),/^PERMANENT DELETION/);
   await h.s.restoreArchiveEntry(h.state.entries[0]);assert.match(h.state.prompts.at(-1),/^Restoring returns this entry/);
   h.state.answers=[h.state.entries[0].id,null];
   await h.s.permanentDeleteArchiveEntry(h.state.entries[0]);assert.match(h.state.prompts.at(-2),/^PERMANENT DELETION/);assert.equal(h.state.prompts.at(-1),"Second confirmation: type DELETE exactly");
-  assert.equal(h.calls.filter(x=>["/api/catalog/archive","/api/catalog/restore","/api/archive/delete"].includes(x.url)).length,0,"cancelled confirmations do not write");
+  assert.equal(h.calls.filter(x=>["/api/catalog/archive","/api/catalog/delete","/api/catalog/restore","/api/archive/delete"].includes(x.url)).length,0,"cancelled confirmations do not write");
   h.go("edit/does-not-exist");assert.equal(h.layout.hidden,true);assert.equal(h.ids.editMissing.hidden,false);
   h.go("unknown");assert.equal(h.s.currentRoute,"overview");
   h.go("catalog");h.skip.onclick({preventDefault(){}});assert.equal(h.s.currentRoute,"catalog");assert.equal(h.ids.main.focused,true);
@@ -1086,8 +1086,8 @@ async function managerReady(h){await h.s.refreshTaxonomyManagers();await h.s.cat
   assert.equal(JSON.parse(saved.options.body).taxonomy_sha256,"b".repeat(64));
   assert.equal(h.s.location.hash,"catalog");assert.match(h.ids.catalogFeedback.textContent,/saved/);
 
-  h.go("catalog");h.s.err("old catalog error");assert.equal(h.ids.error.style.display,"block");h.state.answers=[h.state.entries[0].id];await h.s.archiveCatalogEntry(h.state.entries[0]);
-  const archived=h.calls.findLast(x=>x.url==="/api/catalog/archive");assert.equal(archived.options.headers["If-Match"],'"'+h.state.catalogSha+'"');assert.equal(h.ids.error.style.display,"none");
+  h.go("catalog");h.s.err("old catalog error");assert.equal(h.ids.error.style.display,"block");h.state.answers=[h.state.entries[0].id,"DELETE"];await h.s.deleteCatalogEntry(h.state.entries[0]);
+  const deleted=h.calls.findLast(x=>x.url==="/api/catalog/delete");assert.equal(deleted.options.headers["If-Match"],'"'+h.state.catalogSha+'"');assert.equal(JSON.parse(deleted.options.body).confirm_phrase,"DELETE");assert.equal(h.ids.error.style.display,"none");
   h.s.err("route-local error");h.go("archive");assert.equal(h.ids.error.style.display,"none");
   h.go("catalog");h.go("edit/0000002");h.ids.editTitle.value="Keep my draft";h.state.status=412;
   await h.ids.editForm.onsubmit({preventDefault(){}});

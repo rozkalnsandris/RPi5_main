@@ -271,54 +271,58 @@ class AdminGuards(unittest.TestCase):
         cls.admin = importlib.util.module_from_spec(spec)
         loader.exec_module(cls.admin)
 
-    def test_legacy_and_revision_guard(self):
+    def test_revised_entry_has_no_legacy_lifecycle_guard(self):
+        # Owner decision 2026-12-27: revised/versioned activities can be
+        # archived, restored and deleted; the old guard functions are gone.
         admin = self.admin
-        with tempfile.TemporaryDirectory() as name:
-            root = Path(name)
-            lock = root / 'state/drive-ingest/.lock'
-            lock.parent.mkdir(parents=True)
-            entry = {'id': ID, 'print': f'/media/{ID}/print.png'}
-            with patch.object(admin, 'PUBLISH_LOCK', lock):
-                admin.require_legacy_lifecycle(entry)
-                pages = [{'print': f'/media/{ID}/print-{i}.png', 'preview': f'/media/{ID}/preview-{i}.webp'} for i in (1, 2)]
-                admin.require_legacy_lifecycle({'id': ID, 'pages': pages})
-                pages[1]['print'] = f'/media/{ID}/print-2-' + 'a' * 64 + '.png'
-                pages[1]['preview'] = f'/media/{ID}/preview-2-' + 'b' * 64 + '.webp'
-                with self.assertRaises(admin.Stop):
-                    admin.require_legacy_lifecycle({'id': ID, 'pages': pages})
-                (root / LEDGER).symlink_to(root / 'missing')
-                with self.assertRaises(admin.Stop):
-                    admin.require_legacy_lifecycle(entry)
+        self.assertFalse(hasattr(admin, 'require_legacy_lifecycle'))
+        self.assertFalse(hasattr(admin, 'require_legacy_delete_inventory'))
+        source = (ROOT / 'ops/bin/coloring-pages-admin-publish').read_text()
+        self.assertNotIn('page revision ledger requires reviewed lifecycle integration', source)
 
-    def test_delete_inventory_orphan_and_legacy(self):
+    def test_delete_inbox_files_collects_single_indexed_and_replacement(self):
         admin = self.admin
         with tempfile.TemporaryDirectory() as name:
             inbox = Path(name)
-            entry = {'id': ID}
-            originals = {'files': [{'name': 'source.png'}]}
-            media = {'files': [{'name': n} for n in ('print.png', 'preview.webp', 'thumb.webp')]}
+            for fname, raw in ((f'{ID}.png', b'a'), (f'{ID}-1.png', b'b'),
+                               (f'{ID}-3.png', b'c'),
+                               ('replacement-' + 'a' * 32 + f'-{ID}-1.png', b'd'),
+                               ('replacement-' + 'b' * 32 + '-7654321-1.png', b'other'),
+                               (f'{ID}-notes.txt', b'not-an-inbox-png')):
+                (inbox / fname).write_bytes(raw)
             with patch.object(admin, 'INBOX', inbox):
-                admin.require_legacy_delete_inventory(entry, originals, media)
-                media['files'].append({'name': 'print-1-' + 'a' * 64 + '.png'})
-                with self.assertRaises(admin.Stop):
-                    admin.require_legacy_delete_inventory(entry, originals, media)
-                media['files'].pop()
-                (inbox / ('replacement-' + 'a' * 32 + f'-{ID}-1.png')).touch()
-                with self.assertRaises(admin.Stop):
-                    admin.require_legacy_delete_inventory(entry, originals, media)
+                files = admin.inspect_delete_inbox_files(ID)
+                self.assertEqual([f['name'] for f in files],
+                                 [f'{ID}-1.png', f'{ID}-3.png', f'{ID}.png',
+                                  'replacement-' + 'a' * 32 + f'-{ID}-1.png'])
+                admin.delete_validated_inbox_files(ID, files)
+                self.assertEqual(sorted(x.name for x in inbox.iterdir()),
+                                 [f'{ID}-notes.txt',
+                                  'replacement-' + 'b' * 32 + '-7654321-1.png'])
 
-    def test_guards_precede_lifecycle_mutation_and_indexed_refusal_remains(self):
+    def test_delete_inbox_files_rejects_tampered_file(self):
+        admin = self.admin
+        with tempfile.TemporaryDirectory() as name:
+            inbox = Path(name)
+            target = inbox / f'{ID}.png'
+            target.write_bytes(b'original')
+            with patch.object(admin, 'INBOX', inbox):
+                files = admin.inspect_delete_inbox_files(ID)
+                target.write_bytes(b'tampered!')
+                with self.assertRaises(admin.Stop):
+                    admin.delete_validated_inbox_files(ID, files)
+                self.assertTrue(target.exists())
+
+    def test_delete_preflight_precedes_mutation(self):
         source = (ROOT / 'ops/bin/coloring-pages-admin-publish').read_text()
-        for method, first_write in (('handle_catalog_archive', 'write_json_child('),
-                                    ('handle_catalog_restore', 'write_catalog('),
-                                    ('handle_archive_delete', 'write_json_child(')):
+        for method in ('handle_archive_delete', 'handle_catalog_delete'):
             section = source.split(f'    def {method}(self):', 1)[1].split('\n    def ', 1)[0]
-            self.assertLess(section.index('require_legacy_lifecycle('), section.index(first_write))
-            self.assertLess(section.index('with acquire_catalog_lock()'), section.index('require_legacy_lifecycle('))
-        delete = source.split('    def handle_archive_delete(self):', 1)[1].split('\n    def ', 1)[0]
-        self.assertLess(delete.index('require_legacy_delete_inventory('), delete.index('write_json_child('))
-        self.assertLess(delete.index('multi-page permanent deletion requires reviewed indexed inbox support'),
-                        delete.index('write_json_child('))
+            self.assertLess(section.index('inspect_delete_directory('), section.index('write_json_child('))
+            self.assertLess(section.index('inspect_delete_inbox_files('), section.index('write_json_child('))
+            self.assertLess(section.index('with acquire_catalog_lock()'), section.index('inspect_delete_inbox_files('))
+        for method in ('handle_catalog_archive', 'handle_catalog_restore'):
+            section = source.split(f'    def {method}(self):', 1)[1].split('\n    def ', 1)[0]
+            self.assertNotIn('require_legacy_lifecycle(', section)
 
     def test_reviewed_backup_and_publication_source_pins(self):
         pins = {

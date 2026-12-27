@@ -1998,68 +1998,75 @@ def reserved_ids() -> set[str]:
     return {entry["id"] for entry in live} | archive_reserved_ids()
 
 
-def require_legacy_lifecycle(entry):
-    """The installed ADMIN contract cannot yet interpret a revision ledger."""
-    page_id = validate_catalog_id(entry.get('id'))
-    ledger = PUBLISH_LOCK.parent.parent / 'activity-page-replacement'
-    try:
-        ledger.lstat()
-    except FileNotFoundError:
-        pass
-    else:
-        # Unrelated unrevised IDs keep their original lifecycle path. The
-        # versioned target's retained private ledger is never moved or deleted.
-        info=ledger.lstat()
-        if (CONTENT!=Path('/srv/coloring-pages-content') or not replacement_available()
-                or not stat.S_ISDIR(info.st_mode) or ledger.resolve(strict=True)!=ledger
-                or (info.st_uid,info.st_gid)!=owner_ids()
-                or stat.S_IMODE(info.st_mode)!=0o700
-                or os.path.lexists(ledger/page_id)):
-            stop('page revision ledger requires reviewed lifecycle integration')
-    if 'pages' in entry:
-        pages = activity_pages(entry)
-        if pages is None:
-            stop('ambiguous activity pointers require reviewed lifecycle integration')
-        for index, page in enumerate(pages, 1):
-            if any(page.get(role) != f'/media/{page_id}/{role}-{index}.{ext}'
-                   for role, ext in (('print', 'png'), ('preview', 'webp'))):
-                stop('revised activity requires reviewed lifecycle integration')
-        aliases = {'print': pages[0]['print'], 'preview': pages[0]['preview'],
-                   'thumb': f'/media/{page_id}/thumb.webp'}
-    else:
-        aliases = {role: f'/media/{page_id}/{role}.{ext}' for role, ext in
-                   (('print', 'png'), ('preview', 'webp'), ('thumb', 'webp'))}
-    if any(entry.get(role) not in (None, path) for role, path in aliases.items()):
-        stop('ambiguous or revised media alias requires reviewed lifecycle integration')
+def inspect_delete_inbox_files(page_id: str) -> list[dict]:
+    """All inbox files that belong to one page, validated for deletion.
 
-
-def require_legacy_delete_inventory(entry, originals, media):
-    """Reject orphan revision evidence even when its private ledger is missing."""
-    page_id = validate_catalog_id(entry.get('id'))
-    count = len(entry['pages']) if 'pages' in entry else 1
-    suffixes = [''] if count == 1 else [f'-{i}' for i in range(1, count + 1)]
-    original_names = {f'source{s}.png' for s in suffixes}
-    media_names = {'thumb.webp'} | {f'{role}{s}.{ext}' for s in suffixes for role, ext in
-                                  (('print', 'png'), ('preview', 'webp'))}
-    if ({item['name'] for item in originals['files']} != original_names
-            or {item['name'] for item in media['files']} != media_names):
-        stop('unknown or revised delete inventory requires reviewed lifecycle integration')
+    Covers the single ``<id>.png``, indexed multi-page ``<id>-<n>.png``
+    files and retained ``replacement-*-<id>-<n>.png`` copies.  Versioned
+    media/original filenames need no name allowlist: they live inside the
+    per-page directories that inspect_delete_directory validates as a
+    whole.  The private replacement ledger under
+    state/activity-page-replacement is retained history, not page
+    content, and is never deleted here; it does not block archiving,
+    restoring or deleting the page (owner decision 2026-12-27).
+    """
+    page_id = validate_catalog_id(page_id)
+    names = [f"{page_id}.png"] + [f"{page_id}-{index}.png" for index in range(1, 13)]
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        fd = os.open(INBOX, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        root_fd = os.open(INBOX, flags)
     except FileNotFoundError:
-        return
+        return []
     try:
-        with os.scandir(fd) as entries:
+        replacement_pattern = re.compile(
+            r"replacement-[0-9a-f]{32}-" + re.escape(page_id) + r"-[0-9]+\.png")
+        with os.scandir(root_fd) as entries:
             for i, item in enumerate(entries):
                 if i >= 100000:
-                    stop('delete inbox revision inventory exceeds safe bound')
-                if item.name.startswith('replacement-') and f'-{page_id}-' in item.name:
-                    stop('replacement inbox history requires reviewed lifecycle integration')
-        current, held = INBOX.lstat(), os.fstat(fd)
+                    stop("delete inbox inventory exceeds safe bound")
+                if replacement_pattern.fullmatch(item.name):
+                    names.append(item.name)
+        current, held = INBOX.lstat(), os.fstat(root_fd)
         if (current.st_dev, current.st_ino) != (held.st_dev, held.st_ino):
-            stop('delete inbox revision inventory changed')
+            stop("delete inbox inventory changed")
+        files = []
+        for name in sorted(set(names)):
+            try:
+                st = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid()
+                    or st.st_gid != os.getegid() or st.st_size <= 0
+                    or st.st_size > MAX_DELETE_BYTES):
+                stop("delete inbox file metadata is unsafe")
+            files.append({"name": name, "size": st.st_size, "bytes": st.st_size,
+                          "dev": st.st_dev, "ino": st.st_ino,
+                          "ctime_ns": st.st_ctime_ns, "mtime_ns": st.st_mtime_ns})
+        return files
     finally:
-        os.close(fd)
+        os.close(root_fd)
+
+
+def delete_validated_inbox_files(page_id: str, inventories: list[dict]) -> None:
+    page_id = validate_catalog_id(page_id)
+    if not inventories:
+        return
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    root_fd = os.open(INBOX, flags)
+    try:
+        for item in inventories:
+            st = os.stat(item["name"], dir_fd=root_fd, follow_symlinks=False)
+            if (not stat.S_ISREG(st.st_mode)
+                    or (st.st_dev, st.st_ino) != (item["dev"], item["ino"])
+                    or st.st_ctime_ns != item["ctime_ns"]
+                    or st.st_mtime_ns != item["mtime_ns"]
+                    or st.st_size != item["size"]
+                    or st.st_uid != os.geteuid() or st.st_gid != os.getegid()):
+                stop("delete inbox file changed after preflight")
+        for item in inventories:
+            os.unlink(item["name"], dir_fd=root_fd)
+    finally:
+        os.close(root_fd)
 
 
 def inspect_delete_directory(root: Path, page_id: str) -> dict:
@@ -4105,6 +4112,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.handle_catalog_restore()
             if path == "/api/archive/delete":
                 return self.handle_archive_delete()
+            if path == "/api/catalog/delete":
+                return self.handle_catalog_delete()
             self.send_error_json(404, "not found")
         except ReplacementHTTP as exc:
             self.send_error_json(exc.status, str(exc))
@@ -4290,7 +4299,6 @@ class Handler(BaseHTTPRequestHandler):
             if archive_record_exists(page_id):
                 stop("archive record already exists for id")
             entry = validate_catalog_entry(catalog[indexes[0]])
-            require_legacy_lifecycle(entry)
             archived_at = int(time.time())
             prepared = {
                 "schema": "rozkalns.rpi5-main.coloring-pages-admin-archive.v1",
@@ -4348,7 +4356,6 @@ class Handler(BaseHTTPRequestHandler):
             if record["state"] not in {"prepared", "archived"}:
                 stop("archive record is not restorable")
             entry = validate_catalog_entry(record["entry"])
-            require_legacy_lifecycle(entry)
             catalog.append(entry)
             new_sha256 = write_catalog(catalog, current_sha256)
             record.update(
@@ -4399,28 +4406,20 @@ class Handler(BaseHTTPRequestHandler):
             record = load_archive_record(page_id)
             if record["state"] != "archived":
                 stop("only a fully archived item can be permanently deleted")
-            require_legacy_lifecycle(record["entry"])
-
-            # The legacy delete contract does not authorize indexed inbox deletion.
-            # Refuse before any delete-prepared record or file write if such files remain.
-            if record["entry"].get("pages") and any(
-                select_existing_child(INBOX, f"{page_id}-{index}.png", directory=False) is not None
-                for index in range(1, 13)
-            ):
-                stop("multi-page permanent deletion requires reviewed indexed inbox support")
             original_inventory = inspect_delete_directory(ORIGINALS, page_id)
             media_inventory = inspect_delete_directory(MEDIA, page_id)
-            require_legacy_delete_inventory(record["entry"], original_inventory, media_inventory)
-            inbox_inventory = inspect_delete_inbox(page_id)
+            inbox_files = inspect_delete_inbox_files(page_id)
+            inbox_file_count = len(inbox_files)
+            inbox_byte_count = sum(item["bytes"] for item in inbox_files)
             deleted_file_count = (
                 original_inventory["file_count"]
                 + media_inventory["file_count"]
-                + inbox_inventory["file_count"]
+                + inbox_file_count
             )
             deleted_byte_count = (
                 original_inventory["bytes"]
                 + media_inventory["bytes"]
-                + inbox_inventory["bytes"]
+                + inbox_byte_count
             )
             if deleted_file_count <= 0 or deleted_file_count > MAX_DELETE_FILES or deleted_byte_count > MAX_DELETE_BYTES:
                 stop("delete inventory exceeds safe bound")
@@ -4438,8 +4437,8 @@ class Handler(BaseHTTPRequestHandler):
                         "bytes": media_inventory["bytes"],
                     },
                     "inbox": {
-                        "file_count": inbox_inventory["file_count"],
-                        "bytes": inbox_inventory["bytes"],
+                        "file_count": inbox_file_count,
+                        "bytes": inbox_byte_count,
                     },
                     "total_file_count": deleted_file_count,
                     "total_bytes": deleted_byte_count,
@@ -4458,7 +4457,7 @@ class Handler(BaseHTTPRequestHandler):
 
             delete_validated_directory(MEDIA, page_id, media_inventory)
             delete_validated_directory(ORIGINALS, page_id, original_inventory)
-            delete_validated_inbox(page_id, inbox_inventory)
+            delete_validated_inbox_files(page_id, inbox_files)
 
             record.update(
                 state="deleted",
@@ -4487,6 +4486,124 @@ class Handler(BaseHTTPRequestHandler):
                 "tombstone_retained": True,
             },
             {"ETag": catalog_etag(current_sha256)},
+        )
+
+    def handle_catalog_delete(self):
+        """Permanently delete a live catalog entry in one confirmed step.
+
+        Owner decision 2026-12-27: the catalog button is Delete, not
+        Archive.  Preflight validates every file before any mutation;
+        the delete-prepared tombstone is persisted before the catalog
+        removal and file deletion, exactly like the archived delete.
+        """
+        expected_sha256 = self.expected_catalog_sha256()
+        raw = self.read_request_json()
+        if not isinstance(raw, dict) or set(raw) != {"id", "confirm_id", "confirm_phrase"}:
+            stop("catalog delete request keys are invalid")
+        page_id = validate_catalog_id(raw["id"])
+        if raw["confirm_id"] != page_id or raw["confirm_phrase"] != DELETE_CONFIRM:
+            stop("catalog delete confirmation is invalid")
+        with acquire_catalog_lock():
+            catalog, current_sha256 = load_catalog()
+            if current_sha256 != expected_sha256:
+                self.send_error_json(412, "catalog changed; reload before deleting")
+                return
+            indexes = [index for index, entry in enumerate(catalog) if entry["id"] == page_id]
+            if len(indexes) != 1:
+                stop("catalog target does not exist exactly once")
+            if archive_record_exists(page_id):
+                if load_archive_identity(page_id)["state"] != "restored":
+                    stop("archive record already exists for id")
+            entry = validate_catalog_entry(catalog[indexes[0]])
+            original_inventory = inspect_delete_directory(ORIGINALS, page_id)
+            media_inventory = inspect_delete_directory(MEDIA, page_id)
+            inbox_files = inspect_delete_inbox_files(page_id)
+            inbox_file_count = len(inbox_files)
+            inbox_byte_count = sum(item["bytes"] for item in inbox_files)
+            deleted_file_count = (
+                original_inventory["file_count"]
+                + media_inventory["file_count"]
+                + inbox_file_count
+            )
+            deleted_byte_count = (
+                original_inventory["bytes"]
+                + media_inventory["bytes"]
+                + inbox_byte_count
+            )
+            if deleted_file_count <= 0 or deleted_file_count > MAX_DELETE_FILES or deleted_byte_count > MAX_DELETE_BYTES:
+                stop("delete inventory exceeds safe bound")
+            now = int(time.time())
+            record = {
+                "schema": "rozkalns.rpi5-main.coloring-pages-admin-archive.v1",
+                "id": page_id,
+                "state": "delete-prepared",
+                "archived_at": now,
+                "catalog_before_sha256": current_sha256,
+                "entry": entry,
+                "delete_started_at": now,
+                "delete_inventory": {
+                    "originals": {
+                        "file_count": original_inventory["file_count"],
+                        "bytes": original_inventory["bytes"],
+                    },
+                    "media": {
+                        "file_count": media_inventory["file_count"],
+                        "bytes": media_inventory["bytes"],
+                    },
+                    "inbox": {
+                        "file_count": inbox_file_count,
+                        "bytes": inbox_byte_count,
+                    },
+                    "total_file_count": deleted_file_count,
+                    "total_bytes": deleted_byte_count,
+                },
+            }
+            write_json_child(ARCHIVE, f"{page_id}.json", record, trusted_root=ARCHIVE)
+            audit(
+                "catalog_delete_started",
+                level="WARNING",
+                page_id=page_id,
+                action="delete",
+                archive_state="delete-prepared",
+                deleted_file_count=deleted_file_count,
+                deleted_byte_count=deleted_byte_count,
+            )
+            del catalog[indexes[0]]
+            new_sha256 = write_catalog(catalog, current_sha256)
+            delete_validated_directory(MEDIA, page_id, media_inventory)
+            delete_validated_directory(ORIGINALS, page_id, original_inventory)
+            delete_validated_inbox_files(page_id, inbox_files)
+            record.update(
+                state="deleted",
+                deleted_at=int(time.time()),
+                catalog_after_sha256=new_sha256,
+                deleted_file_count=deleted_file_count,
+                deleted_byte_count=deleted_byte_count,
+            )
+            write_json_child(ARCHIVE, f"{page_id}.json", record, trusted_root=ARCHIVE)
+            audit(
+                "catalog_delete",
+                level="WARNING",
+                page_id=page_id,
+                action="delete",
+                archive_state="deleted",
+                deleted_file_count=deleted_file_count,
+                deleted_byte_count=deleted_byte_count,
+            )
+        sitemap_status, sitemap_phase = sitemap_best_effort()
+        return self.send_json(
+            200,
+            {
+                "status": "deleted",
+                "id": page_id,
+                "catalog_sha256": new_sha256,
+                "sitemap_status": sitemap_status,
+                "sitemap_phase": sitemap_phase,
+                "deleted_file_count": deleted_file_count,
+                "deleted_byte_count": deleted_byte_count,
+                "tombstone_retained": True,
+            },
+            {"ETag": catalog_etag(new_sha256)},
         )
 
     def handle_upload(self):
