@@ -870,29 +870,33 @@ html{scroll-padding-bottom:150px}
 <section class="stats-summary" aria-label="Summary">
       <div class="container stats-kpi-grid">
         <article class="stats-kpi">
-          <span class="stats-kpi-icon" aria-hidden="true">🖨️</span>
-          <div><span class="stats-kpi-label">Total print actions</span><strong data-stats-total-prints>–</strong></div>
-        </article>
-        <article class="stats-kpi">
           <span class="stats-kpi-icon" aria-hidden="true">♥</span>
           <div><span class="stats-kpi-label">Total likes</span><strong data-stats-total-likes>–</strong></div>
-        </article>
-        <article class="stats-kpi">
-          <span class="stats-kpi-icon" aria-hidden="true">🔥</span>
-          <div><span class="stats-kpi-label">Print actions in the last 7 days</span><strong data-stats-recent-prints>–</strong></div>
         </article>
         <article class="stats-kpi">
           <span class="stats-kpi-icon" aria-hidden="true">🖍️</span>
           <div><span class="stats-kpi-label">Published pages</span><strong data-stats-published-pages>–</strong></div>
         </article>
-        <article class="stats-kpi">
-          <span class="stats-kpi-icon" aria-hidden="true">▦</span>
-          <div><span class="stats-kpi-label">Printed QR link visits · total</span><strong data-stats-qr-total>–</strong><span class="stats-kpi-sub" data-stats-qr-total-split>DE – · EN –</span></div>
-        </article>
-        <article class="stats-kpi">
-          <span class="stats-kpi-icon" aria-hidden="true">↪</span>
-          <div><span class="stats-kpi-label">Printed QR link visits · 7 days</span><strong data-stats-qr-recent>–</strong><span class="stats-kpi-sub" data-stats-qr-recent-split>DE – · EN –</span></div>
-        </article>
+      </div>
+    </section>
+
+    <section class="stats-summary" aria-labelledby="print-panel-title">
+      <div class="container">
+        <div class="stats-table-heading">
+          <div>
+            <span class="stats-panel-kicker">Total · 7 days · 30 days</span>
+            <h2 id="print-panel-title">Print</h2>
+          </div>
+        </div>
+        <div class="stats-kpi-grid">
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🖨️</span><div><span class="stats-kpi-label">Print actions · total</span><strong data-stats-total-prints>–</strong></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🔥</span><div><span class="stats-kpi-label">Print actions · 7 days</span><strong data-stats-recent-prints>–</strong></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🗓️</span><div><span class="stats-kpi-label">Print actions · 30 days</span><strong data-stats-prints-30d>–</strong></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">▦</span><div><span class="stats-kpi-label">Printed QR visits · total</span><strong data-stats-qr-total>–</strong><span class="stats-kpi-sub" data-stats-qr-total-split>DE – · EN –</span></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">↪</span><div><span class="stats-kpi-label">Printed QR visits · 7 days</span><strong data-stats-qr-recent>–</strong><span class="stats-kpi-sub" data-stats-qr-recent-split>DE – · EN –</span></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">▦</span><div><span class="stats-kpi-label">Printed QR visits · 30 days</span><strong data-stats-qr-30d>–</strong><span class="stats-kpi-sub" data-stats-qr-30d-split>DE – · EN –</span></div></article>
+        </div>
+        <p class="stats-note">Print actions and printed-QR link visits in one place. The QR language split counts from 27 Dec 2026; earlier QR visits are included in the total without a language.</p>
       </div>
     </section>
 
@@ -2626,11 +2630,12 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
   }
   function renderStats(rows, overview, campaigns) {
     const totals = overview.totals;
-    for (const [name,key] of [["total-prints","print_count"],["total-likes","like_count"],["recent-prints","recent_prints"],["qr-total","qr_scan_count"],["qr-recent","recent_qr_scans"]]) metric("stats-"+name,totals[key]);
+    for (const [name,key] of [["total-prints","print_count"],["total-likes","like_count"],["recent-prints","recent_prints"],["prints-30d","print_count_30d"],["qr-total","qr_scan_count"],["qr-recent","recent_qr_scans"],["qr-30d","qr_scan_count_30d"]]) metric("stats-"+name,totals[key]);
     metric("stats-published-pages",rows.length);
     const split = (de, en) => "DE " + format(de) + " · EN " + format(en);
     text("[data-stats-qr-total-split]", split(totals.qr_scan_count_de, totals.qr_scan_count_en));
     text("[data-stats-qr-recent-split]", split(totals.recent_qr_scans_de, totals.recent_qr_scans_en));
+    text("[data-stats-qr-30d-split]", split(totals.qr_scan_count_30d_de, totals.qr_scan_count_30d_en));
     const available = Array.isArray(campaigns?.campaigns);
     const kita = available ? campaigns.campaigns.find(item => item.campaign === "dortmund-01") : null;
     const igFind = id => available ? campaigns.campaigns.find(item => item.campaign === id) : null;
