@@ -20,14 +20,16 @@ CONTRACT_PATH = ROOT / "ops/contracts/ausmalwiese-stats-worker-exact-deploy-v1.j
 ACCOUNT_SHA256 = "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34"
 WORKER = "coloring-pages-stats-v1"
 SOURCE_REPO = "rozkalnsandris/coloring-pages"
-SOURCE_COMMIT = "7f12260a627892635e3285a08516cc90415ff78d"
-SOURCE_BLOB = "862fea2f33ea9c718f0c448e233d871c14100542"
+SOURCE_COMMIT = "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
+SOURCE_BLOB = "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
 ROUTES = {
     "coloring.rozkalns.net/api/stats/*": "rozkalns.net",
     "ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "www.ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "ausmalwiese.de/q": "ausmalwiese.de",
     "ausmalwiese.de/en/q": "ausmalwiese.de",
+    "ausmalwiese.de/ig": "ausmalwiese.de",
+    "ausmalwiese.de/en/ig": "ausmalwiese.de",
 }
 # Cloudflare multipart upload API kinds, not Dashboard UI labels.
 KINDS = {
@@ -99,7 +101,8 @@ def verify_source(worker_bytes: Any) -> None:
     need(
         'const PRINT_QR_DESTINATION_EN = "https://ausmalwiese.de/en/";' in source
         and '(path === "/q" || path === "/en/q") && url.hostname === PRINT_QR_HOST' in source
-        and 'path === "/en/q" ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION' in source,
+        and 'const isEn = path === "/en/q";' in source
+        and 'isEn ? PRINT_QR_DESTINATION_EN : PRINT_QR_DESTINATION' in source,
         "SOURCE_EN_QR_DRIFT",
     )
     # The overview endpoint's opt-in print window feeds the homepage strip.
@@ -108,6 +111,14 @@ def verify_source(worker_bytes: Any) -> None:
         and "window_prints" in source
         and "print_window_days" in source,
         "SOURCE_OVERVIEW_WINDOW_DRIFT",
+    )
+    # Instagram /ig redirects count landings per language at the redirect,
+    # and QR scans additionally write the per-language split table.
+    need(
+        '(path === "/ig" || path === "/en/ig") && url.hostname === PRINT_QR_HOST' in source
+        and "INSTAGRAM_DESTINATION_EN" in source
+        and "daily_print_qr_scans_by_lang" in source,
+        "SOURCE_IG_LANG_DRIFT",
     )
     need(
         'const host = "ausmalwiese.de";' in source
