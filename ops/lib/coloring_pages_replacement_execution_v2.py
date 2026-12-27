@@ -10,7 +10,7 @@ import coloring_pages_sitemap_candidate_v1 as sitemap
 from coloring_pages_replacement_execution_v1 import pub, reservation, writer, ADMIN, LEDGER, RESERVATION, EXCLUDED, SOURCE_PINS, stage_paths, layout, actual_derivatives
 from coloring_pages_replacement_reservation_v1 import require, locked_store, fsync_dir
 
-ACTUAL_BASE = '394fb5b402f646f7a80e5c1d171b42ea90533b6e'
+ACTUAL_BASE = '1ec9e8b23a259b4947b3cad95ce8883cf618a60a'
 WRITER_SOURCE = '74fa2944bad0a935956084c02e5f53ebe5bfa8b60e17b402116a0c4c6d350336'
 PINS = {
   "tools/coloring_pages_replacement_dispatch.py": [
