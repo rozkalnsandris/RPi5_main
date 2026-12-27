@@ -1072,7 +1072,7 @@ class StaticTests(unittest.TestCase):
         self.assertIn('id="archiveGrid"',html)
         self.assertIn('id="activityList"',html)
         self.assertIn("Delete permanently",html)
-        self.assertIn("type DELETE exactly",html)
+        self.assertIn("Really delete",html)
         self.assertIn("delete-prepared",html)
         self.assertIn('"X-Ausmalwiese-CSRF"',html)
         self.assertIn('"If-Match":catalogEtag',html)
