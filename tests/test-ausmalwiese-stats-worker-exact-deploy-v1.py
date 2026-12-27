@@ -110,10 +110,10 @@ class ExactWorkerGateTests(unittest.TestCase):
         self.assertTrue(c["merge_approval"])
         self.assertEqual(c["issue"], 1118)
         self.assertEqual(
-            c["source_commit"], "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
+            c["source_commit"], "7030f5d4c3258cf8c198d2e1f46624cfde2dffad"
         )
         self.assertEqual(
-            c["source_blob"], "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
+            c["source_blob"], "cc0bc3d8e244e268b57e694e37a6ba27ce684d9a"
         )
         self.assertEqual(
             c["config_blob"], "3733263a391274f2b6b0f2023c8656565bde8e1a"

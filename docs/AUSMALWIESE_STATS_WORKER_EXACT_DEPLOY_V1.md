@@ -1,6 +1,6 @@
 # Ausmalwiese Stats Worker: exact-version operator source (#1032)
 
-**SOURCE CORE ONLY · repinned for Instagram /ig and QR per-language tracking · no standalone LIVE authority.**
+**SOURCE CORE ONLY · repinned for overview 30-day print and QR windows · no standalone LIVE authority.**
 
 This is the RPi5_main protocol core for one future owner-gated update of Cloudflare Production Worker `coloring-pages-stats-v1`, to use the already-merged `https://ausmalwiese.de/` QR redirect destination and the already-merged `https://ausmalwiese.de/en/` English QR redirect destination. Its trust boundary ends at the pure fixed-protocol Python module. **It is not an executable Cloudflare deployment tool in its current state** and does not claim to prove the live deployment. A separately security-reviewed, installed and explicitly owner-authorized protected adapter, credential provision and exact LIVE permission remain prerequisites.
 
@@ -9,7 +9,7 @@ This is the RPi5_main protocol core for one future owner-gated update of Cloudfl
 Current #1118 installed-runtime boundary: `docs/AUSMALWIESE_STATS_WORKER_RUNTIME_V1.md`. The pure core remains non-runnable by itself; its current source/config provenance is frozen for that reviewed runtime package.
 
 - GitHub issue: `RPi5_main#1032`, single outcome; no changes to redirect issue `RPi5_main#996`.
-- Source: `rozkalnsandris/coloring-pages@3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1`, `cloudflare/stats-worker.js`, exact Git blob `e126e3c112129e8e3db6df9b2de6900d2d34b11d`.
+- Source: `rozkalnsandris/coloring-pages@7030f5d4c3258cf8c198d2e1f46624cfde2dffad`, `cloudflare/stats-worker.js`, exact Git blob `cc0bc3d8e244e268b57e694e37a6ba27ce684d9a`.
 - Existing app-side contract merged in `coloring-pages#248`: `deploy/stats-worker-exact-source-v1.json`. This RPi5 contract deliberately repeats and pins the exact Worker, routes and seven bindings.
 - Independently reviewed Cloudflare account SHA-256 fingerprint: `3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34` from `ops/contracts/ausmalwiese-worker-settings-account-binding-v1.json`; fingerprint is not an account ID or authority to use credentials.
 - RPi5 contract: `ops/contracts/ausmalwiese-stats-worker-exact-deploy-v1.json`.
@@ -85,3 +85,7 @@ This candidate preserves every previously verified behavior (Traffic host fields
 ## Instagram /ig and QR per-language repin (2026-12-27)
 
 This candidate preserves every previously verified behavior (Traffic host fields, #256 retirement, `/q` and `/en/q`, overview window) and adds, from coloring-pages PR #803 merged at `3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1` with Worker blob `e126e3c112129e8e3db6df9b2de6900d2d34b11d`: the Instagram bio routes `ausmalwiese.de/ig` and `ausmalwiese.de/en/ig`, which count a server-side landing (`instagram-profile-de` / `instagram-profile-en`) at the redirect to the UTM-tagged home pages, and the additive `daily_print_qr_scans_by_lang` split written alongside the shared QR total. The route inventory grows from five to seven routes across the two zones. The source verifier gains `SOURCE_IG_LANG_DRIFT` for the new markers, and the English-QR marker follows the refactored `isEn` branch with identical semantics. The previously reviewed Worker `862fea2f33ea9c718f0c448e233d871c14100542` (application `7f12260a627892635e3285a08516cc90415ff78d`) is the installed predecessor. The legacy Cloudflare Single Redirect for `/ig` must be removed and the two Worker routes added in the separate LIVE phase; no Cloudflare or host mutation is authorized by this source change.
+
+## Overview 30-day totals repin (2026-12-27)
+
+This candidate preserves every previously verified behavior (Traffic host fields, #256 retirement, `/q` and `/en/q`, overview window, Instagram `/ig` routes and the QR per-language split) and adds, from coloring-pages PR #804 merged at `7030f5d4c3258cf8c198d2e1f46624cfde2dffad` with Worker blob `cc0bc3d8e244e268b57e694e37a6ba27ce684d9a`: 30-day totals in the overview response — `print_count_30d`, `qr_scan_count_30d` and `qr_scan_count_30d_de` / `qr_scan_count_30d_en` (UTC, today plus the prior 29 days) — so the admin Print panel can show total / 7 days / 30 days for print actions and printed-QR visits in one place. No routes, bindings or settings change. The previously reviewed Worker `e126e3c112129e8e3db6df9b2de6900d2d34b11d` (application `3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1`) is the installed predecessor. No Cloudflare or host mutation is authorized by this source change.
