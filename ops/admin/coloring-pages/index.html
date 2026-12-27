@@ -235,6 +235,7 @@ p.category-help{margin:5px 0 10px;letter-spacing:0;text-transform:none;font-weig
 .stats-kpi:nth-child(4) .stats-kpi-icon { background: #eefaf2; }
 .stats-kpi div { min-width: 0; }
 .stats-kpi-label { display: block; color: var(--muted); font-size: 12px; font-weight: 800; }
+.stats-kpi-sub { display: block; color: var(--muted); font-size: 12px; font-weight: 700; margin-top: 2px; }
 .stats-kpi strong { display: block; margin-top: 2px; font-family: var(--font-display); font-size: 31px; line-height: 1.1; }
 .stats-rankings { padding: 4px 0 32px; background: transparent; }
 .stats-rankings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -886,11 +887,11 @@ html{scroll-padding-bottom:150px}
         </article>
         <article class="stats-kpi">
           <span class="stats-kpi-icon" aria-hidden="true">▦</span>
-          <div><span class="stats-kpi-label">Printed QR link visits · total</span><strong data-stats-qr-total>–</strong></div>
+          <div><span class="stats-kpi-label">Printed QR link visits · total</span><strong data-stats-qr-total>–</strong><span class="stats-kpi-sub" data-stats-qr-total-split>DE – · EN –</span></div>
         </article>
         <article class="stats-kpi">
           <span class="stats-kpi-icon" aria-hidden="true">↪</span>
-          <div><span class="stats-kpi-label">Printed QR link visits · 7 days</span><strong data-stats-qr-recent>–</strong></div>
+          <div><span class="stats-kpi-label">Printed QR link visits · 7 days</span><strong data-stats-qr-recent>–</strong><span class="stats-kpi-sub" data-stats-qr-recent-split>DE – · EN –</span></div>
         </article>
       </div>
     </section>
@@ -910,6 +911,24 @@ html{scroll-padding-bottom:150px}
           <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🖨️</span><div><span class="stats-kpi-label">Print actions</span><strong data-stats-kita-prints>–</strong></div></article>
         </div>
         <p class="stats-note" data-stats-kita-note>Event counts from the shared <code>dortmund-01</code> campaign. They are not unique Kita counts; print actions are print intent.</p>
+      </div>
+    </section>
+
+    <section class="stats-summary" aria-labelledby="ig-panel-title">
+      <div class="container">
+        <div class="stats-table-heading">
+          <div>
+            <span class="stats-panel-kicker">30 days</span>
+            <h2 id="ig-panel-title">Instagram · Bio links</h2>
+          </div>
+        </div>
+        <div class="stats-kpi-grid">
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">📸</span><div><span class="stats-kpi-label">Landing visits · DE</span><strong data-stats-ig-de-landing>–</strong></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">📸</span><div><span class="stats-kpi-label">Landing visits · EN</span><strong data-stats-ig-en-landing>–</strong></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🖨️</span><div><span class="stats-kpi-label">Print actions · DE</span><strong data-stats-ig-de-prints>–</strong></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🖨️</span><div><span class="stats-kpi-label">Print actions · EN</span><strong data-stats-ig-en-prints>–</strong></div></article>
+        </div>
+        <p class="stats-note" data-stats-ig-note>Visits through the bio links <code>/ig</code> (DE) and <code>/en/ig</code> (EN) plus language-tagged Instagram links, counted by the stats Worker. The language split started on 27 Dec 2026; earlier visits are combined without a language.</p>
       </div>
     </section>
 
@@ -2609,8 +2628,18 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
     const totals = overview.totals;
     for (const [name,key] of [["total-prints","print_count"],["total-likes","like_count"],["recent-prints","recent_prints"],["qr-total","qr_scan_count"],["qr-recent","recent_qr_scans"]]) metric("stats-"+name,totals[key]);
     metric("stats-published-pages",rows.length);
+    const split = (de, en) => "DE " + format(de) + " · EN " + format(en);
+    text("[data-stats-qr-total-split]", split(totals.qr_scan_count_de, totals.qr_scan_count_en));
+    text("[data-stats-qr-recent-split]", split(totals.recent_qr_scans_de, totals.recent_qr_scans_en));
     const available = Array.isArray(campaigns?.campaigns);
     const kita = available ? campaigns.campaigns.find(item => item.campaign === "dortmund-01") : null;
+    const igFind = id => available ? campaigns.campaigns.find(item => item.campaign === id) : null;
+    const igDe = igFind("instagram-profile-de"), igEn = igFind("instagram-profile-en"), igLegacy = igFind("instagram-profile");
+    for (const [name,row] of [["ig-de-landing",igDe],["ig-en-landing",igEn]]) metric("stats-"+name,row ? row.landing_count : available ? 0 : null);
+    for (const [name,row] of [["ig-de-prints",igDe],["ig-en-prints",igEn]]) metric("stats-"+name,row ? row.print_count : available ? 0 : null);
+    text("[data-stats-ig-note]", !available ? "Campaign data is currently unavailable. Other statistics remain available."
+      : "Visits through the bio links /ig (DE) and /en/ig (EN) plus language-tagged Instagram links, counted by the stats Worker. The language split started on 27 Dec 2026."
+        + (igLegacy && igLegacy.landing_count ? " Earlier combined visits without a language in this period: " + format(igLegacy.landing_count) + " landings." : ""));
     for (const [name,key] of [["landing","landing_count"],["catalog","catalog_count"],["detail","detail_count"],["prints","print_count"]]) metric("stats-kita-"+name,kita ? kita[key] : available ? 0 : null);
     text("[data-stats-kita-note]",available ? "Event counts for the dortmund-01 campaign, not unique kindergartens. Print actions measure button clicks." : "Campaign data is currently unavailable. Other statistics remain available.");
     ranking("[data-stats-popular]","[data-stats-popular-empty]",rows,"print_count","🖨");
