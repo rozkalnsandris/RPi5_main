@@ -20,10 +20,10 @@ SOURCE_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = SOURCE_ROOT.parent / "coloring-pages"
 REPO = "rozkalnsandris/RPi5_main"
 APP_REPO = "rozkalnsandris/coloring-pages"
-APP_SHA = "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
+APP_SHA = "7030f5d4c3258cf8c198d2e1f46624cfde2dffad"
 # Operational source checkout pin. Worker/config provenance remains APP_SHA because
 # their exact Git blobs are unchanged at this newer canonical application main.
-APP_CHECKOUT_SHA = "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
+APP_CHECKOUT_SHA = "7030f5d4c3258cf8c198d2e1f46624cfde2dffad"
 
 LAUNCHER_REL = "scripts/ausmalwiese_stats_worker_runtime_v1.py"
 PROVISIONER_REL = "scripts/ausmalwiese_stats_worker_provisioner_v1.py"
@@ -32,7 +32,7 @@ SOURCE_PATHS = (LAUNCHER_REL, PROVISIONER_REL, CORE_REL)
 
 WORKER_REL = "cloudflare/stats-worker.js"
 CONFIG_REL = "cloudflare/wrangler.stats-worker.jsonc"
-WORKER_BLOB = "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
+WORKER_BLOB = "cc0bc3d8e244e268b57e694e37a6ba27ce684d9a"
 CONFIG_BLOB = "3733263a391274f2b6b0f2023c8656565bde8e1a"
 
 GIT = "/usr/bin/git"
@@ -64,11 +64,11 @@ OLD_LAUNCHER_BLOB = "d64b2f330da67d9f95927d06bd1984f4aac4a343"
 OLD_RELEASE_SHA256 = "e65d7b909482fe67629e1da0b42bc5a1b78f255397c01a789941240035b9b066"
 UPGRADE_TARGETS = (EXE, RELEASE)
 # Six exact existing files, deliberately distinct from launcher-only UPGRADE.
-REPLACE_INSTALLED_MAIN = "f00c6079dd6014beeb54465d8283efdeff530b2e"
-REPLACE_INSTALLED_APP_SHA = "7f12260a627892635e3285a08516cc90415ff78d"
-REPLACE_INSTALLED_LAUNCHER_BLOB = "0c23002e3446ae02388e964f890ee6d9ba6610f8"
-REPLACE_INSTALLED_WORKER_BLOB = "862fea2f33ea9c718f0c448e233d871c14100542"
-REPLACE_FROM_RELEASE = "38799bf0910ab47be65f84b229af1eddae00b4199edfd1fba0a226df28ab5c39"
+REPLACE_INSTALLED_MAIN = "4de373d20576e1fd5d8b13777094817b81b2dfb6"
+REPLACE_INSTALLED_APP_SHA = "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
+REPLACE_INSTALLED_LAUNCHER_BLOB = "e7a1faaf3d2b4e7534170b87dfe3bbc5ed298fc4"
+REPLACE_INSTALLED_WORKER_BLOB = "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
+REPLACE_FROM_RELEASE = "f120d8e7d6d514d88a5547bde38f73096e33b1c98914092dd229781e9cb66d12"
 REPLACE_CONFIRM = "REPLACE-AUSMALWIESE-STATS-WORKER-FULL-RELEASE"
 REPLACE_TARGETS = (PROVISION, CORE, WORKER, CONFIG, EXE, RELEASE)
 FIND = "/usr/bin/find"

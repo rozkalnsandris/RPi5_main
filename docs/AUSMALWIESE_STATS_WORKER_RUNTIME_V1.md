@@ -9,10 +9,10 @@ deployment is what still sends `/q` to the legacy host.
 ## Frozen application provenance
 
 - repository: `rozkalnsandris/coloring-pages`
-- immutable Worker/config provenance commit: `3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1`
-- operational installer checkout commit: `3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1`
+- immutable Worker/config provenance commit: `7030f5d4c3258cf8c198d2e1f46624cfde2dffad`
+- operational installer checkout commit: `7030f5d4c3258cf8c198d2e1f46624cfde2dffad`
 - Worker: `cloudflare/stats-worker.js`
-- Worker Git blob: `e126e3c112129e8e3db6df9b2de6900d2d34b11d`
+- Worker Git blob: `cc0bc3d8e244e268b57e694e37a6ba27ce684d9a`
 - Wrangler config Git blob:
   `3733263a391274f2b6b0f2023c8656565bde8e1a`
 - target Worker: `coloring-pages-stats-v1`
@@ -76,9 +76,9 @@ cleanup path.
 
 `--replace-from=<exact previous release SHA-256>` is separate from `--upgrade-from`.
 The only accepted predecessor is the verified installed **fully replaced** release
-`38799bf0910ab47be65f84b229af1eddae00b4199edfd1fba0a226df28ab5c39` from reviewed `RPi5_main@f00c6079dd6014beeb54465d8283efdeff530b2e`
-(launcher Git blob `0c23002e3446ae02388e964f890ee6d9ba6610f8`), built from application
-`7f12260a627892635e3285a08516cc90415ff78d` (Worker Git blob `862fea2f33ea9c718f0c448e233d871c14100542`).
+`f120d8e7d6d514d88a5547bde38f73096e33b1c98914092dd229781e9cb66d12` from reviewed `RPi5_main@4de373d20576e1fd5d8b13777094817b81b2dfb6`
+(launcher Git blob `e7a1faaf3d2b4e7534170b87dfe3bbc5ed298fc4`), built from application
+`3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1` (Worker Git blob `e126e3c112129e8e3db6df9b2de6900d2d34b11d`).
 The earlier two-file-upgraded release
 `b91a67fb34014bf0425ab6d0e488c8239a3083738084beaa8323cd10b002f22d` and the prior original
 release `e65d7b909482fe67629e1da0b42bc5a1b78f255397c01a789941240035b9b066` remain immutable historical provenance;
@@ -466,3 +466,10 @@ Offline regressions:
 - coloring-pages PR #803 adds the Instagram bio routes `/ig` and `/en/ig` with server-side per-language landing counts (`instagram-profile-de` / `instagram-profile-en`) and the additive `daily_print_qr_scans_by_lang` QR split; the overview gains per-language QR fields once the additive D1 migration is applied in the LIVE phase. The route inventory grows from five to seven routes. The exact deployment source verifier now also requires the IG/lang markers (`SOURCE_IG_LANG_DRIFT`), and its English-QR marker follows the refactored `isEn` branch with identical semantics.
 - Previous candidate evidence is now the installed predecessor: app `7f12260a627892635e3285a08516cc90415ff78d`, Worker `862fea2f33ea9c718f0c448e233d871c14100542`, installed release SHA-256 `38799bf0910ab47be65f84b229af1eddae00b4199edfd1fba0a226df28ab5c39` from `RPi5_main@f00c6079dd6014beeb54465d8283efdeff530b2e`. The installer's full-replace FROM-binding is re-bound to that installed release in this same change. Older predecessor evidence remains immutable. GitHub cannot verify today's installed predecessor.
 - The six-file full replacement is sequential and non-atomic; host installation, the additive D1 migration, the Cloudflare zone changes (remove the legacy `/ig` Single Redirect, add the two Worker routes) and the Worker deployment remain separately owner-gated steps. No LIVE state change is evidenced by source CI.
+
+## Overview 30-day totals final source-only provenance (2026-12-27)
+
+- Current reviewed `coloring-pages/main`: `7030f5d4c3258cf8c198d2e1f46624cfde2dffad`, Worker Git blob `cc0bc3d8e244e268b57e694e37a6ba27ce684d9a`, Wrangler config `3733263a391274f2b6b0f2023c8656565bde8e1a` unchanged.
+- coloring-pages PR #804 adds 30-day totals to `GET /api/stats/overview` (`print_count_30d`, `qr_scan_count_30d`, `qr_scan_count_30d_de` / `qr_scan_count_30d_en`; UTC, today plus the prior 29 days), consumed by the admin Print panel (total / 7 days / 30 days). Routes, bindings and all existing fields are unchanged.
+- Previous candidate evidence is now the installed predecessor: app `3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1`, Worker `e126e3c112129e8e3db6df9b2de6900d2d34b11d`, installed release SHA-256 `f120d8e7d6d514d88a5547bde38f73096e33b1c98914092dd229781e9cb66d12` from `RPi5_main@4de373d20576e1fd5d8b13777094817b81b2dfb6`. The installers full-replace FROM-binding is re-bound to that installed release in this same change. Older predecessor evidence remains immutable. GitHub cannot verify todays installed predecessor.
+- The six-file full replacement is sequential and non-atomic; host installation and Cloudflare Worker deployment remain separately owner-gated steps performed under the standing task authorization. No LIVE state change is evidenced by source CI.
