@@ -32,9 +32,9 @@ SECRET = SECRET_DIR / "ausmalwiese-stats-worker-write.json"
 
 REPOSITORY = "rozkalnsandris/RPi5_main"
 APP_REPOSITORY = "rozkalnsandris/coloring-pages"
-APP_SHA = "7f12260a627892635e3285a08516cc90415ff78d"
+APP_SHA = "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1"
 WORKER = "coloring-pages-stats-v1"
-WORKER_BLOB = "862fea2f33ea9c718f0c448e233d871c14100542"
+WORKER_BLOB = "e126e3c112129e8e3db6df9b2de6900d2d34b11d"
 CONFIG_BLOB = "3733263a391274f2b6b0f2023c8656565bde8e1a"
 CANDIDATE_HANDLERS = ("fetch", "scheduled")
 ACCOUNT_SHA256 = "3239859bf3aeb05fe2ca1d41545615bf689801fa347de533cc2ece45ead98b34"
@@ -50,6 +50,8 @@ ROUTES = {
     "www.ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "ausmalwiese.de/q": "ausmalwiese.de",
     "ausmalwiese.de/en/q": "ausmalwiese.de",
+    "ausmalwiese.de/ig": "ausmalwiese.de",
+    "ausmalwiese.de/en/ig": "ausmalwiese.de",
 }
 KINDS = {
     "DB": "d1",

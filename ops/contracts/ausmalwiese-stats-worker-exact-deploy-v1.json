@@ -7,9 +7,9 @@
   "worker": "coloring-pages-stats-v1",
   "environment": "production",
   "source_repo": "rozkalnsandris/coloring-pages",
-  "source_commit": "7f12260a627892635e3285a08516cc90415ff78d",
+  "source_commit": "3aa9bc82db444c1b25c726a6e5cf1b85f7cd2ef1",
   "source_path": "cloudflare/stats-worker.js",
-  "source_blob": "862fea2f33ea9c718f0c448e233d871c14100542",
+  "source_blob": "e126e3c112129e8e3db6df9b2de6900d2d34b11d",
   "config_path": "cloudflare/wrangler.stats-worker.jsonc",
   "config_blob": "3733263a391274f2b6b0f2023c8656565bde8e1a",
   "routes": {
@@ -17,7 +17,9 @@
     "ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "www.ausmalwiese.de/api/stats/*": "ausmalwiese.de",
     "ausmalwiese.de/q": "ausmalwiese.de",
-    "ausmalwiese.de/en/q": "ausmalwiese.de"
+    "ausmalwiese.de/en/q": "ausmalwiese.de",
+    "ausmalwiese.de/ig": "ausmalwiese.de",
+    "ausmalwiese.de/en/ig": "ausmalwiese.de"
   },
   "bindings": {
     "DB": "d1",
