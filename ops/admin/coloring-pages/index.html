@@ -900,6 +900,25 @@ html{scroll-padding-bottom:150px}
       </div>
     </section>
 
+    <section class="stats-summary" aria-labelledby="uniques-panel-title">
+      <div class="container">
+        <div class="stats-table-heading">
+          <div>
+            <span class="stats-panel-kicker">Today · Week · Month</span>
+            <h2 id="uniques-panel-title">Unique visitors</h2>
+          </div>
+        </div>
+        <div class="stats-kpi-grid">
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">👥</span><div><span class="stats-kpi-label">Unique visitors · today</span><strong data-stats-uniques-today>–</strong><span class="stats-kpi-sub" data-stats-uniques-today-key>–</span></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">📅</span><div><span class="stats-kpi-label">Unique visitors · this week</span><strong data-stats-uniques-week>–</strong><span class="stats-kpi-sub" data-stats-uniques-week-key>–</span></div></article>
+          <article class="stats-kpi"><span class="stats-kpi-icon" aria-hidden="true">🗓️</span><div><span class="stats-kpi-label">Unique visitors · this month</span><strong data-stats-uniques-month>–</strong><span class="stats-kpi-sub" data-stats-uniques-month-key>–</span></div></article>
+        </div>
+        <div class="stats-table-wrap"><table class="stats-table"><thead><tr><th scope="col">Day</th><th scope="col">Unique visitors</th></tr></thead><tbody data-stats-uniques-daily></tbody></table></div>
+        <p class="stats-empty" data-stats-uniques-empty hidden>No census days yet.</p>
+        <p class="stats-note" data-stats-uniques-note>Counted on the server by the privacy census: a daily HMAC of IP address and browser, one count per visitor per day. No addresses or identifiers are stored.</p>
+      </div>
+    </section>
+
     <section class="stats-summary" aria-labelledby="kita-pilot-title">
       <div class="container">
         <div class="stats-table-heading">
@@ -2559,7 +2578,7 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
   const category = value => labels[value] || value || "–";
   const publicLink = id => "https://ausmalwiese.de/detail.html?id=" + encodeURIComponent(id);
   const statsQuery = name => document.querySelector(`[data-stats-${name}]`);
-  const statsState = {rows:[], limit:20, loaded:false, busy:false, search:statsQuery("search"), sort:statsQuery("sort"), table:statsQuery("table"), more:statsQuery("load-more"), empty:statsQuery("table-empty"), refresh:statsQuery("refresh"), status:statsQuery("status"), content:document.querySelector('[data-analytics-content="stats"]')};
+  const statsState = {rows:[], limit:20, loaded:false, busy:false, search:statsQuery("search"), sort:statsQuery("sort"), table:statsQuery("table"), more:statsQuery("load-more"), empty:statsQuery("table-empty"), uniquesDaily:statsQuery("uniques-daily"),uniquesEmpty:statsQuery("uniques-empty"),refresh:statsQuery("refresh"), status:statsQuery("status"), content:document.querySelector('[data-analytics-content="stats"]')};
   async function request(path) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
@@ -2628,7 +2647,7 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
     state.empty.hidden = rows.length !== 0;
     state.more.hidden = rows.length <= state.limit;
   }
-  function renderStats(rows, overview, campaigns) {
+  function renderStats(rows, overview, campaigns, uniques) {
     const totals = overview.totals;
     for (const [name,key] of [["total-prints","print_count"],["total-likes","like_count"],["recent-prints","recent_prints"],["prints-30d","print_count_30d"],["qr-total","qr_scan_count"],["qr-recent","recent_qr_scans"],["qr-30d","qr_scan_count_30d"]]) metric("stats-"+name,totals[key]);
     metric("stats-published-pages",rows.length);
@@ -2647,6 +2666,24 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
         + (igLegacy && igLegacy.landing_count ? " Earlier combined visits without a language in this period: " + format(igLegacy.landing_count) + " landings." : ""));
     for (const [name,key] of [["landing","landing_count"],["catalog","catalog_count"],["detail","detail_count"],["prints","print_count"]]) metric("stats-kita-"+name,kita ? kita[key] : available ? 0 : null);
     text("[data-stats-kita-note]",available ? "Event counts for the dortmund-01 campaign, not unique kindergartens. Print actions measure button clicks." : "Campaign data is currently unavailable. Other statistics remain available.");
+    const period = value => value && typeof value.period_key === "string" && value.period_key.length > 0 && count(value.unique) !== null ? value : null;
+    const censusToday = period(uniques && uniques.today), censusWeek = period(uniques && uniques.week), censusMonth = period(uniques && uniques.month);
+    metric("stats-uniques-today", censusToday ? censusToday.unique : null);
+    metric("stats-uniques-week", censusWeek ? censusWeek.unique : null);
+    metric("stats-uniques-month", censusMonth ? censusMonth.unique : null);
+    text("[data-stats-uniques-today-key]", censusToday ? censusToday.period_key : "–");
+    text("[data-stats-uniques-week-key]", censusWeek ? "Week " + censusWeek.period_key : "–");
+    text("[data-stats-uniques-month-key]", censusMonth ? censusMonth.period_key : "–");
+    const censusDays = (uniques && Array.isArray(uniques.daily) ? uniques.daily : []).filter(item => period(item)).slice(-14).reverse();
+    statsState.uniquesDaily.replaceChildren(...censusDays.map(item => {
+      const tr = element("tr");
+      tr.append(element("td","",item.period_key), element("td","stats-number",format(item.unique)));
+      return tr;
+    }));
+    statsState.uniquesEmpty.hidden = censusDays.length !== 0;
+    text("[data-stats-uniques-note]", uniques
+      ? "Counted on the server by the privacy census: a daily HMAC of IP address and browser, one count per visitor per day. No addresses or identifiers are stored."
+      : "Census data is currently unavailable. Other statistics remain available.");
     ranking("[data-stats-popular]","[data-stats-popular-empty]",rows,"print_count","🖨");
     ranking("[data-stats-trending]","[data-stats-trending-empty]",rows,"recent_prints","🔥");
   }
@@ -2658,12 +2695,13 @@ Promise.all([loadCategories(),ensureSession()]).then(function(){categoriesReady=
     state.content.hidden = true;
     try {
       const clock = () => new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit"}).format(new Date());
-      const [catalog,overview,month] = await Promise.all([
+      const [catalog,overview,month,uniques] = await Promise.all([
         request("/api/catalog"),request("/api/analytics/overview"),
         request("/api/analytics/campaigns?days=30").catch(() => null),
+        request("/api/analytics/uniques").catch(() => null),
       ]);
       state.rows = rowsFor(catalog,overview);
-      renderStats(state.rows,overview,month);
+      renderStats(state.rows,overview,month,uniques);
       state.limit = 20; renderTable();
       const ids = new Set(state.rows.map(row => row.id));
       const unknown = overview.pages.filter(item => !ids.has(String(item.page_id))).length;
