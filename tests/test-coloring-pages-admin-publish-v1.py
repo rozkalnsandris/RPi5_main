@@ -902,6 +902,20 @@ class StaticTests(unittest.TestCase):
             opener.return_value.open.side_effect=TimeoutError("private upstream detail")
             with self.assertRaisesRegex(admin.AnalyticsUnavailable,"^analytics temporarily unavailable$"):
                 admin.analytics_snapshot("/api/analytics/overview")
+        census={"today":{"period_key":"2026-12-30","unique":5},"week":{"period_key":"2026-W53","unique":9},"month":{"period_key":"2026-12","unique":12},"daily":[{"period_key":"2026-12-30","unique":5}]}
+        with patch.object(admin,"build_opener") as opener:
+            opener.return_value.open.return_value=Response(json.dumps(census).encode())
+            self.assertEqual(admin.analytics_snapshot("/api/analytics/uniques"),census)
+            self.assertEqual(opener.return_value.open.call_args.args[0].full_url,"https://ausmalwiese.de/api/uniques")
+            for bad in [
+                {"today":{"period_key":"2026-12-30","unique":-1},"week":{"period_key":"2026-W53","unique":9},"month":{"period_key":"2026-12","unique":12},"daily":[]},
+                {"today":{"period_key":"2026-12-30","unique":True},"week":{"period_key":"2026-W53","unique":9},"month":{"period_key":"2026-12","unique":12},"daily":[]},
+                {"today":{"period_key":"2026-12-30","unique":5},"week":{"period_key":"2026-W53","unique":9},"month":{"period_key":"2026-12","unique":12},"daily":[{"period_key":"2026-12-30","unique":"5"}]},
+                {"today":{"period_key":"2026-12-30","unique":5}},
+            ]:
+                opener.return_value.open.return_value=Response(json.dumps(bad).encode())
+                with self.assertRaisesRegex(admin.AnalyticsUnavailable,"^analytics temporarily unavailable$"):
+                    admin.analytics_snapshot("/api/analytics/uniques")
         self.assertIsNone(admin.NoAnalyticsRedirect().redirect_request(None,None,302,"",{},"https://other.example/"))
 
     def test_analytics_routes_reject_unbounded_inputs(self):

@@ -3334,6 +3334,7 @@ ANALYTICS_PATHS = {
     "/api/analytics/traffic?days=7": "/api/stats/traffic?days=7",
     "/api/analytics/campaigns?days=7": "/api/stats/campaigns?days=7",
     "/api/analytics/campaigns?days=30": "/api/stats/campaigns?days=30",
+    "/api/analytics/uniques": "/api/uniques",
 }
 MAX_ANALYTICS_BYTES = 4 * 1024 * 1024
 
@@ -3374,12 +3375,35 @@ def analytics_snapshot(path: str) -> dict:
         elif "/campaigns?" in upstream:
             if not isinstance(payload.get("campaigns"), list):
                 raise ValueError("invalid campaigns")
+        elif upstream.endswith("/uniques"):
+            if not valid_uniques_payload(payload):
+                raise ValueError("invalid uniques")
         elif not isinstance(payload.get("crawlers"), list):
             raise ValueError("invalid traffic")
         return payload
     except Exception:
         # Do not expose upstream content, headers, login URLs or exception details.
         raise AnalyticsUnavailable("analytics temporarily unavailable") from None
+
+
+def uniques_period(value) -> bool:
+    return (
+        isinstance(value, dict)
+        and isinstance(value.get("period_key"), str)
+        and bool(value.get("period_key"))
+        and type(value.get("unique")) is int
+        and 0 <= value["unique"] <= MAX_SAFE_COUNT
+    )
+
+
+def valid_uniques_payload(payload: dict) -> bool:
+    daily = payload.get("daily")
+    return (
+        all(uniques_period(payload.get(key)) for key in ("today", "week", "month"))
+        and isinstance(daily, list)
+        and len(daily) <= 366
+        and all(uniques_period(item) for item in daily)
+    )
 
 
 ORIGIN_REPORT_PATHS = {f"/api/analytics/origin?days={n}": n for n in (1, 7, 30, 365)}
