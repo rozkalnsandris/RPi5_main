@@ -90,6 +90,7 @@ ENV_FILE="$HOME/.config/cloudflare/ausmalwiese-pages.env"
 [[ -r "$ENV_FILE" ]] || { log "ERROR: credential env file missing: $ENV_FILE"; exit 1; }
 # shellcheck disable=SC1090
 source "$ENV_FILE"
+export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
 if (cd "$STAGE/out" && "$WRANGLER" pages deploy . --project-name=ausmalwiese --branch=main --commit-dirty=true) >>"$LOG" 2>&1; then
   PUB_SHA=$(curl -s -A "Mozilla/5.0" https://ausmalwiese.de/catalog.json | sha256sum | cut -d" " -f1)
   if [[ "$PUB_SHA" == "$CAT_SHA" ]]; then log "deploy OK - public catalog verified ${CAT_SHA:0:8}"; else log "ERROR: deploy done but public catalog SHA differs: ${PUB_SHA:0:8} (expected ${CAT_SHA:0:8}) - state NOT saved, will retry next run"; exit 1; fi
