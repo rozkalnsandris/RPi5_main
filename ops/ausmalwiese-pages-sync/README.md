@@ -10,7 +10,7 @@ Runtime kopijas dzīvo uz RPi5: `~/muse-work/ausmalwiese-pages-pilot/`
   un deployo uz Cloudflare Pages projektu `ausmalwiese`, ja mainījies katalogs vai kods.
 - Sync lieto **atsevišķu klonu** `~/muse-work/coloring-pages-sync` (nevis kopīgo `coloring-pages` klonu).
 - Trigeri: cron (lietotājs andris) ik 2 min:
-  `*/2 * * * * /home/andris/muse-work/ausmalwiese-pages-pilot/sync-to-pages.sh`
+  `*/2 * * * * ~/muse-work/ausmalwiese-pages-pilot/sync-to-pages.sh`
   plus systemd user units `ausmalwiese-pages-trigger.service`, kas palaiž `watch-trigger.py`
   (tas vēro catalog/sitemap/trigger failus un iedarbina sync dažas sekundes pēc publicēšanas; cron ir drošības tīkls).
 - Purge pēc deploya notiek pēc hostname (`ausmalwiese.de`, `www.ausmalwiese.de`), nevis purge_everything.
