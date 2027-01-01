@@ -76,6 +76,7 @@ log "change detected (catalog ${CAT_SHA:0:8} head ${HEAD_SHA:0:8}) - rebuilding 
 STAGE=$(mktemp -d "$BASE/.stage.XXXXXX")
 trap 'rc=$?; rm -rf "$STAGE"; finish $rc' EXIT
 if ! (cd "$REPO" && git checkout main --quiet && git reset --hard --quiet origin/main) >>"$LOG" 2>&1; then log "ERROR: git update to origin/main failed"; exit 1; fi
+if ! (cd "$REPO" && node tools/generate-english-titles.mjs --catalog "$SRV/catalog.json" --write) >>"$LOG" 2>&1; then log "ERROR: english titles generation failed"; exit 1; fi
 HEAD_SHA=$(git -C "$REPO" rev-parse HEAD)
 COMBINED=$(printf "%s:%s" "$CAT_SHA" "$HEAD_SHA" | sha256sum | cut -d" " -f1)
 if ! (cd "$REPO" && node preview/build.ts --content "$SRV" --out "$STAGE/out" --production --with-media) >>"$LOG" 2>&1; then log "ERROR: preview build failed"; exit 1; fi
