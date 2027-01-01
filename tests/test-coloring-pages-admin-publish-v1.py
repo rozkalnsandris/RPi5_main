@@ -1347,14 +1347,14 @@ class StaticTests(unittest.TestCase):
         self.assertLess(src.index("require_multi_category_capability(uid, gid, job_categories, registry)"),src.index("ids = allocate_ids"))
         self.assertIn('"--additional-category", cat',src)
         self.assertIn('("categories" in raw and raw["categories"] is None)',src)
-        self.assertIn('matches[0].get("categories") != job_categories',src)
+        self.assertIn('matches[0].get("categories") != page_categories',src)
 
     def test_topic_and_category_gates_before_publication(self):
         src=MODULE.read_text()
         self.assertLess(src.index('require_category_capability(uid, gid, job["category"])'),src.index('ids = allocate_ids'))
         self.assertLess(src.index('require_topic_capability(uid, gid)'),src.index('ids = allocate_ids'))
         self.assertIn('("--topic" if i == 0 else "--additional-topic"), t',src)
-        self.assertIn('matches[0].get("topics") != job_topics',src)
+        self.assertIn('matches[0].get("topics") != page_topics',src)
         self.assertIn('"topics", "age"',src)
         with patch.object(admin,"docker_prefix",return_value=["docker","run"]),patch.object(admin.subprocess,"run",return_value=SimpleNamespace(returncode=0,stdout='["jahreszeiten"]')):
             admin.require_category_capability(1,1,"jahreszeiten")
@@ -1702,6 +1702,197 @@ class ManagerProbeLatencyTests(unittest.TestCase):
             self.assertFalse(admin.topics_runtime_verified({"revision": 1}, "b" * 64))
             category_probe.assert_not_called()
             topic_probe.assert_not_called()
+
+
+class SimplificationTests(unittest.TestCase):
+    """Publish-path simplification (2027-01-01): EN title at import time,
+    verification after the sync trigger with polling, per-page taxonomy
+    and job-carried topic creation."""
+
+    def test_steps_sync_before_verify(self):
+        self.assertLess(admin.STEPS.index("Cloudflare Pages Sync anstoßen"),
+                        admin.STEPS.index("Veröffentlichung prüfen (Web)"))
+
+    def test_verify_polled_retries_until_deploy_visible(self):
+        attempts = []
+        def flaky(page_id, activity=None):
+            attempts.append(page_id)
+            if len(attempts) < 3:
+                raise admin.Stop("public web verification failed")
+            return "https://ausmalwiese.de/detail.html?id=" + page_id
+        with patch.object(admin, "verify_public", side_effect=flaky), \
+             patch.object(admin.time, "sleep", lambda _s: None):
+            self.assertEqual(admin.verify_public_polled("1234567"),
+                             "https://ausmalwiese.de/detail.html?id=1234567")
+        self.assertEqual(len(attempts), 3)
+        with patch.object(admin, "verify_public", side_effect=admin.Stop("nope")), \
+             patch.object(admin, "VERIFY_TIMEOUT_SECONDS", 0), \
+             patch.object(admin.time, "sleep", lambda _s: None):
+            with self.assertRaises(admin.Stop):
+                admin.verify_public_polled("1234567")
+
+    def test_english_title_written_into_catalog(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "catalog.json"
+            entries = [
+                {"id": "1234567", "title": "Apfel", "category": "natur",
+                 "age": "3-6", "difficulty": "easy"},
+                {"id": "7654321", "title": "Birne", "category": "natur",
+                 "age": "3-6", "difficulty": "easy",
+                 "translations": {"en": {"title": "Pear", "artwork": "own",
+                                          "thumb": "/media/7654321/thumb.webp"}}},
+            ]
+            catalog.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n",
+                               encoding="utf-8")
+            with patch.object(admin, "CATALOG", catalog):
+                admin.apply_english_title("1234567", "Apple")
+                admin.apply_english_title("7654321", "Pear (updated)")
+                with self.assertRaises(admin.Stop):
+                    admin.apply_english_title("9999999", "Ghost")
+            saved = json.loads(catalog.read_text(encoding="utf-8"))
+            self.assertEqual(list(saved[0])[-1], "translations")
+            self.assertEqual(saved[0]["translations"], {"en": {"title": "Apple"}})
+            self.assertEqual(saved[1]["translations"]["en"]["title"], "Pear (updated)")
+            self.assertEqual(saved[1]["translations"]["en"]["artwork"], "own")
+            self.assertEqual(saved[1]["translations"]["en"]["thumb"],
+                             "/media/7654321/thumb.webp")
+
+    def registry(self):
+        return {"categories": {"tiere": {"id": "tiere"}, "lernen": {"id": "lernen"},
+                               "jahreszeiten": {"id": "jahreszeiten"}},
+                "topics": {"bauernhof": {"id": "bauernhof", "kind": "evergreen"}},
+                "category_schema": admin.MANAGED_SCHEMA, "topic_schema": admin.TOPICS_SCHEMA,
+                "category_sha256": "a" * 64, "topic_sha256": "b" * 64}
+
+    def test_validate_new_topics(self):
+        registry = self.registry()
+        topic = {"id": "werkstatt", "label": "Werkstatt", "icon": "\U0001F527",
+                 "kind": "evergreen", "legacy_terms": ["werkstatt"]}
+        specs = admin.validate_new_topics([{"topic": topic, "category": "tiere"}], registry)
+        self.assertEqual(specs[0]["topic"]["id"], "werkstatt")
+        with self.assertRaises(admin.Stop):  # already exists
+            admin.validate_new_topics(
+                [{"topic": dict(topic, id="bauernhof"), "category": "tiere"}], registry)
+        with self.assertRaises(admin.Stop):  # seasonal topic needs Jahreszeiten
+            admin.validate_new_topics(
+                [{"topic": dict(topic, id="neu", kind="seasonal",
+                                active_from="01-01", active_to="02-01"),
+                  "category": "tiere"}], registry)
+        with self.assertRaises(admin.Stop):  # evergreen topic cannot link Jahreszeiten
+            admin.validate_new_topics([{"topic": topic, "category": "jahreszeiten"}], registry)
+        with self.assertRaises(admin.Stop):  # unknown link category
+            admin.validate_new_topics([{"topic": topic, "category": "nope"}], registry)
+
+    def test_validate_page_taxonomy(self):
+        registry = self.registry()
+        upload = {"files": [{"index": 1}, {"index": 2}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "links.json"
+            doc = {"schema": admin.LINKS_SCHEMA, "revision": 1,
+                   "links": [{"category": "tiere", "topic": "bauernhof"}]}
+            path.write_bytes(admin.links_bytes(doc, registry))
+            path.chmod(0o600)
+            with patch.object(admin, "LINKS_PATH", path), \
+                 patch.object(admin, "owner_ids", return_value=(os.geteuid(), os.getegid())):
+                normalized = admin.validate_page_taxonomy(
+                    [{"topic": "bauernhof"}, {}], upload, "tiere", ["tiere"], "", [],
+                    registry, [])
+                self.assertEqual(normalized[0]["topics"], ["bauernhof"])
+                self.assertEqual(normalized[0]["categories"], ["tiere"])
+                self.assertEqual(normalized[1]["topics"], [])
+                with self.assertRaises(admin.Stop):  # count mismatch
+                    admin.validate_page_taxonomy([{}], upload, "tiere", ["tiere"], "", [],
+                                                 registry, [])
+                with self.assertRaises(admin.Stop):  # unknown keys
+                    admin.validate_page_taxonomy([{"bogus": 1}, {}], upload, "tiere",
+                                                 ["tiere"], "", [], registry, [])
+
+    def test_single_page_worker_per_page_taxonomy_and_english_title(self):
+        from contextlib import ExitStack
+        import hashlib, shutil
+        files = [{"index": i, "staged_name": f"page-{i:03d}.png", "source_name": f"blatt-{i}.png",
+                  "sha256": hashlib.sha256(str(i).encode()).hexdigest(), "size_bytes": len(str(i))}
+                 for i in (1, 2)]
+        upload = {"files": files}
+        job_id, upload_id = "a" * 32, "b" * 32
+        job = {"job_id": job_id, "upload_id": upload_id, "category": "natur", "topic": "",
+               "taxonomy_sha256": "version", "category_topic_links_sha256": "linksha",
+               "titles": ["Apfel", "Birne"], "titles_en": ["Apple", None],
+               "page_taxonomy": [
+                   {"category": "natur", "categories": ["natur"], "topic": "obst", "topics": ["obst"]},
+                   {"category": "natur", "categories": ["natur"], "topic": "", "topics": []}],
+               "status": "queued", "steps": [], "results": []}
+        published, calls, en_calls = [], [], []
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            jobs, inbox, originals, uploads = [root / x for x in ("jobs", "inbox", "originals", "uploads")]
+            for directory in (jobs, inbox, originals, uploads):
+                directory.mkdir()
+            (jobs / job_id).mkdir()
+            upload_dir = uploads / upload_id
+            (upload_dir / "pages").mkdir(parents=True)
+            for item in files:
+                (upload_dir / "pages" / item["staged_name"]).write_bytes(str(item["index"]).encode())
+            lock = root / "lock"
+            lock.touch(mode=0o600)
+            def update(_job_id, mutate):
+                mutate(job)
+                return job
+            def run(tool, args, uid, gid, **kw):
+                calls.append((tool, list(args)))
+                if tool == admin.PRINT_MASTER:
+                    if args[0] == "prepare":
+                        shutil.copyfile(args[1], args[2])
+                        return ""
+                    return "VALIDATE_PRINT=PASS"
+                self.assertEqual(tool, admin.IMPORTER)
+                pid = args[args.index("--id") + 1]
+                topics = [args[i + 1] for i, a in enumerate(args)
+                          if a in ("--topic", "--additional-topic")]
+                published.append({"id": pid, "title": args[args.index("--title") + 1],
+                                  "category": args[args.index("--category") + 1],
+                                  "topics": topics})
+                return f"IMPORTED={pid} PAGES=1"
+            patches = {"JOBS": jobs, "UPLOADS": uploads, "INBOX": inbox,
+                       "ORIGINALS": originals, "MEDIA": root / "media", "PUBLISH_LOCK": lock}
+            for key, value in patches.items():
+                stack.enter_context(patch.object(admin, key, value))
+            mocks = {
+                "read_json": {"side_effect": lambda p: job if p.name == "job.json" else upload},
+                "existing_storage_dir": {"return_value": upload_dir},
+                "owner_ids": {"return_value": (os.geteuid(), os.getegid())},
+                "load_taxonomy": {"return_value": {"version": "version"}},
+                "validated_categories": {"side_effect":
+                    lambda primary, selected, registry: list(selected) if selected is not None else [primary]},
+                "validated_topics": {"side_effect":
+                    lambda primary, selected, cats, registry: list(selected) if selected is not None
+                    else ([primary] if primary else [])},
+                "validate_linked_topics": {"return_value": "linksha"},
+                "require_category_capability": {}, "require_multi_category_capability": {},
+                "require_multi_topic_capability": {}, "require_topic_capability": {},
+                "audit": {}, "set_step": {},
+                "update_job": {"side_effect": update}, "run_tool": {"side_effect": run},
+                "allocate_ids": {"return_value": ["1111111", "2222222"]},
+                "reserved_ids": {"return_value": set()},
+                "load_catalog": {"side_effect": lambda: (list(published), "sha")},
+                "apply_english_title": {"side_effect": lambda pid, t: en_calls.append((pid, t))},
+                "sitemap_best_effort": {"return_value": ("current", None)},
+                "request_pages_sync": {"return_value": "ausgelöst"},
+                "verify_public": {"return_value": "https://ausmalwiese.de/detail.html?id=x"},
+            }
+            active = {name: stack.enter_context(patch.object(admin, name, **options))
+                      for name, options in mocks.items()}
+            admin.run_job(job_id)
+            self.assertEqual(job["status"], "published", job.get("error"))
+            importer_args = [args for tool, args in calls if tool == admin.IMPORTER]
+            self.assertEqual(len(importer_args), 2)
+            self.assertIn("--topic", importer_args[0])
+            self.assertEqual(importer_args[0][importer_args[0].index("--topic") + 1], "obst")
+            self.assertNotIn("--topic", importer_args[1])
+            self.assertEqual(en_calls, [("1111111", "Apple")])
+            self.assertEqual(job["results"][0]["title_en"], "Apple")
+            self.assertNotIn("title_en", job["results"][1])
+            self.assertEqual(active["verify_public"].call_count, 2)
 
 
 if __name__=="__main__":unittest.main()

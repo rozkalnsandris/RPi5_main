@@ -268,6 +268,30 @@ The log directory is owned by `andris:andris` with mode `0700`; log files are mo
 
 Allowed log metadata is bounded to diagnostic identifiers and timings: UTC timestamp, severity, event, process id, job/upload id, page index/count, step name/status/duration, tool name, timeout/exit status, allocated public page id, sitemap/public-verification phase, terminal job status, stale-job reconciliation and partial result count.
 
+## Publish-path simplification (2027-01-01)
+
+Single-page publication jobs accept three optional request fields:
+
+- `titles_en` — a list parallel to `titles` (each entry `null` or a title).
+  After a page is imported, the worker writes the English title directly
+  into the catalogue record as `translations.en.title` under the shared
+  publication lock, so the site renders the EN title from the catalogue
+  itself and no follow-up title pull requests are needed.
+- `page_taxonomy` — a list parallel to the uploaded pages; each entry may
+  carry `category`/`categories` and `topic`/`topics` and defaults to the
+  job-level selection. A mixed batch (one topic per page) is one job.
+- `new_topics` — up to four `{topic, category}` specs that create the
+  topics and their category links inside the job before the first page is
+  imported, so a new topic and its first page publish in one build without
+  the former bootstrap deadlock (taxonomy validation reads the live site,
+  which only learns the topic from the same build).
+
+The job steps now trigger the Cloudflare Pages sync **before** the public
+web verification, and verification polls the origin (10 s interval, 5 min
+budget) instead of checking once about a second after import. A job that
+reaches the live site therefore ends with the truthful `published`
+status instead of the former formal verification failure.
+
 The logger never records request/response bodies, HTTP headers, cookies, Cloudflare Access identity/tokens, credentials/secrets, environment variables, ZIP/PNG bytes, raw file contents, wholesale subprocess stdout/stderr or unsanitized tracebacks. Logging initialization is fail-closed before the service accepts publication jobs; a safely initialized diagnostic log is therefore part of the ADMIN runtime preflight, not an optional debug side channel.
 
 ## Catalogue management extension (issue #1172)
