@@ -334,5 +334,125 @@
   "9965170": {
     "expected_old": "Weihnachten Zaehlen Mit Lebkuchenmann Und Kerzen",
     "new": "Weihnachten Zählen Mit Lebkuchenmann Und Kerzen"
+  },
+  "figuren-001": {
+    "expected_old": "Blockiger Abenteurer mit Spitzhacke",
+    "new": "Blockiger Abenteurer mit Spitzhacke und Rucksack"
+  },
+  "2326012": {
+    "expected_old": "Christbaumkugel Mit Schleife Und Sternen",
+    "new": "Große Christbaumkugel mit Schleife und Sternen"
+  },
+  "1182412": {
+    "expected_old": "Christbaumkugel Mit Stern Und Schneeflocken",
+    "new": "Große Christbaumkugel mit Stern und Schneeflocken"
+  },
+  "4258544": {
+    "expected_old": "Entchen im Herbstregen",
+    "new": "Entchen mit Blätterschirm und Gummistiefeln"
+  },
+  "6939374": {
+    "expected_old": "Fröhlicher Affe",
+    "new": "Fröhlicher Affe am Ast im Dschungel"
+  },
+  "9333274": {
+    "expected_old": "Fröhlicher Elefant",
+    "new": "Fröhlicher Elefant mit eingerolltem Rüssel"
+  },
+  "9642164": {
+    "expected_old": "Fröhlicher Elefant",
+    "new": "Fröhlicher Elefant hebt einen Fuß"
+  },
+  "3912267": {
+    "expected_old": "Fröhlicher Halloween-Kürbis",
+    "new": "Fröhlicher Halloween-Kürbis mit Fledermaus"
+  },
+  "2397696": {
+    "expected_old": "Fröhlicher Langhals-Dinosaurier",
+    "new": "Fröhlicher Langhals-Dinosaurier mit Vulkan"
+  },
+  "3706403": {
+    "expected_old": "Fröhlicher Langhals-Dinosaurier",
+    "new": "Fröhlicher Langhals-Dinosaurier mit Palme"
+  },
+  "7547459": {
+    "expected_old": "Fröhlicher Muldenkipper",
+    "new": "Fröhlicher Muldenkipper mit Sandladung"
+  },
+  "6142087": {
+    "expected_old": "Fröhlicher Stegosaurus",
+    "new": "Fröhlicher Stegosaurus mit Grasbüschel"
+  },
+  "7314826": {
+    "expected_old": "Fröhlicher T-Rex",
+    "new": "Fröhlicher T-Rex mit Rückenstacheln"
+  },
+  "3829591": {
+    "expected_old": "Fröhlicher Triceratops",
+    "new": "Fröhlicher Triceratops mit Punkten"
+  },
+  "7430396": {
+    "expected_old": "Gartenzwerg",
+    "new": "Gartenzwerg mit Hammer"
+  },
+  "5999472": {
+    "expected_old": "Karotte",
+    "new": "Schräge Karotte mit Blattgrün"
+  },
+  "6668623": {
+    "expected_old": "Kleiner Tänzer",
+    "new": "Kleiner Tänzer mit Mikrofon"
+  },
+  "4698304": {
+    "expected_old": "Lebkuchenhaus",
+    "new": "Lebkuchenhaus auf dem Weihnachtsstrumpf"
+  },
+  "3036827": {
+    "expected_old": "Martinsgans",
+    "new": "Martinsgans mit Schal und Laterne"
+  },
+  "9392202": {
+    "expected_old": "Paprika",
+    "new": "Paprika mit geschwungenem Stiel"
+  },
+  "5998187": {
+    "expected_old": "Rentier",
+    "new": "Rentier auf dem Weihnachtsstrumpf"
+  },
+  "6194556": {
+    "expected_old": "Sankt Martin Auf Dem Pferd",
+    "new": "Sankt Martin auf dem Pferd mit Laterne"
+  },
+  "5504139": {
+    "expected_old": "Sankt Martin teilt seinen Mantel",
+    "new": "Sankt Martin teilt seinen Mantel auf dem Pferd"
+  },
+  "7827591": {
+    "expected_old": "Schneemann",
+    "new": "Schneemann auf dem Weihnachtsstrumpf"
+  },
+  "9417572": {
+    "expected_old": "Weihnachtsbaum Mit Glocken",
+    "new": "Weihnachtsbaum mit Glocken und Geschenken"
+  },
+  "1131469": {
+    "expected_old": "Weihnachtsbaum Mit Schleifen",
+    "new": "Weihnachtsbaum mit Schleifen und Geschenken"
+  },
+  "1443986": {
+    "expected_old": "Weihnachtsbaum Mit Zuckerstangen",
+    "new": "Weihnachtsbaum mit Zuckerstangen und Geschenken"
+  },
+  "2542823": {
+    "expected_old": "Weihnachtsmann",
+    "new": "Weihnachtsmann mit Sack auf der Schulter"
+  },
+  "5407230": {
+    "expected_old": "Weihnachtsmann",
+    "new": "Kleiner Weihnachtsmann mit Geschenken"
+  },
+  "5521980": {
+    "expected_old": "Weihnachtsmann",
+    "new": "Weihnachtsmann auf dem Weihnachtsstrumpf"
   }
 }
