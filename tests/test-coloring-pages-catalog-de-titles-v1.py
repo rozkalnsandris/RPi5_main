@@ -42,9 +42,9 @@ class DataFileTests(unittest.TestCase):
         cls.fixes = json.loads(VENDOR_PATH.read_text(encoding="utf-8"))
 
     def test_entry_count_and_shape(self):
-        self.assertEqual(len(self.fixes), 84)
+        self.assertEqual(len(self.fixes), 114)
         parsed = mod.parse_titles(VENDOR_PATH.read_bytes())
-        self.assertEqual(len(parsed), 84)
+        self.assertEqual(len(parsed), 114)
 
     def test_faultier_entries_exact(self):
         self.assertEqual(self.fixes["7449265"],
