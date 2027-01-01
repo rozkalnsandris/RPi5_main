@@ -43,16 +43,26 @@ data). Together they cover the whole catalogue (658 entries: 628 numeric
 
 Refresh flow when titles change:
 
-1. Land the title change in coloring-pages (`js/english-titles.js`).
-2. Regenerate `ops/vendor/coloring-pages-english-titles.json` from it and
-   land that in RPi5_main by PR (the entry counts per key shape must stay
-   consistent with the source; the unit test pins 658/628/22/8).
-3. Refresh the installed data file from the merged RPi5_main checkout
+Since the publishing simplification (2027-01-01), the ADMIN publisher
+writes each new page's English title into the catalogue record at import
+time (`translations.en.title`), and the site build derives
+`js/english-titles.js` from the catalogue. This merger is therefore a
+**repair tool only**: it is no longer part of the daily publish path, and
+the vendored map is a frozen snapshot of the titles as of 2027-01-01.
+The unit test no longer pins exact entry counts; it checks the snapshot
+stays well-formed and internally consistent.
+
+To repair a catalogue whose records lost their English titles:
+
+1. Regenerate `ops/vendor/coloring-pages-english-titles.json` from the
+   catalogue itself (every record's `translations.en.title`) and land
+   that in RPi5_main by PR.
+2. Refresh the installed data file from the merged RPi5_main checkout
    (the installer is first-install-only, so a data refresh replaces the
    root-owned 0444 file through a separately reviewed step — never by
    editing it in place ad hoc).
-4. Run the merger (`--check`, then SHA-bound `--apply`).
-5. Republish the sitemap with the sitemap publisher so the new English
+3. Run the merger (`--check`, then SHA-bound `--apply`).
+4. Republish the sitemap with the sitemap publisher so the English
    detail URLs are picked up.
 
 ## Merger semantics
@@ -84,7 +94,9 @@ For each catalogue record, in catalogue order:
 - Fail-closed validation: the titles map must be a flat string→string
   object with valid IDs (pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤ 48 chars)
   and clean titles (nonempty, unpadded, ≤ 200 chars, no control
-  characters); every titles ID must exist in the catalogue; catalogue IDs
+  characters); titles IDs that no longer exist in the catalogue (archived
+  or permanently deleted pages) are skipped and reported in the result as
+  `unknown_titles_skipped` — they never block the merge; catalogue IDs
   must be unique; an existing `translations` must be an object and its
   `en` an object. Any violation stops the run before any write.
 - The catalogue is replaced atomically (`os.replace` of the fsynced stage
@@ -100,10 +112,13 @@ with `mutation_started: false`.
 
 ## Operational notes
 
-- Records created later by the importer carry no `translations` until the
-  merger is run again; the merger is idempotent, so re-running it after an
-  import is safe and only adds/updates/removes the English titles that
-  actually changed.
+- Records created by the publisher carry their English title from import
+  time; the merger stays idempotent, so running it as a repair is safe
+  and only adds/updates/removes the English titles that actually
+  changed. Beware: because the merge removes `translations.en` from
+  records absent from the titles map, a repair run must use a snapshot
+  regenerated from the current catalogue (see the refresh flow above),
+  never the frozen 2027-01-01 snapshot against a newer catalogue.
 - The merger never edits the installed titles file and never touches the
   sitemap; sitemap publication stays a separate step through the sitemap
   publisher.

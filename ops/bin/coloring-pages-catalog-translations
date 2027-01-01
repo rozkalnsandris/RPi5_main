@@ -287,16 +287,20 @@ def process(paths: Paths, *, apply: bool, expected_catalog: str | None = None,
         except (UnicodeError, ValueError) as exc:
             raise Block("catalogue JSON invalid") from exc
         known = validate_catalogue(records)
+        # Titles for IDs that are no longer in the catalogue (archived or
+        # permanently deleted pages) never block the merge: they are
+        # skipped and reported in the result as unknown_titles_skipped.
         unknown = sorted(set(titles) - known)
         if unknown:
-            raise Block("titles contain unknown catalogue IDs: "
-                        + ",".join(unknown[:5]))
+            titles = {key: value for key, value in titles.items()
+                      if key in known}
         stats = merge(records, titles)
         merged = serialize(records)
         result = {"catalog_sha256_before": catalog_before,
                   "catalog_sha256_after": sha(merged),
                   "titles_sha256": titles_hash,
                   "records": len(records),
+                  "unknown_titles_skipped": unknown,
                   **stats,
                   "mutation_started": False}
         if not apply:
