@@ -880,6 +880,191 @@ def change_links(raw, expected):
     return confirmed, sha
 
 
+def validate_new_topics(raw, registry):
+    """Validate job-carried topic creations (create-only, not yet existing)."""
+    if registry.get("topic_schema") != TOPICS_SCHEMA:
+        stop("new topics require the managed Topics registry")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 4:
+        stop("new topics are invalid")
+    specs = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict) or set(item) != {"topic", "category"}:
+            stop("new topic keys are invalid")
+        topic, category = item["topic"], item["category"]
+        if not isinstance(topic, dict):
+            stop("new topic object required")
+        validate_topics_registry({"schema": TOPICS_SCHEMA, "revision": 1, "topics": [topic]})
+        ident = topic["id"]
+        if ident in registry["topics"] or ident in seen:
+            stop("new topic already exists")
+        seen.add(ident)
+        if category not in registry["categories"]:
+            stop("new topic link category is invalid")
+        if (topic["kind"] == "seasonal") != (category == "jahreszeiten"):
+            stop("new topic link incompatible with topic kind")
+        specs.append({"topic": topic, "category": category})
+    return specs
+
+
+def validate_job_links(topics, categories, registry, new_topics):
+    """Link check for a job that creates its topics in the same job.
+
+    The returned digest is the pre-creation links digest; run_job
+    re-validates against the updated links after applying the creations.
+    """
+    if registry.get("category_schema") != MANAGED_SCHEMA or registry.get("topic_schema") != TOPICS_SCHEMA:
+        stop("category-topic mapping requires managed v2")
+    doc, digest = read_links(registry)
+    allowed = {(row["category"], row["topic"]) for row in doc["links"]}
+    allowed |= {(spec["category"], spec["topic"]["id"]) for spec in new_topics}
+    for topic in topics:
+        if not any((cat, topic) in allowed for cat in categories):
+            stop("topic not linked to selected categories")
+    return digest
+
+
+def validate_page_taxonomy(raw, upload, category, selected, topic, topics, registry, new_topics):
+    """Normalize per-page category/topic overrides for a single-page job."""
+    if not isinstance(raw, list) or len(raw) != len(upload["files"]):
+        stop("page taxonomy must match uploaded PNG count")
+    normalized = []
+    for spec in raw:
+        if not isinstance(spec, dict) or not set(spec) <= {"category", "categories", "topic", "topics"}:
+            stop("page taxonomy keys are invalid")
+        page_category = spec.get("category", category)
+        if "categories" in spec:
+            page_categories = validated_categories(page_category, spec["categories"], registry)
+        elif "category" in spec:
+            page_categories = validated_categories(page_category, None, registry)
+        else:
+            page_categories = selected
+        page_topic = spec.get("topic", topic)
+        if "topics" in spec:
+            page_topics = validated_topics(page_topic, spec["topics"], page_categories, registry)
+        elif "topic" in spec:
+            page_topics = validated_topics(page_topic, None, page_categories, registry)
+        else:
+            page_topics = topics
+        if new_topics:
+            validate_job_links(page_topics, page_categories, registry, new_topics)
+        else:
+            validate_linked_topics(page_topics, page_categories, registry)
+        normalized.append({"category": page_category, "categories": page_categories,
+                           "topic": page_topic, "topics": page_topics})
+    return normalized
+
+
+def job_page_selections(job, pages, job_categories, job_topics, registry):
+    """Per-page (categories, topics) for a job, defaulting to job level.
+
+    page_taxonomy entries were validated at job creation; they are
+    re-validated here against the job's taxonomy snapshot.
+    """
+    specs = job.get("page_taxonomy")
+    if not specs:
+        return [(job_categories, job_topics)] * len(pages)
+    if len(specs) != len(pages):
+        stop("page taxonomy does not match page count")
+    selections = []
+    for spec in specs:
+        categories = validated_categories(spec["category"], spec.get("categories"), registry)
+        topics = validated_topics(spec.get("topic", ""), spec.get("topics"), categories, registry)
+        validate_linked_topics(topics, categories, registry)
+        selections.append((categories, topics))
+    return selections
+
+
+def apply_new_topics(specs, registry, uid, gid):
+    """Create a job's topics and category links in the server registries.
+
+    The caller (run_job) holds the shared publication lock. The writes
+    mirror change_topics/change_links (canonical bytes, staged replace,
+    read-back verification) but skip the live-site runtime gates: the new
+    topic only becomes public with the Pages build that also carries the
+    job's first page, which is exactly what removes the former bootstrap
+    deadlock (taxonomy validation reads the live site, while the sync
+    verifier rejected a registered topic without pages). The immutable
+    importer is probed against the new local registry digest instead.
+    First mutation below is the point of no return, matching the taxonomy
+    writers: no retry, rollback or cleanup.
+    """
+    categories_doc, _ = read_managed()
+    topics_doc, topics_sha = read_topics_registry()
+    if topics_sha != registry.get("topic_sha256"):
+        stop("local Topics registry drifted from public taxonomy")
+    existing = validate_topics_registry(topics_doc)
+    for spec in specs:
+        if spec["topic"]["id"] in existing:
+            stop("job topic already exists")
+    new_topics_doc = {"schema": TOPICS_SCHEMA, "revision": topics_doc["revision"] + 1,
+                      "topics": topics_doc["topics"] + [spec["topic"] for spec in specs]}
+    validate_topics_registry(new_topics_doc)
+    local_registry = local_taxonomy_registry(categories_doc, new_topics_doc)
+    links_doc, _ = read_links(local_taxonomy_registry(categories_doc, topics_doc))
+    pairs = [{"category": spec["category"], "topic": spec["topic"]["id"]} for spec in specs]
+    for pair in pairs:
+        if pair in links_doc["links"]:
+            stop("job topic link already exists")
+    new_links_doc = {"schema": LINKS_SCHEMA, "revision": links_doc["revision"] + 1,
+                     "links": sorted(links_doc["links"] + pairs,
+                                     key=lambda p: (p["category"], p["topic"]))}
+    links_data = links_bytes(new_links_doc, local_registry)
+    topics_data = topics_canonical_bytes(new_topics_doc)
+    projection_doc, projection_data = public_links_projection_bytes(
+        categories_doc, new_topics_doc, new_links_doc)
+    # First mutation: no retry, rollback or cleanup beyond this point.
+    temporary = TOPICS_PATH.parent / (".topics.admin." + secrets.token_hex(8) + ".tmp")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "wb", buffering=0) as stream:
+        os.fchmod(stream.fileno(), 0o644)
+        stream.write(topics_data)
+        os.fsync(stream.fileno())
+    os.replace(temporary, TOPICS_PATH)
+    parent_fd = os.open(TOPICS_PATH.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+    temp = LINKS_PATH.parent / (".category-topic-links.admin." + secrets.token_hex(8) + ".tmp")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb", buffering=0) as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(links_data)
+        os.fsync(f.fileno())
+    os.replace(temp, LINKS_PATH)
+    parent = os.open(LINKS_PATH.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+    projection_temp = stage_public_links_projection(projection_data)
+    os.replace(projection_temp, PUBLIC_LINKS_PATH)
+    parent_fd = os.open(PUBLIC_LINKS_PATH.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+    verified_doc, verified_sha = read_topics_registry()
+    if verified_doc != new_topics_doc:
+        stop("post-write Topics verification failed: STOP")
+    confirmed_links, _ = read_links(local_registry)
+    if confirmed_links != new_links_doc:
+        stop("category-topic write verification failed: STOP")
+    verify_public_links_projection(projection_doc, projection_data)
+    if not immutable_topics_capability(verified_sha):
+        stop("managed Topics importer not activated for new topic")
+    updated = dict(registry)
+    merged = dict(registry["topics"])
+    for spec in specs:
+        topic = spec["topic"]
+        merged[topic["id"]] = {"id": topic["id"], "label": topic["label"], "kind": topic["kind"]}
+    updated["topics"] = merged
+    updated["topic_sha256"] = verified_sha
+    updated["topic_revision"] = new_topics_doc["revision"]
+    return updated
+
+
 # Canonical registries are deployed by coloring-pages. No fallback to static ADMIN labels.
 TAXONOMY_URLS = {"categories": ORIGIN + "/categories.json", "topics": ORIGIN + "/topics.json"}
 TAXONOMY_SCHEMAS = {
@@ -959,8 +1144,8 @@ STEPS = [
     "Vorschau, Thumbnails und Druckversionen erstellen",
     "Katalog aktualisieren",
     "Sitemap aktualisieren",
-    "Veröffentlichung prüfen (Web)",
     "Cloudflare Pages Sync anstoßen",
+    "Veröffentlichung prüfen (Web)",
 ]
 CREATE_LOCK = threading.Lock()
 LOGGER = logging.getLogger("ausmalwiese.admin.publish")
@@ -2380,6 +2565,42 @@ def write_catalog(entries: list[dict], expected_sha256: str) -> str:
     return new_sha256
 
 
+def apply_english_title(page_id: str, title_en: str) -> None:
+    """Write ``translations.en.title`` into the live catalogue record.
+
+    Called by run_job under the shared publication lock immediately after
+    the importer persisted the page, in the ADMIN catalogue serialization,
+    so a new page carries its English title from import time and no
+    separate titles merge is needed in the publish path. An existing
+    English record that declares its own artwork keeps every other key;
+    only its title is updated.
+    """
+    entries, catalog_sha256 = load_catalog()
+    matches = [entry for entry in entries if entry.get("id") == page_id]
+    if len(matches) != 1:
+        stop("imported page missing from catalogue for English title")
+    entry = matches[0]
+    translations = entry.get("translations")
+    if translations is None:
+        translations = entry["translations"] = {}
+    if not isinstance(translations, dict):
+        stop("catalogue translations shape invalid for English title")
+    english = translations.get("en")
+    if isinstance(english, dict) and any(
+            key in english for key in ("artwork", "thumb", "preview", "print", "pages")):
+        english = dict(english)
+        english["title"] = title_en
+        translations["en"] = english
+    else:
+        translations["en"] = {"title": title_en}
+    write_catalog(entries, catalog_sha256)
+    published, _ = load_catalog()
+    check = [item for item in published if item.get("id") == page_id]
+    if (len(check) != 1
+            or check[0].get("translations", {}).get("en", {}).get("title") != title_en):
+        stop("English title was not persisted for imported page")
+
+
 CLASSIFICATION_SOURCES = {"apply-all", "approve-single", "bulk-approve"}
 
 
@@ -2705,8 +2926,9 @@ def activity_inbox_paths(page_id, count):
             for index in range(1, count + 1)]
 
 
-def activity_result(page_id, title, group, metas, categories, topics):
+def activity_result(page_id, title, group, metas, categories, topics, title_en=None):
     return {"id": page_id, "title": title, "page_count": len(group),
+            **({"title_en": title_en} if title_en is not None else {}),
             "categories": categories, "topics": topics,
             "pages": [{"index": index, "source_index": item["index"], "source_name": item["source_name"],
                        "sha256": meta["sha256"], "size_bytes": meta["size_bytes"]}
@@ -2934,6 +3156,29 @@ def verify_public(page_id: str, activity: dict | None = None) -> str:
     return detail
 
 
+VERIFY_POLL_SECONDS = 10
+VERIFY_TIMEOUT_SECONDS = 300
+
+
+def verify_public_polled(page_id: str, activity: dict | None = None) -> str:
+    """Poll the public verification until the Pages deploy is visible.
+
+    Runs after the sync trigger step: the build + deploy needs about a
+    minute, so the former single check one second after import raced the
+    deploy and marked every successful job "failed". Only a check that
+    passes (or a deadline that expires) ends the job, so the persisted
+    job status is truthful.
+    """
+    deadline = time.monotonic() + VERIFY_TIMEOUT_SECONDS
+    while True:
+        try:
+            return verify_public(page_id, activity)
+        except Stop:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(VERIFY_POLL_SECONDS)
+
+
 def sitemap_best_effort() -> tuple[str, str | None]:
     try:
         if not os.path.lexists(SITEMAP_MARKER):
@@ -3124,11 +3369,18 @@ def run_job(job_id: str) -> None:
             registry = load_taxonomy()
             if registry["version"] != job.get("taxonomy_sha256"):
                 stop("public taxonomy changed since selection")
+            new_topics = job.get("new_topics") or []
+            if new_topics:
+                # The job creates its topics under this lock, so topic and
+                # first page land in one Pages build; the live-site gates
+                # below are replaced by the local registry verification
+                # inside apply_new_topics.
+                registry = apply_new_topics(new_topics, registry, uid, gid)
             job_categories = validated_categories(job["category"], job.get("categories"), registry)
             job_topics = validated_topics(job.get("topic", ""), job.get("topics"),
                                           job_categories, registry)
             link_sha = validate_linked_topics(job_topics, job_categories, registry)
-            if job.get("category_topic_links_sha256") != link_sha:
+            if not new_topics and job.get("category_topic_links_sha256") != link_sha:
                 stop("category-topic links changed before import")
             if registry.get("category_schema") == MANAGED_SCHEMA:
                 if not managed_pub_ready(registry):
@@ -3136,11 +3388,18 @@ def run_job(job_id: str) -> None:
             else:
                 require_category_capability(uid, gid, job["category"])
             require_multi_category_capability(uid, gid, job_categories, registry)
-            if job_topics:
+            page_selections = job_page_selections(job, pages, job_categories, job_topics, registry)
+            if job_topics or any(topics for _, topics in page_selections):
                 require_topic_capability(uid, gid)
-            require_multi_topic_capability(uid, gid, job_topics, registry)
-            if registry.get("topic_schema") == TOPICS_SCHEMA and not topics_runtime_ready(registry):
-                stop("managed Topics importer not activated")
+            if new_topics:
+                # apply_new_topics probed the immutable importer against
+                # the new local registry digest; the live-site runtime
+                # gates cannot pass before the job's own deploy.
+                pass
+            else:
+                require_multi_topic_capability(uid, gid, job_topics, registry)
+                if registry.get("topic_schema") == TOPICS_SCHEMA and not topics_runtime_ready(registry):
+                    stop("managed Topics importer not activated")
             if multi_page:
                 require_multi_page_capability(uid, gid)
                 verify_staged_activity(upload_dir, pages)
@@ -3190,29 +3449,35 @@ def run_job(job_id: str) -> None:
                 audit("page_id_allocated", job_id=job_id, page_index=page_index, page_id=page_id)
             set_step(job_id, 4, "done")
 
+            titles_en = job.get("titles_en") or [None] * len(titles)
+            if len(titles_en) != len(titles):
+                stop("English titles do not match title count")
             results = []
             set_step(job_id, 5, "running")
             groups = import_groups(pages, titles, ids, prepared_meta, multi_page)
             for page_index, (group, title, page_id, metas) in enumerate(groups, 1):
+                page_categories, page_topics = page_selections[page_index - 1]
+                title_en = titles_en[0] if multi_page else titles_en[page_index - 1]
                 if page_id in reserved_ids() or os.path.lexists(ORIGINALS / page_id) or os.path.lexists(MEDIA / page_id):
                     stop("allocated ID collided before import")
                 inboxes = activity_inbox_paths(page_id, len(group))
                 if any(os.path.lexists(path) for path in inboxes):
                     stop("activity inbox destination already exists")
                 if multi_page:
-                    result = activity_result(page_id, title, group, metas, job_categories, job_topics)
+                    result = activity_result(page_id, title, group, metas, page_categories, page_topics,
+                                             title_en=title_en)
                     update_job(job_id, lambda p: p.update(planned_activity=dict(result, status="planned")))
                 for meta, inbox in zip(metas, inboxes, strict=True):
                     hardlink_to_inbox(meta["path"], inbox)
                 output = run_tool(IMPORTER, [
                     *[str(inbox) for inbox in inboxes], "--id", page_id, "--title", title, "--character", "",
-                    "--category", job["category"], "--age", "3-6", "--difficulty", "easy", "--language", "de",
+                    "--category", page_categories[0], "--age", "3-6", "--difficulty", "easy", "--language", "de",
                     *([] if registry.get("category_schema") != MANAGED_SCHEMA else
                       ["--categories-sha256", registry["category_sha256"]]),
                     *([] if registry.get("topic_schema") != TOPICS_SCHEMA else
                       ["--topics-sha256", registry["topic_sha256"]]),
-                    *[arg for cat in job_categories[1:] for arg in ("--additional-category", cat)],
-                    *([arg for i, t in enumerate(job_topics) for arg in
+                    *[arg for cat in page_categories[1:] for arg in ("--additional-category", cat)],
+                    *([arg for i, t in enumerate(page_topics) for arg in
                        (("--topic" if i == 0 else "--additional-topic"), t)]),
                 ], uid, gid, job_id=job_id, page_index=page_index)
                 if f"IMPORTED={page_id} PAGES={len(group)}" not in output.splitlines():
@@ -3221,23 +3486,26 @@ def run_job(job_id: str) -> None:
                     verify_activity_originals(result)
                     published, _ = load_catalog()
                     verify_activity_entry(published, result)
-                elif job_topics or len(job_categories) > 1:
+                elif page_topics or len(page_categories) > 1:
                     published, _ = load_catalog()
                     matches = [entry for entry in published if entry.get("id") == page_id]
                     if len(matches) != 1:
                         stop("importer did not persist the page exactly once")
-                    if job_topics and matches[0].get("topics") != job_topics:
+                    if page_topics and matches[0].get("topics") != page_topics:
                         stop("importer did not persist selected topics")
-                    if len(job_categories) > 1 and (
-                        matches[0].get("category") != job_categories[0] or
-                        matches[0].get("categories") != job_categories
+                    if len(page_categories) > 1 and (
+                        matches[0].get("category") != page_categories[0] or
+                        matches[0].get("categories") != page_categories
                     ):
                         stop("importer did not persist selected categories")
+                if title_en is not None:
+                    apply_english_title(page_id, title_en)
                 if multi_page:
                     results.append(result)
                 else:
                     results.append({
                         "id": page_id, "title": title, "source_name": group[0]["source_name"],
+                        **({"title_en": title_en} if title_en is not None else {}),
                         "sha256": metas[0]["sha256"], "size_bytes": metas[0]["size_bytes"], "status": "imported",
                     })
                 update_job(job_id, lambda p, r=list(results): p.update(results=r))
@@ -3252,20 +3520,20 @@ def run_job(job_id: str) -> None:
         set_step(job_id, 8, "done", sitemap_status if sitemap_phase is None else sitemap_status + ": " + sitemap_phase)
 
         set_step(job_id, 9, "running")
+        sync_detail = request_pages_sync(job_id)
+        set_step(job_id, 9, "done", sync_detail)
+        set_step(job_id, 10, "running")
         for page_index, result in enumerate(results, 1):
-            result["url"] = verify_public(result["id"], result) if multi_page else verify_public(result["id"])
+            result["url"] = verify_public_polled(result["id"], result) if multi_page else verify_public_polled(result["id"])
             result["status"] = "published"
             update_job(job_id, lambda p, r=list(results): p.update(results=r))
             audit("public_verified", job_id=job_id, page_index=page_index, page_id=result["id"])
-        set_step(job_id, 9, "done")
+        set_step(job_id, 10, "done")
         update_job(job_id, lambda p: p.update(
             status="published", finished_at=int(time.time()), results=results,
             sitemap_status=sitemap_status, sitemap_phase=sitemap_phase,
         ))
         audit("job_terminal", job_id=job_id, job_status="published", partial_result_count=len(results))
-        set_step(job_id, 10, "running")
-        sync_detail = request_pages_sync(job_id)
-        set_step(job_id, 10, "done", sync_detail)
     except Exception as exc:
         message = str(exc) if isinstance(exc, Stop) else "unexpected admin publisher error"
         def failed(payload):
@@ -4665,24 +4933,45 @@ class Handler(BaseHTTPRequestHandler):
         valid_keys = (legacy_keys, legacy_keys | {"categories"},
                       legacy_keys | {"topics"}, legacy_keys | {"categories", "topics"})
         multi_keys = tuple(keys | {"mode", "page_order"} for keys in valid_keys)
-        if (not isinstance(raw, dict) or set(raw) not in (*valid_keys, *multi_keys) or
-            ("categories" in raw and raw["categories"] is None)):
+        if not isinstance(raw, dict):
             stop("job request keys are invalid")
-        multi_page = set(raw) in multi_keys
+        # Optional publish-path keys (2027-01-01 simplification): per-page
+        # English titles, per-page taxonomy and job-carried topic creation.
+        optional_keys = {"titles_en", "page_taxonomy", "new_topics"}
+        core_keys = set(raw) - optional_keys
+        multi_page = core_keys in multi_keys
+        if (not multi_page and core_keys not in valid_keys) or \
+            ("categories" in raw and raw["categories"] is None):
+            stop("job request keys are invalid")
         if multi_page and raw["mode"] != "multi-page":
             stop("publication mode is invalid")
+        if multi_page and set(raw) & {"page_taxonomy", "new_topics"}:
+            stop("page taxonomy and new topics require single-page jobs")
         upload_dir = existing_storage_dir(UPLOADS, raw["upload_id"])
         upload_id = upload_dir.name
         upload = read_json(upload_dir / "upload.json")
         category, topic, version = raw["category"], raw["topic"], raw["taxonomy_sha256"]
         registry = load_taxonomy()
-        selected = validated_categories(category, raw.get("categories"), registry)
+        new_topics = validate_new_topics(raw["new_topics"], registry) if "new_topics" in raw else []
+        effective = registry
+        if new_topics:
+            effective = dict(registry)
+            merged_topics = dict(registry["topics"])
+            for spec in new_topics:
+                topic_doc = spec["topic"]
+                merged_topics[topic_doc["id"]] = {"id": topic_doc["id"], "label": topic_doc["label"],
+                                                  "kind": topic_doc["kind"]}
+            effective["topics"] = merged_topics
+        selected = validated_categories(category, raw.get("categories"), effective)
         if registry.get("category_schema") == MANAGED_SCHEMA and not managed_pub_ready(registry):
             stop("managed taxonomy importer not activated")
         if registry.get("topic_schema") == TOPICS_SCHEMA and not topics_runtime_ready(registry):
             stop("managed Topics importer not activated")
-        topics = validated_topics(topic, raw.get("topics"), selected, registry)
-        link_sha = validate_linked_topics(topics, selected, registry)
+        topics = validated_topics(topic, raw.get("topics"), selected, effective)
+        if new_topics:
+            link_sha = validate_job_links(topics, selected, registry, new_topics)
+        else:
+            link_sha = validate_linked_topics(topics, selected, registry)
         if type(version) is not str or version != registry["version"]:
             stop("category/topic or taxonomy version invalid")
         titles_raw = raw["titles"]
@@ -4693,6 +4982,16 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(titles_raw, list) or len(titles_raw) != len(upload["files"]):
                 stop("titles must match uploaded PNG count")
             titles = [validate_title(value) for value in titles_raw]
+        titles_en = None
+        if "titles_en" in raw:
+            raw_en = raw["titles_en"]
+            if not isinstance(raw_en, list) or len(raw_en) != len(titles):
+                stop("English titles must match title count")
+            titles_en = [None if value is None else validate_title(value) for value in raw_en]
+        page_taxonomy = None
+        if "page_taxonomy" in raw:
+            page_taxonomy = validate_page_taxonomy(raw["page_taxonomy"], upload, category, selected,
+                                                   topic, topics, effective, new_topics)
         with CREATE_LOCK:
             existing = prior_multi_page_job(upload_id) if multi_page else None
             if existing is None:
@@ -4703,16 +5002,22 @@ class Handler(BaseHTTPRequestHandler):
                     existing.get("page_order") != raw["page_order"] or existing.get("titles") != titles or
                     existing.get("categories", [existing.get("category")]) != selected or
                     existing.get("topics", [existing["topic"]] if existing.get("topic") else []) != topics or
-                    existing.get("taxonomy_sha256") != version
+                    existing.get("taxonomy_sha256") != version or
+                    existing.get("titles_en") != titles_en
                 ):
                     stop("an existing publication job does not match this activity")
                 restored = dict(existing)
                 restored["restored"] = True
                 self.send_json(200, restored)
                 return
-            if validate_linked_topics(topics, selected, registry) != link_sha:
+            if new_topics:
+                if validate_job_links(topics, selected, registry, new_topics) != link_sha:
+                    stop("category-topic links changed before queue")
+            elif validate_linked_topics(topics, selected, registry) != link_sha:
                 stop("category-topic links changed before queue")
-            if len(selected) > 1 or len(topics) > 1 or multi_page:
+            if (len(selected) > 1 or len(topics) > 1 or multi_page or
+                (page_taxonomy and any(len(spec["categories"]) > 1 or len(spec["topics"]) > 1
+                                       for spec in page_taxonomy))):
                 uid, gid = owner_ids()
                 require_multi_category_capability(uid, gid, selected, registry)
                 require_multi_topic_capability(uid, gid, topics, registry)
@@ -4730,6 +5035,9 @@ class Handler(BaseHTTPRequestHandler):
                 "taxonomy_sha256": version,
                 "category_topic_links_sha256": link_sha,
                 **({"mode": "multi-page", "page_order": raw["page_order"]} if multi_page else {}),
+                **({"titles_en": titles_en} if titles_en is not None else {}),
+                **({"page_taxonomy": page_taxonomy} if page_taxonomy is not None else {}),
+                **({"new_topics": new_topics} if new_topics else {}),
                 "titles": titles, "status": "queued", "created_at": int(time.time()),
                 "updated_at": int(time.time()), "steps": initial_steps(), "results": [],
             }
